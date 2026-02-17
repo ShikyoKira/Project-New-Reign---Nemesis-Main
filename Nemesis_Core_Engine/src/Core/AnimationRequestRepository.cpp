@@ -28,12 +28,26 @@ void nemesis::AnimationRequestRepository::AddRequestsFromFile(const std::filesys
     {
         if (nemesis::starts_with(line, "MD "))
         {
+            if (request_layers.empty())
+            {
+                throw nemesis::NObjectException("Invalid Command: No request found for MD (Line: "
+                                                + std::to_string(line.GetLineNumber())
+                                                + ", File: " + nemesis::to_utf8_string(filepath) + ")");
+            }
+
             request_layers.back()->SetMotionData(line.substr(3));
             continue;
         }
 
         if (nemesis::starts_with(line, "RD "))
         {
+            if (request_layers.empty())
+            {
+                throw nemesis::NObjectException("Invalid Command: No request found for RD (Line: "
+                                                + std::to_string(line.GetLineNumber())
+                                                + ", File: " + nemesis::to_utf8_string(filepath) + ")");
+            }
+
             request_layers.back()->SetRotationData(line.substr(3));
             continue;
         }
