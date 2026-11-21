@@ -169,14 +169,13 @@ namespace nemesis
             std::array<Pair<std::string, std::string>, 2> xml_attrs{
                 std::make_pair("name", name), std::make_pair("numelements", std::to_string(array.GetSize()))};
 
-            if (array.GetSize() == 0)
+            OpenXmlTag("hkparam", xml_attrs);
+
+            if (array.GetSize() > 0)
             {
-                WriteXmlElement("hkparam", xml_attrs, "");
-                return;
+                array.SerializeTo(*this);
             }
 
-            OpenXmlTag("hkparam", xml_attrs);
-            array.SerializeTo(*this);
             CloseXmlTag("hkparam");
         }
 

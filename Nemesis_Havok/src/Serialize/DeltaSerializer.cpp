@@ -1549,7 +1549,7 @@ void nemesis::DeltaSerializer::Serialize(const nemesis::hkPackfile& original,
             }
         }
 
-        mod_target_ids[mod_ptr] = "#" + ModCode + "$" + std::to_string(new_node_counter++);
+        mod_target_ids[mod_ptr] = "#" + ModCode + "~" + std::to_string(new_node_counter++);
     }
 
     nemesis::XmlSerializer mod_xml_ser(Version);
