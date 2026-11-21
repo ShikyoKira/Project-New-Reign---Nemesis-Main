@@ -131,6 +131,24 @@ const nemesis::hkDataSection& nemesis::hkPackfile::GetDataSection() const noexce
     return static_cast<const nemesis::hkDataSection&>(*m_sections.SectionObjects[2]);
 }
 
+const Vec<UPtr<nemesis::HavokObject>>& nemesis::hkPackfile::GetObjects() const noexcept
+{
+    return ObjectList;
+}
+
+void nemesis::hkPackfile::SetXmlNodeId(const nemesis::HavokObject* obj, const std::string& id)
+{
+    if (obj && !id.empty())
+    {
+        XmlNodeIds[obj] = id;
+    }
+}
+
+const UMap<const nemesis::HavokObject*, std::string>& nemesis::hkPackfile::GetXmlNodeIds() const noexcept
+{
+    return XmlNodeIds;
+}
+
 nemesis::hkPackfile nemesis::hkPackfile::LoadFile(const std::string& path)
 {
     std::ifstream in(path, std::ios::binary);

@@ -133,13 +133,19 @@ void nemesis::DeltaSerializer::IRSerializer::AddFeature(const std::string& name,
     CurrentNode->Features.emplace_back(MakeFieldKey(name), value);
 }
 
-void nemesis::DeltaSerializer::IRSerializer::EnqueueChild(const nemesis::HavokObject* hkx_ptr)
+void nemesis::DeltaSerializer::IRSerializer::EnqueueChild(const std::string& field_key,
+                                                          const nemesis::HavokObject* hkx_ptr)
 {
     if (!hkx_ptr) return;
 
     if (CurrentNode)
     {
         CurrentNode->Children.push_back(hkx_ptr);
+
+        if (!field_key.empty() && field_key.find('[') == NOT_FOUND)
+        {
+            CurrentNode->NamedChildren[field_key] = hkx_ptr;
+        }
     }
 
     if (VisitedObjects.insert(hkx_ptr).second)
@@ -155,6 +161,7 @@ void nemesis::DeltaSerializer::IRSerializer::VisitNode(const nemesis::HavokObjec
     if (auto* bhv_data = dynamic_cast<const nemesis::hkbBehaviorGraphData*>(hkx_ptr))
     {
         CurrentStringData = bhv_data->GetStringData();
+        Graph.StringData  = CurrentStringData;
     }
 
     auto* cls_ptr = hkx_ptr->GetClass(ContentsVersion);
@@ -201,8 +208,8 @@ uint64_t nemesis::DeltaSerializer::IRSerializer::ComputeStructuralHash(
 
         if (it == Graph.NodeMap.end()) continue;
 
-            h = HashCombine(h, ComputeStructuralHash(it->second, visiting));
-        }
+        h = HashCombine(h, ComputeStructuralHash(it->second, visiting));
+    }
 
     visiting.erase(node->ObjectPtr);
     node->StructuralHash = (h == 0) ? 1 : h;
@@ -222,8 +229,8 @@ void nemesis::DeltaSerializer::IRSerializer::FinalizeGraph()
 
             if (it == Graph.NodeMap.end()) continue;
 
-                it->second->Parents.push_back(node->ObjectPtr);
-            }
+            it->second->Parents.push_back(node->ObjectPtr);
+        }
 
         std::string name_val;
         std::string state_id_val;
@@ -251,6 +258,7 @@ void nemesis::DeltaSerializer::IRSerializer::FinalizeGraph()
         }
 
         node->LocalHash = (local_h == 0) ? 1 : local_h;
+        node->NodeName  = name_val;
 
         if (node->ClassName == "hkbStateMachineStateInfo" && !state_id_val.empty())
         {
@@ -576,16 +584,26 @@ void nemesis::DeltaSerializer::IRSerializer::WriteObject(const std::string& name
 void nemesis::DeltaSerializer::IRSerializer::WriteObject(const std::string& name,
                                                          const nemesis::hkRefVariant& ref_obj)
 {
+    std::string field_key = MakeFieldKey(name);
+
     if (ref_obj.IsNull())
     {
-        AddFeature(name, "@ref:null");
+        if (!CurrentNode) return;
+
+        CurrentNode->Features.emplace_back(field_key, "@ref:null");
         return;
     }
 
     const auto& target = ref_obj.GetReference();
     auto* cls_ptr      = target.GetClass(ContentsVersion);
-    AddFeature(name, std::string("@ref:") + (cls_ptr ? cls_ptr->GetName() : "?"));
-    EnqueueChild(&target);
+
+    if (CurrentNode)
+    {
+        CurrentNode->Features.emplace_back(field_key,
+                                           std::string("@ref:") + (cls_ptr ? cls_ptr->GetName() : "?"));
+    }
+
+    EnqueueChild(field_key, &target);
 }
 
 void nemesis::DeltaSerializer::IRSerializer::WriteObject(const std::string& name,
@@ -600,9 +618,9 @@ void nemesis::DeltaSerializer::IRSerializer::WriteObject(const std::string& name
 
     if (seg.empty())
     {
-    havok_obj.SerializeTo(*this);
+        havok_obj.SerializeTo(*this);
         return;
-}
+    }
 
     ScopePath.push_back(seg);
     havok_obj.SerializeTo(*this);
@@ -612,16 +630,26 @@ void nemesis::DeltaSerializer::IRSerializer::WriteObject(const std::string& name
 void nemesis::DeltaSerializer::IRSerializer::WriteObject(const std::string& name,
                                                          const nemesis::HavokObject* const* ptr_obj_ptr)
 {
+    std::string field_key = MakeFieldKey(name);
+
     if (!ptr_obj_ptr || !(*ptr_obj_ptr))
     {
-        AddFeature(name, "@ref:null");
+        if (!CurrentNode) return;
+
+        CurrentNode->Features.emplace_back(field_key, "@ref:null");
         return;
     }
 
     const auto* target = *ptr_obj_ptr;
     auto* cls_ptr      = target->GetClass(ContentsVersion);
-    AddFeature(name, std::string("@ref:") + (cls_ptr ? cls_ptr->GetName() : "?"));
-    EnqueueChild(target);
+
+    if (CurrentNode)
+    {
+        CurrentNode->Features.emplace_back(field_key,
+                                           std::string("@ref:") + (cls_ptr ? cls_ptr->GetName() : "?"));
+    }
+
+    EnqueueChild(field_key, target);
 }
 
 void nemesis::DeltaSerializer::IRSerializer::WriteArrayValue(const std::string& name,
@@ -843,8 +871,8 @@ void nemesis::DeltaSerializer::IRSerializer::WriteArrayObject(const std::string&
     for (size_t i = 0; i < size; ++i)
     {
         if (!list[i]) continue;
-            WriteObject("", *list[i]);
-        }
+        WriteObject("", *list[i]);
+    }
 
     ArrayIndexStack.pop_back();
 
@@ -869,8 +897,8 @@ void nemesis::DeltaSerializer::IRSerializer::WriteArrayRefObject(const std::stri
     {
         if (!list[i]) continue;
 
-            WriteObject("", *list[i]);
-        }
+        WriteObject("", *list[i]);
+    }
 
     ArrayIndexStack.pop_back();
 
@@ -895,6 +923,11 @@ double nemesis::DeltaSerializer::ComputeNodeSimilarity(
     const UMap<const nemesis::HavokObject*, const nemesis::HavokObject*>& mod_to_orig)
 {
     if (orig_node.ClassName != mod_node.ClassName) return 0.0;
+
+    if (!orig_node.NodeName.empty() && !mod_node.NodeName.empty() && orig_node.NodeName != mod_node.NodeName)
+    {
+        return 0.0;
+    }
 
     double field_dice = 1.0;
 
@@ -984,8 +1017,15 @@ nemesis::DeltaSerializer::MatchGraphs(const IRGraph& orig_graph, const IRGraph& 
         UMap<std::string, Vec<const nemesis::HavokObject*>> orig_by_class;
         UMap<std::string, Vec<const nemesis::HavokObject*>> mod_by_class;
 
-        for (const auto& n : orig_graph.Nodes) orig_by_class[n->ClassName].push_back(n->ObjectPtr);
-        for (const auto& n : mod_graph.Nodes) mod_by_class[n->ClassName].push_back(n->ObjectPtr);
+        for (const auto& n : orig_graph.Nodes)
+        {
+            orig_by_class[n->ClassName].push_back(n->ObjectPtr);
+        }
+
+        for (const auto& n : mod_graph.Nodes)
+        {
+            mod_by_class[n->ClassName].push_back(n->ObjectPtr);
+        }
 
         for (const auto& [cls, orig_list] : orig_by_class)
         {
@@ -1007,12 +1047,18 @@ nemesis::DeltaSerializer::MatchGraphs(const IRGraph& orig_graph, const IRGraph& 
         for (const auto& n : orig_graph.Nodes)
         {
             if (matched_orig.count(n->ObjectPtr)) continue;
+
+            if (n->NodeName.empty() && n->Children.empty()) continue;
+
             orig_by_hash[n->ClassName + "#" + std::to_string(n->StructuralHash)].push_back(n->ObjectPtr);
         }
 
         for (const auto& n : mod_graph.Nodes)
         {
             if (mod_to_orig.count(n->ObjectPtr)) continue;
+
+            if (n->NodeName.empty() && n->Children.empty()) continue;
+
             mod_by_hash[n->ClassName + "#" + std::to_string(n->StructuralHash)].push_back(n->ObjectPtr);
         }
 
@@ -1045,6 +1091,32 @@ nemesis::DeltaSerializer::MatchGraphs(const IRGraph& orig_graph, const IRGraph& 
         {
             const IRNode* o_node = orig_graph.NodeMap.at(o_ptr);
             const IRNode* m_node = mod_graph.NodeMap.at(m_ptr);
+
+            for (const auto& [field_key, mc] : m_node->NamedChildren)
+            {
+                if (mod_to_orig.count(mc)) continue;
+
+                auto oit = o_node->NamedChildren.find(field_key);
+
+                if (oit == o_node->NamedChildren.end()) continue;
+
+                const auto* oc = oit->second;
+
+                if (matched_orig.count(oc)) continue;
+
+                const IRNode* oc_node = orig_graph.NodeMap.at(oc);
+                const IRNode* mc_node = mod_graph.NodeMap.at(mc);
+
+                if (oc_node->ClassName != mc_node->ClassName) continue;
+
+                if (!oc_node->NodeName.empty() && !mc_node->NodeName.empty()
+                    && oc_node->NodeName != mc_node->NodeName)
+                {
+                    continue;
+                }
+
+                if (pair_nodes(oc, mc)) progress = true;
+            }
 
             for (const auto* mc : m_node->Children)
             {
@@ -1207,6 +1279,19 @@ nemesis::DeltaSerializer::MatchGraphs(const IRGraph& orig_graph, const IRGraph& 
 
             for (const IRNode* mn : mod_list)
             {
+                bool has_matched_parent = false;
+
+                for (const auto* mp : mn->Parents)
+                {
+                    if (mod_to_orig.count(mp))
+                    {
+                        has_matched_parent = true;
+                        break;
+                    }
+                }
+
+                if (mn->NodeName.empty() && !has_matched_parent) continue;
+
                 for (const IRNode* on : orig_list)
                 {
                     double score = ComputeNodeSimilarity(*on, *mn, mod_to_orig);
@@ -1263,6 +1348,35 @@ VecStr nemesis::DeltaSerializer::SplitXmlLines(const std::string& xml)
     return lines;
 }
 
+bool nemesis::DeltaSerializer::IsNumElementsOnlyChange(const std::string& orig_line,
+                                                       const std::string& mod_line)
+{
+    constexpr std::string_view param_tag = "<hkparam name=\"";
+    constexpr std::string_view num_attr  = "\" numelements=\"";
+
+    size_t p1_o = orig_line.find(param_tag);
+    size_t p1_m = mod_line.find(param_tag);
+
+    if (p1_o == NOT_FOUND || p1_m == NOT_FOUND) return false;
+
+    size_t p2_o = orig_line.find(num_attr, p1_o + param_tag.size());
+    size_t p2_m = mod_line.find(num_attr, p1_m + param_tag.size());
+
+    if (p2_o == NOT_FOUND || p2_m == NOT_FOUND) return false;
+
+    if (p2_o != p2_m || orig_line.compare(0, p2_o + num_attr.size(), mod_line, 0, p2_m + num_attr.size()) != 0)
+    {
+        return false;
+    }
+
+    size_t q_o = orig_line.find('"', p2_o + num_attr.size());
+    size_t q_m = mod_line.find('"', p2_m + num_attr.size());
+
+    if (q_o == NOT_FOUND || q_m == NOT_FOUND) return false;
+
+    return orig_line.compare(q_o, NOT_FOUND, mod_line, q_m, NOT_FOUND) == 0;
+}
+
 std::string nemesis::DeltaSerializer::BuildNodePatch(const VecStr& orig_lines, const VecStr& mod_lines) const
 {
     auto hunks = nemesis::HistogramDiff::ComputeHunks(orig_lines, mod_lines);
@@ -1270,15 +1384,68 @@ std::string nemesis::DeltaSerializer::BuildNodePatch(const VecStr& orig_lines, c
     if (hunks.empty()) return "";
 
     std::ostringstream oss;
+    bool has_emitted_hunk = false;
 
     if (!orig_lines.empty())
     {
         oss << orig_lines[0] << "\n";
     }
 
-    for (const auto& hunk : hunks)
+    for (auto& hunk : hunks)
     {
-        // GoToLine(N) positions BaseIndex after 1-based line N (i.e. before 0-based index N)
+        while (hunk.OrigCount > 0 && !hunk.ModItems.empty()
+               && IsNumElementsOnlyChange(orig_lines[hunk.OrigStart], hunk.ModItems.front()))
+        {
+            ++hunk.OrigStart;
+            --hunk.OrigCount;
+            hunk.ModItems.erase(hunk.ModItems.begin());
+        }
+
+        while (hunk.OrigCount > 0 && !hunk.ModItems.empty()
+               && IsNumElementsOnlyChange(orig_lines[hunk.OrigStart + hunk.OrigCount - 1],
+                                          hunk.ModItems.back()))
+        {
+            --hunk.OrigCount;
+            hunk.ModItems.pop_back();
+        }
+
+        if (hunk.OrigCount == 0 && hunk.ModItems.empty()) continue;
+
+        if (hunk.OrigCount == 0 && !hunk.ModItems.empty())
+        {
+            auto is_object_open = [](const std::string& line) -> bool
+            {
+                size_t pos = line.find_first_not_of(" \t");
+                return pos != NOT_FOUND
+                       && (line.compare(pos, 10, "<hkobject>") == 0
+                           || line.compare(pos, 10, "<hkobject ") == 0);
+            };
+
+            auto is_object_close = [](const std::string& line) -> bool
+            {
+                size_t pos = line.find_first_not_of(" \t");
+                return pos != NOT_FOUND && line.compare(pos, 11, "</hkobject>") == 0;
+            };
+
+            if (!is_object_open(hunk.ModItems.front()) || !is_object_close(hunk.ModItems.back()))
+            {
+                size_t max_rotations = hunk.ModItems.size();
+
+                while (max_rotations-- > 0 && hunk.OrigStart < orig_lines.size()
+                       && hunk.ModItems.front() == orig_lines[hunk.OrigStart])
+                {
+                    std::string moved = std::move(hunk.ModItems.front());
+                    hunk.ModItems.erase(hunk.ModItems.begin());
+                    hunk.ModItems.push_back(std::move(moved));
+                    ++hunk.OrigStart;
+
+                    if (is_object_open(hunk.ModItems.front()) && is_object_close(hunk.ModItems.back())) break;
+                }
+            }
+        }
+
+        has_emitted_hunk = true;
+
         oss << "<!-- GOTO ^" << hunk.OrigStart << "^ -->\n";
         oss << "<!-- MOD_CODE_OPEN ~" << ModCode << "~ -->\n";
 
@@ -1319,6 +1486,8 @@ std::string nemesis::DeltaSerializer::BuildNodePatch(const VecStr& orig_lines, c
         }
     }
 
+    if (!has_emitted_hunk) return "";
+
     oss << "<!-- GOTOEND -->\n";
     return oss.str();
 }
@@ -1337,7 +1506,19 @@ void nemesis::DeltaSerializer::Serialize(const nemesis::hkPackfile& original,
     auto mod_to_orig = MatchGraphs(orig_graph, mod_graph);
 
     nemesis::XmlSerializer orig_xml_ser(Version);
-    auto orig_xml_nodes = orig_xml_ser.SerializeToNodeMap(original);
+    const auto& orig_xml_ids = original.GetXmlNodeIds();
+    std::function<std::string(const nemesis::HavokObject*)> orig_id_resolver;
+
+    if (!orig_xml_ids.empty())
+    {
+        orig_id_resolver = [&orig_xml_ids](const nemesis::HavokObject* ptr) -> std::string
+        {
+            auto it = orig_xml_ids.find(ptr);
+            return (it != orig_xml_ids.end()) ? it->second : "";
+        };
+    }
+
+    auto orig_xml_nodes     = orig_xml_ser.SerializeToNodeMap(original, orig_id_resolver);
     const auto& orig_id_map = orig_xml_ser.GetObjectIdMap();
 
     UMap<const nemesis::HavokObject*, std::string> orig_xml_map;
@@ -1378,7 +1559,8 @@ void nemesis::DeltaSerializer::Serialize(const nemesis::hkPackfile& original,
         {
             auto it = mod_target_ids.find(ptr);
             return (it != mod_target_ids.end()) ? it->second : "";
-        });
+        },
+        orig_graph.StringData);
 
     for (const auto& [mod_ptr, mod_xml] : mod_xml_nodes)
     {
@@ -1443,7 +1625,7 @@ void nemesis::DeltaSerializer::Save(const std::filesystem::path& output_dir) con
         else
         {
             ++modified_count;
-    }
+        }
     }
 
     std::cout << "Generated " << Patches.size() << " patch file(s) (" << modified_count << " modified, "

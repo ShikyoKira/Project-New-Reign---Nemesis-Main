@@ -2,6 +2,7 @@
 
 #include "Havok/hkbBehaviorGraphData.h"
 #include "Havok/hkbBehaviorGraphStringData.h"
+#include "Havok/hkClassTypeInfo.h"
 #include "Havok/hkPackfile.h"
 
 #include "Utilities/Algorithm.h"
@@ -106,15 +107,98 @@ std::string nemesis::XmlSerializer::GetId(const nemesis::HavokObject* hkx_ptr)
     {
         std::string custom_id = CustomIdResolver(hkx_ptr);
 
-        if (!custom_id.empty()) return custom_id;
+        if (!custom_id.empty())
+        {
+            ObjectIdMap.emplace(hkx_ptr, custom_id);
+            return custom_id;
+        }
     }
 
     auto itr = ObjectIdMap.find(hkx_ptr);
 
     if (itr != ObjectIdMap.end()) return itr->second;
 
-    auto id_itr = ObjectIdMap.insert({hkx_ptr, FormatId(IdCounter++)});
-    return id_itr.first->second;
+    auto pit = PendingIdIndexMap.find(hkx_ptr);
+
+    if (pit == PendingIdIndexMap.end())
+    {
+        size_t idx = PendingIdObjects.size();
+        PendingIdObjects.push_back(hkx_ptr);
+        pit = PendingIdIndexMap.emplace(hkx_ptr, idx).first;
+    }
+
+    return "\x01" + std::to_string(pit->second) + "\x01";
+}
+
+void nemesis::XmlSerializer::FinalizePostOrderIds(const nemesis::hkRootLevelContainer& root)
+{
+    // Assign root first (matching hkxcmd's toplevelobject), then remaining nodes in post-order (NodeQueue order)
+    if (ObjectIdMap.find(&root) == ObjectIdMap.end())
+    {
+        ObjectIdMap.emplace(&root, FormatId(IdCounter++));
+    }
+
+    NodeQueue.for_each(
+        [this](const nemesis::HavokObject* obj_ptr, std::function<void()>)
+        {
+            if (obj_ptr && ObjectIdMap.find(obj_ptr) == ObjectIdMap.end())
+            {
+                ObjectIdMap.emplace(obj_ptr, FormatId(IdCounter++));
+            }
+        });
+
+    for (const nemesis::HavokObject* obj_ptr : PendingIdObjects)
+    {
+        if (obj_ptr && ObjectIdMap.find(obj_ptr) == ObjectIdMap.end())
+        {
+            ObjectIdMap.emplace(obj_ptr, FormatId(IdCounter++));
+        }
+    }
+}
+
+std::string nemesis::XmlSerializer::ResolvePlaceholders(const std::string& text) const
+{
+    if (text.find('\x01') == NOT_FOUND) return text;
+
+    std::string out;
+    size_t pos = 0;
+    out.reserve(text.size());
+
+    while (pos < text.size())
+    {
+        size_t start = text.find('\x01', pos);
+
+        if (start == NOT_FOUND)
+        {
+            out.append(text, pos, text.size() - pos);
+            break;
+        }
+
+        out.append(text, pos, start - pos);
+        size_t end = text.find('\x01', start + 1);
+
+        if (end == NOT_FOUND)
+        {
+            out.append(text, start, text.size() - start);
+            break;
+        }
+
+        size_t idx = std::stoul(text.substr(start + 1, end - start - 1));
+
+        if (idx < PendingIdObjects.size())
+        {
+            auto id_it = ObjectIdMap.find(PendingIdObjects[idx]);
+            out += (id_it != ObjectIdMap.end()) ? id_it->second : "null";
+        }
+        else
+        {
+            out += "null";
+        }
+
+        pos = end + 1;
+    }
+
+    return out;
 }
 
 void nemesis::XmlSerializer::WriteXmlDeclaration()
@@ -194,10 +278,13 @@ void nemesis::XmlSerializer::WriteFileHeader()
 void nemesis::XmlSerializer::Serialize(const nemesis::hkPackfile& packfile)
 {
     Indent    = 0;
-    IdCounter = 50;
+    IdCounter = nemesis::hkClassTypeInfo::ComputeRootObjectId(packfile, ContentsVersion);
     ObjectIdMap.clear();
+    PendingIdObjects.clear();
+    PendingIdIndexMap.clear();
     LocalQueue->clear();
     NodeQueue.clear();
+    XmlStream.str("");
     XmlStream.clear();
 
     Stream = &XmlStream;
@@ -251,13 +338,16 @@ void nemesis::XmlSerializer::Serialize(const nemesis::hkRootLevelContainer& root
     NodeQueue.emplace_back(&root,
                            [str = stream_uptr->str(), &root, this]
                            {
+                               std::string resolved = ResolvePlaceholders(str);
+
                                if (NodeXmlCapture)
                                {
-                                   NodeXmlCapture->emplace_back(&root, str);
+                                   NodeXmlCapture->emplace_back(&root, resolved);
                                }
 
-                               XmlStream << str;
+                               XmlStream << resolved;
                            });
+    FinalizePostOrderIds(root);
     RunNodeQueue();
 
     Stream = old_stream;
@@ -265,17 +355,20 @@ void nemesis::XmlSerializer::Serialize(const nemesis::hkRootLevelContainer& root
 
 Vec<Pair<const nemesis::HavokObject*, std::string>> nemesis::XmlSerializer::SerializeToNodeMap(
     const nemesis::hkPackfile& packfile,
-    const std::function<std::string(const nemesis::HavokObject*)>& id_resolver)
+    const std::function<std::string(const nemesis::HavokObject*)>& id_resolver,
+    const nemesis::hkbBehaviorGraphStringData* vanilla_string_data)
 {
     Vec<Pair<const nemesis::HavokObject*, std::string>> captured;
-    CustomIdResolver = id_resolver;
-    NodeXmlCapture   = &captured;
+    CustomIdResolver  = id_resolver;
+    NodeXmlCapture    = &captured;
+    VanillaStringData = vanilla_string_data;
 
     nemesis::OnScopeEnds cleanup(
         [this]()
         {
-            CustomIdResolver = nullptr;
-            NodeXmlCapture   = nullptr;
+            CustomIdResolver  = nullptr;
+            NodeXmlCapture    = nullptr;
+            VanillaStringData = nullptr;
         });
 
     Serialize(packfile);
@@ -409,6 +502,18 @@ void nemesis::XmlSerializer::WriteValue(const std::string& name, const nemesis::
         throw std::runtime_error("Event id out of bounds (" + std::to_string(id) + ")");
     }
 
+    if (VanillaStringData && id >= 0)
+    {
+        const std::string& ev_name = CurrentStringData->GetEventNames()[id].GetValue();
+        int vanilla_size           = VanillaStringData->GetEventNames().GetSize();
+
+        if (id >= vanilla_size || VanillaStringData->GetEventNames()[id].GetValue() != ev_name)
+        {
+            WriteHkxParam(name, "$@EventID[" + ev_name + "]$", false);
+            return;
+        }
+    }
+
     WriteValue(name, id);
 }
 
@@ -420,6 +525,18 @@ void nemesis::XmlSerializer::WriteValue(const std::string& name, const nemesis::
     if (id < -1 || size <= id)
     {
         throw std::runtime_error("Attribute id out of bounds (" + std::to_string(id) + ")");
+    }
+
+    if (VanillaStringData && id >= 0)
+    {
+        const std::string& attr_name = CurrentStringData->GetAttributeNames()[id].GetValue();
+        int vanilla_size             = VanillaStringData->GetAttributeNames().GetSize();
+
+        if (id >= vanilla_size || VanillaStringData->GetAttributeNames()[id].GetValue() != attr_name)
+        {
+            WriteHkxParam(name, "$@AttributeID[" + attr_name + "]$", false);
+            return;
+        }
     }
 
     WriteValue(name, id);
@@ -435,6 +552,18 @@ void nemesis::XmlSerializer::WriteValue(const std::string& name, const nemesis::
         throw std::runtime_error("Variable id out of bounds (" + std::to_string(id) + ")");
     }
 
+    if (VanillaStringData && id >= 0)
+    {
+        const std::string& var_name = CurrentStringData->GetVariableNames()[id].GetValue();
+        int vanilla_size            = VanillaStringData->GetVariableNames().GetSize();
+
+        if (id >= vanilla_size || VanillaStringData->GetVariableNames()[id].GetValue() != var_name)
+        {
+            WriteHkxParam(name, "$@VariableID[" + var_name + "]$", false);
+            return;
+        }
+    }
+
     WriteValue(name, id);
 }
 
@@ -447,6 +576,18 @@ void nemesis::XmlSerializer::WriteValue(const std::string& name,
     if (id < -1 || size <= id)
     {
         throw std::runtime_error("Character property id out of bounds (" + std::to_string(id) + ")");
+    }
+
+    if (VanillaStringData && id >= 0)
+    {
+        const std::string& prop_name = CurrentStringData->GetCharacterPropertyNames()[id].GetValue();
+        int vanilla_size             = VanillaStringData->GetCharacterPropertyNames().GetSize();
+
+        if (id >= vanilla_size || VanillaStringData->GetCharacterPropertyNames()[id].GetValue() != prop_name)
+        {
+            WriteHkxParam(name, "$@PropertyID[" + prop_name + "]$", false);
+            return;
+        }
     }
 
     WriteValue(name, id);
@@ -603,12 +744,14 @@ void nemesis::XmlSerializer::WriteObject(const std::string& name, const nemesis:
             NodeQueue.emplace_back(&hkx_obj,
                                    [str = stream_uptr->str(), &hkx_obj, this]
                                    {
+                                       std::string resolved = ResolvePlaceholders(str);
+
                                        if (NodeXmlCapture)
                                        {
-                                           NodeXmlCapture->emplace_back(&hkx_obj, str);
+                                           NodeXmlCapture->emplace_back(&hkx_obj, resolved);
                                        }
 
-                                       XmlStream << str;
+                                       XmlStream << resolved;
                                    });
         });
 }
@@ -671,12 +814,14 @@ void nemesis::XmlSerializer::WriteObject(const std::string& name,
             NodeQueue.emplace_back(hkx_ptr,
                                    [str = stream_uptr->str(), hkx_ptr, this]
                                    {
+                                       std::string resolved = ResolvePlaceholders(str);
+
                                        if (NodeXmlCapture)
                                        {
-                                           NodeXmlCapture->emplace_back(hkx_ptr, str);
+                                           NodeXmlCapture->emplace_back(hkx_ptr, resolved);
                                        }
 
-                                       XmlStream << str;
+                                       XmlStream << resolved;
                                    });
         });
 }

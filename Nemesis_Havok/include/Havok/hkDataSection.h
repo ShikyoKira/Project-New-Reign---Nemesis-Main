@@ -18,6 +18,7 @@ namespace nemesis
         UPtr<nemesis::hkPackfileSectionHeader> NewHeader() const override;
 
         const nemesis::hkClass* GetClass(nemesis::HavokVersion version) const override;
+        const nemesis::hkRootLevelContainer& GetRoot() const noexcept;
 
         void SerializeTo(nemesis::Serializer& serializer) const override;
         void DeserializeFrom(nemesis::Deserializer& deserializer) override;

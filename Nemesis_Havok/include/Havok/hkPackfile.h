@@ -22,6 +22,7 @@ namespace nemesis
         SectionArray m_sections;
 
         Vec<UPtr<nemesis::HavokObject>> ObjectList;
+        UMap<const nemesis::HavokObject*, std::string> XmlNodeIds;
 
         nemesis::HavokObject* CreateObjectImplt(const std::string& classname);
 
@@ -53,6 +54,11 @@ namespace nemesis
 
         nemesis::hkDataSection& GetDataSection() noexcept;
         const nemesis::hkDataSection& GetDataSection() const noexcept;
+
+        const Vec<UPtr<nemesis::HavokObject>>& GetObjects() const noexcept;
+
+        void SetXmlNodeId(const nemesis::HavokObject* obj, const std::string& id);
+        const UMap<const nemesis::HavokObject*, std::string>& GetXmlNodeIds() const noexcept;
 
         template <typename T, std::enable_if_t<std::is_base_of_v<nemesis::HavokObject, T>, int> = 0>
         T* CreateObject(const std::string& classname)

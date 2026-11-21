@@ -30,9 +30,11 @@ namespace nemesis
             const nemesis::HavokObject* ObjectPtr = nullptr;
             std::string ClassName;
             unsigned int Signature = 0;
+            std::string NodeName;
             std::string IdentityKey;
             Vec<Pair<std::string, std::string>> Features;
             Vec<const nemesis::HavokObject*> Children;
+            UMap<std::string, const nemesis::HavokObject*> NamedChildren;
             Vec<const nemesis::HavokObject*> Parents;
             uint64_t LocalHash      = 0;
             uint64_t StructuralHash = 0;
@@ -40,7 +42,8 @@ namespace nemesis
 
         struct IRGraph
         {
-            const nemesis::HavokObject* Root = nullptr;
+            const nemesis::HavokObject* Root                           = nullptr;
+            const nemesis::hkbBehaviorGraphStringData* StringData      = nullptr;
             Vec<UPtr<IRNode>> Nodes;
             UMap<const nemesis::HavokObject*, IRNode*> NodeMap;
         };
@@ -60,7 +63,7 @@ namespace nemesis
 
             std::string MakeFieldKey(const std::string& name);
             void AddFeature(const std::string& name, const std::string& value);
-            void EnqueueChild(const nemesis::HavokObject* hkx_ptr);
+            void EnqueueChild(const std::string& field_key, const nemesis::HavokObject* hkx_ptr);
             void VisitNode(const nemesis::HavokObject* hkx_ptr);
             void FinalizeGraph();
 
@@ -241,6 +244,7 @@ namespace nemesis
             const UMap<const nemesis::HavokObject*, const nemesis::HavokObject*>& mod_to_orig);
 
         static VecStr SplitXmlLines(const std::string& xml);
+        static bool IsNumElementsOnlyChange(const std::string& orig_line, const std::string& mod_line);
 
         std::string BuildNodePatch(const VecStr& orig_lines, const VecStr& mod_lines) const;
 

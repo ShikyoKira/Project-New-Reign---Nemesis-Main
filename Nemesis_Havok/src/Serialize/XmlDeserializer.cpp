@@ -553,6 +553,11 @@ void nemesis::XmlDeserializer::ParseHkxObjectMap()
         {
             Root->DeserializeFrom(*this);
             HkxObjectMap.insert({node_name, Root});
+
+            if (PackfilePtr)
+            {
+                PackfilePtr->SetXmlNodeId(Root, node_name);
+            }
         }
         else
         {
@@ -566,6 +571,11 @@ void nemesis::XmlDeserializer::ParseHkxObjectMap()
 
             hk_ptr->DeserializeFrom(*this);
             HkxObjectMap.insert({node_name, hk_ptr});
+
+            if (PackfilePtr)
+            {
+                PackfilePtr->SetXmlNodeId(hk_ptr, node_name);
+            }
 
             ReferenceValidation.insert({node_name,
                                         [local_refs   = std::move(LocalReferences),

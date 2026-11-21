@@ -18,6 +18,7 @@ namespace nemesis
         hkClassNamesSection();
 
         const nemesis::hkClass* TryAddClass(const nemesis::hkClass* cls);
+        const Vec<const nemesis::hkClass*>& GetClasses() const noexcept;
 
         nemesis::hkPackfileSectionHeader& GetHeader() override;
         const nemesis::hkPackfileSectionHeader& GetHeader() const override;

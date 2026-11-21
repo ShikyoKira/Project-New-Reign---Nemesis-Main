@@ -19,6 +19,11 @@ const nemesis::hkClass* nemesis::hkClassNamesSection::TryAddClass(const nemesis:
     return cls;
 }
 
+const Vec<const nemesis::hkClass*>& nemesis::hkClassNamesSection::GetClasses() const noexcept
+{
+    return Classes;
+}
+
 nemesis::hkPackfileSectionHeader& nemesis::hkClassNamesSection::GetHeader()
 {
     return Header;

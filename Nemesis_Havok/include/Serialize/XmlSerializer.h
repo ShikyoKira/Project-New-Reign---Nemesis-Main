@@ -28,6 +28,13 @@ namespace nemesis
 
         std::function<std::string(const nemesis::HavokObject*)> CustomIdResolver;
         Vec<Pair<const nemesis::HavokObject*, std::string>>* NodeXmlCapture = nullptr;
+        const nemesis::hkbBehaviorGraphStringData* VanillaStringData        = nullptr;
+
+        Vec<const nemesis::HavokObject*> PendingIdObjects;
+        UMap<const nemesis::HavokObject*, size_t> PendingIdIndexMap;
+
+        std::string ResolvePlaceholders(const std::string& text) const;
+        void FinalizePostOrderIds(const nemesis::hkRootLevelContainer& root);
 
         template <typename Container>
         static std::string StringJoin(const std::string& separator, const Container& items)
@@ -286,7 +293,8 @@ namespace nemesis
         Vec<Pair<const nemesis::HavokObject*, std::string>>
         SerializeToNodeMap(const nemesis::hkPackfile& packfile,
                            const std::function<std::string(const nemesis::HavokObject*)>& id_resolver
-                           = nullptr);
+                           = nullptr,
+                           const nemesis::hkbBehaviorGraphStringData* vanilla_string_data = nullptr);
 
         const UMap<const nemesis::HavokObject*, std::string>& GetObjectIdMap() const noexcept;
 

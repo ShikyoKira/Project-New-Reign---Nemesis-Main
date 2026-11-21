@@ -20,6 +20,11 @@ const nemesis::hkClass* nemesis::hkDataSection::GetClass(nemesis::HavokVersion v
     return &Class;
 }
 
+const nemesis::hkRootLevelContainer& nemesis::hkDataSection::GetRoot() const noexcept
+{
+    return Root;
+}
+
 void nemesis::hkDataSection::SerializeTo(nemesis::Serializer& serializer) const
 {
     serializer.Serialize(Root);
