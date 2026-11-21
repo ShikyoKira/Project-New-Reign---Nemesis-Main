@@ -77,7 +77,7 @@ namespace nemesis
     size_t isearch(const std::string& data, const std::string& key, size_t off = 0U);
     size_t isearch(const std::wstring& data, const std::wstring& key, size_t off = 0U);
     
-    size_t risearch(const std::string& data, const std::string& key, size_t off = std::string::npos);
+    size_t risearch(const std::string& data, const std::string& key, size_t off = NOT_FOUND);
     size_t risearch(const std::wstring& data, const std::wstring& key, size_t off = std::wstring::npos);
 
     std::string_view between(const std::string& line, std::string_view prefix, std::string_view suffix);

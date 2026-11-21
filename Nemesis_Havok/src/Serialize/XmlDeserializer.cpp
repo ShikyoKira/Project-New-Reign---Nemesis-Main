@@ -117,7 +117,7 @@ nemesis::XmlDeserializer::GetXmlAttributes(const std::string& attr_segment)
 
         size_t value_end = attr_segment.find('"', value_start + 1);
 
-        if (value_end == std::string::npos)
+        if (value_end == NOT_FOUND)
         {
             throw std::runtime_error("Malformed xml attribute: missing closing quote");
         }

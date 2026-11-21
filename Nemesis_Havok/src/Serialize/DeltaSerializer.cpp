@@ -100,7 +100,11 @@ std::string nemesis::DeltaSerializer::IRSerializer::MakeFieldKey(const std::stri
 
     for (const auto& seg : ScopePath)
     {
-        if (!key.empty()) key.push_back('.');
+        if (!key.empty())
+        {
+            key.push_back('.');
+        }
+
         key += seg;
     }
 
@@ -111,7 +115,11 @@ std::string nemesis::DeltaSerializer::IRSerializer::MakeFieldKey(const std::stri
     }
     else if (!name.empty())
     {
-        if (!key.empty()) key.push_back('.');
+        if (!key.empty())
+        {
+            key.push_back('.');
+        }
+
         key += name;
     }
 
@@ -191,11 +199,10 @@ uint64_t nemesis::DeltaSerializer::IRSerializer::ComputeStructuralHash(
     {
         auto it = Graph.NodeMap.find(child_ptr);
 
-        if (it != Graph.NodeMap.end())
-        {
+        if (it == Graph.NodeMap.end()) continue;
+
             h = HashCombine(h, ComputeStructuralHash(it->second, visiting));
         }
-    }
 
     visiting.erase(node->ObjectPtr);
     node->StructuralHash = (h == 0) ? 1 : h;
@@ -213,11 +220,10 @@ void nemesis::DeltaSerializer::IRSerializer::FinalizeGraph()
         {
             auto it = Graph.NodeMap.find(child_ptr);
 
-            if (it != Graph.NodeMap.end())
-            {
+            if (it == Graph.NodeMap.end()) continue;
+
                 it->second->Parents.push_back(node->ObjectPtr);
             }
-        }
 
         std::string name_val;
         std::string state_id_val;
@@ -592,9 +598,15 @@ void nemesis::DeltaSerializer::IRSerializer::WriteObject(const std::string& name
         seg = "[" + std::to_string(ArrayIndexStack.back()++) + "]";
     }
 
-    if (!seg.empty()) ScopePath.push_back(seg);
+    if (seg.empty())
+    {
     havok_obj.SerializeTo(*this);
-    if (!seg.empty()) ScopePath.pop_back();
+        return;
+}
+
+    ScopePath.push_back(seg);
+    havok_obj.SerializeTo(*this);
+    ScopePath.pop_back();
 }
 
 void nemesis::DeltaSerializer::IRSerializer::WriteObject(const std::string& name,
@@ -820,40 +832,51 @@ void nemesis::DeltaSerializer::IRSerializer::WriteArrayObject(const std::string&
                                                               const nemesis::HavokObject* (&list)[],
                                                               size_t size)
 {
-    if (!name.empty()) ScopePath.push_back(name);
+    if (!name.empty())
+    {
+        ScopePath.push_back(name);
+    }
+
     ArrayIndexStack.push_back(0);
     AddFeature("__size__", std::to_string(size));
 
     for (size_t i = 0; i < size; ++i)
     {
-        if (list[i])
-        {
+        if (!list[i]) continue;
             WriteObject("", *list[i]);
         }
-    }
 
     ArrayIndexStack.pop_back();
-    if (!name.empty()) ScopePath.pop_back();
+
+    if (name.empty()) return;
+
+    ScopePath.pop_back();
 }
 
 void nemesis::DeltaSerializer::IRSerializer::WriteArrayRefObject(const std::string& name,
                                                                  const nemesis::hkRefVariant* (&list)[],
                                                                  size_t size)
 {
-    if (!name.empty()) ScopePath.push_back(name);
+    if (!name.empty())
+    {
+        ScopePath.push_back(name);
+    }
+
     ArrayIndexStack.push_back(0);
     AddFeature("__size__", std::to_string(size));
 
     for (size_t i = 0; i < size; ++i)
     {
-        if (list[i])
-        {
+        if (!list[i]) continue;
+
             WriteObject("", *list[i]);
         }
-    }
 
     ArrayIndexStack.pop_back();
-    if (!name.empty()) ScopePath.pop_back();
+
+    if (name.empty()) return;
+
+    ScopePath.pop_back();
 }
 
 // ============================================================================
@@ -873,7 +896,6 @@ double nemesis::DeltaSerializer::ComputeNodeSimilarity(
 {
     if (orig_node.ClassName != mod_node.ClassName) return 0.0;
 
-    // 1. Field-level Dice coefficient over (key, value) multiset
     double field_dice = 1.0;
 
     if (!orig_node.Features.empty() || !mod_node.Features.empty())
@@ -903,14 +925,10 @@ double nemesis::DeltaSerializer::ComputeNodeSimilarity(
                      / static_cast<double>(orig_node.Features.size() + mod_node.Features.size());
     }
 
-    // 2. Matched neighbor (children + parents) Dice coefficient
     size_t orig_neighbors = orig_node.Children.size() + orig_node.Parents.size();
     size_t mod_neighbors  = mod_node.Children.size() + mod_node.Parents.size();
 
-    if (orig_neighbors == 0 && mod_neighbors == 0)
-    {
-        return field_dice;
-    }
+    if (orig_neighbors == 0 && mod_neighbors == 0) return field_dice;
 
     USet<const nemesis::HavokObject*> orig_neighbor_set;
     orig_neighbor_set.insert(orig_node.Children.begin(), orig_node.Children.end());
@@ -949,6 +967,7 @@ nemesis::DeltaSerializer::MatchGraphs(const IRGraph& orig_graph, const IRGraph& 
     auto pair_nodes = [&](const nemesis::HavokObject* orig_ptr, const nemesis::HavokObject* mod_ptr) -> bool
     {
         if (!orig_ptr || !mod_ptr) return false;
+
         if (matched_orig.count(orig_ptr) || mod_to_orig.count(mod_ptr)) return false;
 
         matched_orig.insert(orig_ptr);
@@ -956,13 +975,11 @@ nemesis::DeltaSerializer::MatchGraphs(const IRGraph& orig_graph, const IRGraph& 
         return true;
     };
 
-    // Phase 1a: Anchor roots
     if (orig_graph.Root && mod_graph.Root)
     {
         pair_nodes(orig_graph.Root, mod_graph.Root);
     }
 
-    // Phase 1b: Match singleton classes (appearing exactly once in both graphs)
     {
         UMap<std::string, Vec<const nemesis::HavokObject*>> orig_by_class;
         UMap<std::string, Vec<const nemesis::HavokObject*>> mod_by_class;
@@ -983,7 +1000,6 @@ nemesis::DeltaSerializer::MatchGraphs(const IRGraph& orig_graph, const IRGraph& 
         }
     }
 
-    // Phase 1c: Match globally unique (ClassName, StructuralHash) subtrees
     {
         UMap<std::string, Vec<const nemesis::HavokObject*>> orig_by_hash;
         UMap<std::string, Vec<const nemesis::HavokObject*>> mod_by_hash;
@@ -1013,7 +1029,6 @@ nemesis::DeltaSerializer::MatchGraphs(const IRGraph& orig_graph, const IRGraph& 
         }
     }
 
-    // Helper: Top-down propagation from matched parents to their unmatched children
     auto propagate_from_parents = [&]() -> bool
     {
         bool progress = false;
@@ -1031,30 +1046,35 @@ nemesis::DeltaSerializer::MatchGraphs(const IRGraph& orig_graph, const IRGraph& 
             const IRNode* o_node = orig_graph.NodeMap.at(o_ptr);
             const IRNode* m_node = mod_graph.NodeMap.at(m_ptr);
 
-            // 1) Exact structural hash match among children
             for (const auto* mc : m_node->Children)
             {
                 if (mod_to_orig.count(mc)) continue;
+
                 const IRNode* mc_node = mod_graph.NodeMap.at(mc);
 
                 for (const auto* oc : o_node->Children)
                 {
                     if (matched_orig.count(oc)) continue;
+
                     const IRNode* oc_node = orig_graph.NodeMap.at(oc);
 
                     if (oc_node->ClassName == mc_node->ClassName
                         && oc_node->StructuralHash == mc_node->StructuralHash)
                     {
-                        if (pair_nodes(oc, mc)) progress = true;
+                        if (pair_nodes(oc, mc))
+                        {
+                            progress = true;
+                        }
+
                         break;
                     }
                 }
             }
 
-            // 2) Identity key match among children
             for (const auto* mc : m_node->Children)
             {
                 if (mod_to_orig.count(mc)) continue;
+
                 const IRNode* mc_node = mod_graph.NodeMap.at(mc);
 
                 if (mc_node->IdentityKey.empty()) continue;
@@ -1065,6 +1085,7 @@ nemesis::DeltaSerializer::MatchGraphs(const IRGraph& orig_graph, const IRGraph& 
                 for (const auto* oc : o_node->Children)
                 {
                     if (matched_orig.count(oc)) continue;
+
                     const IRNode* oc_node = orig_graph.NodeMap.at(oc);
 
                     if (oc_node->ClassName == mc_node->ClassName
@@ -1081,7 +1102,6 @@ nemesis::DeltaSerializer::MatchGraphs(const IRGraph& orig_graph, const IRGraph& 
                 }
             }
 
-            // 3) Same-position single unmatched child of same class
             if (o_node->Children.size() == m_node->Children.size())
             {
                 for (size_t i = 0; i < o_node->Children.size(); ++i)
@@ -1095,9 +1115,10 @@ nemesis::DeltaSerializer::MatchGraphs(const IRGraph& orig_graph, const IRGraph& 
                     const IRNode* mc_node = mod_graph.NodeMap.at(mc);
 
                     if (oc_node->ClassName == mc_node->ClassName
-                        && ComputeNodeSimilarity(*oc_node, *mc_node, mod_to_orig) >= 0.5)
+                        && ComputeNodeSimilarity(*oc_node, *mc_node, mod_to_orig) >= 0.5
+                        && pair_nodes(oc, mc))
                     {
-                        if (pair_nodes(oc, mc)) progress = true;
+                        progress = true;
                     }
                 }
             }
@@ -1106,9 +1127,10 @@ nemesis::DeltaSerializer::MatchGraphs(const IRGraph& orig_graph, const IRGraph& 
         return progress;
     };
 
-    while (propagate_from_parents()) {}
+    while (propagate_from_parents())
+    {
+    }
 
-    // Phase 1d: Globally unique (ClassName, IdentityKey) matching
     {
         UMap<std::string, Vec<const nemesis::HavokObject*>> orig_by_id;
         UMap<std::string, Vec<const nemesis::HavokObject*>> mod_by_id;
@@ -1116,12 +1138,14 @@ nemesis::DeltaSerializer::MatchGraphs(const IRGraph& orig_graph, const IRGraph& 
         for (const auto& n : orig_graph.Nodes)
         {
             if (matched_orig.count(n->ObjectPtr) || n->IdentityKey.empty()) continue;
+
             orig_by_id[n->ClassName + "|" + n->IdentityKey].push_back(n->ObjectPtr);
         }
 
         for (const auto& n : mod_graph.Nodes)
         {
             if (mod_to_orig.count(n->ObjectPtr) || n->IdentityKey.empty()) continue;
+
             mod_by_id[n->ClassName + "|" + n->IdentityKey].push_back(n->ObjectPtr);
         }
 
@@ -1138,9 +1162,10 @@ nemesis::DeltaSerializer::MatchGraphs(const IRGraph& orig_graph, const IRGraph& 
         }
     }
 
-    while (propagate_from_parents()) {}
+    while (propagate_from_parents())
+    {
+    }
 
-    // Phase 2: Fallback field/neighbor Dice similarity among remaining unmatched nodes of same ClassName
     {
         UMap<std::string, Vec<const IRNode*>> orig_unmatched;
         UMap<std::string, Vec<const IRNode*>> mod_unmatched;
@@ -1222,7 +1247,7 @@ VecStr nemesis::DeltaSerializer::SplitXmlLines(const std::string& xml)
             line.pop_back();
         }
 
-        if (line.find(" SERIALIZE_IGNORED ") != std::string::npos)
+        if (line.find(" SERIALIZE_IGNORED ") != NOT_FOUND)
         {
             continue;
         }
@@ -1246,7 +1271,6 @@ std::string nemesis::DeltaSerializer::BuildNodePatch(const VecStr& orig_lines, c
 
     std::ostringstream oss;
 
-    // Line 1 must be the <hkobject ...> header so HkxNode::Deserialize identifies the node
     if (!orig_lines.empty())
     {
         oss << orig_lines[0] << "\n";
@@ -1260,7 +1284,6 @@ std::string nemesis::DeltaSerializer::BuildNodePatch(const VecStr& orig_lines, c
 
         if (hunk.OrigCount == 0)
         {
-            // Pure insertion
             for (const auto& line : hunk.ModItems)
             {
                 oss << line << "\n";
@@ -1270,7 +1293,6 @@ std::string nemesis::DeltaSerializer::BuildNodePatch(const VecStr& orig_lines, c
         }
         else
         {
-            // Modification and/or deletion
             for (const auto& line : hunk.ModItems)
             {
                 oss << line << "\n";
@@ -1306,17 +1328,14 @@ void nemesis::DeltaSerializer::Serialize(const nemesis::hkPackfile& original,
 {
     Patches.clear();
 
-    // 1. Extract semantic IR graphs for both packfiles
     IRSerializer orig_ir_ser(Version);
     IRGraph orig_graph = orig_ir_ser.Extract(original);
 
     IRSerializer mod_ir_ser(Version);
     IRGraph mod_graph = mod_ir_ser.Extract(modified);
 
-    // 2. Match nodes using GumTree-style two-phase graph matching
     auto mod_to_orig = MatchGraphs(orig_graph, mod_graph);
 
-    // 3. Serialize original packfile via XmlSerializer to get canonical vanilla IDs & per-node XML
     nemesis::XmlSerializer orig_xml_ser(Version);
     auto orig_xml_nodes = orig_xml_ser.SerializeToNodeMap(original);
     const auto& orig_id_map = orig_xml_ser.GetObjectIdMap();
@@ -1329,9 +1348,6 @@ void nemesis::DeltaSerializer::Serialize(const nemesis::hkPackfile& original,
         orig_xml_map.emplace(ptr, std::move(xml));
     }
 
-    // 4. Build target ID map for modified nodes:
-    //    matched -> vanilla #xxxx ID
-    //    unmatched (new) -> #<mod_code>$<counter>
     UMap<const nemesis::HavokObject*, std::string> mod_target_ids;
     mod_target_ids.reserve(mod_graph.Nodes.size());
     size_t new_node_counter = 0;
@@ -1355,7 +1371,6 @@ void nemesis::DeltaSerializer::Serialize(const nemesis::hkPackfile& original,
         mod_target_ids[mod_ptr] = "#" + ModCode + "$" + std::to_string(new_node_counter++);
     }
 
-    // 5. Serialize modified packfile via XmlSerializer using mapped target IDs
     nemesis::XmlSerializer mod_xml_ser(Version);
     auto mod_xml_nodes = mod_xml_ser.SerializeToNodeMap(
         modified,
@@ -1365,7 +1380,6 @@ void nemesis::DeltaSerializer::Serialize(const nemesis::hkPackfile& original,
             return (it != mod_target_ids.end()) ? it->second : "";
         });
 
-    // 6. Diff matched nodes with HistogramDiff & collect brand-new nodes
     for (const auto& [mod_ptr, mod_xml] : mod_xml_nodes)
     {
         const std::string& target_id = mod_target_ids[mod_ptr];
@@ -1375,7 +1389,6 @@ void nemesis::DeltaSerializer::Serialize(const nemesis::hkPackfile& original,
 
         if (mit == mod_to_orig.end())
         {
-            // Brand-new node added by the mod
             std::ostringstream oss;
 
             for (const auto& line : mod_lines)
@@ -1424,9 +1437,13 @@ void nemesis::DeltaSerializer::Save(const std::filesystem::path& output_dir) con
         out.close();
 
         if (patch.IsNewNode)
+        {
             ++new_count;
+        }
         else
+        {
             ++modified_count;
+    }
     }
 
     std::cout << "Generated " << Patches.size() << " patch file(s) (" << modified_count << " modified, "
