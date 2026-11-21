@@ -97,77 +97,32 @@ int main(int argc, char* argv[])
         if (version.empty()) throw std::runtime_error("Invalid havok version");
 
         hk_ver = nemesis::GetEnumVersion(version);
-        std::ifstream in(input_path, std::ios::binary);
-
-        if (!in.is_open())
-        {
-            std::error_code ec(errno, std::system_category());
-            throw std::runtime_error("Failed to open file: \"" + input_path + "\"\nMessage: " + ec.message());
-        }
-
-        constexpr std::int32_t magic = 0x57E0E057;
-        constexpr std::int32_t magic2 = 0x10C0C010;
-        std::int32_t magic_num;
-        std::int32_t magic2_num;
-        in.read(reinterpret_cast<char*>(&magic_num), sizeof(std::int32_t));
-        in.read(reinterpret_cast<char*>(&magic2_num), sizeof(std::int32_t));
-
-        if (in.tellg() < sizeof(std::int64_t))
-        {
-            throw std::runtime_error("Unsupported input file: \"" + input_path + "\"");
-        }
-
-        in.close();
-
-        std::function<nemesis::hkPackfile()> get_packfile;
-        std::function<void(const nemesis::hkPackfile&)> to_output;
-
-        if (magic_num == magic && magic2_num == magic2)
-        {
-            get_packfile = [input_path]()
-            {
-                nemesis::PackfileDeserializer pf_desr;
-                pf_desr.LoadFile(input_path);
-                return pf_desr.Deserialize();
-            };
-        }
-        else
-        {
-            get_packfile = [input_path]()
-            {
-                nemesis::XmlDeserializer xml_desr;
-                xml_desr.LoadFile(input_path);
-                return xml_desr.Deserialize();
-            };
-        }
 
         if (output_type == "xml")
         {
-            to_output = [output_path, hk_ver](const nemesis::hkPackfile& packfile)
-            {
-                nemesis::XmlSerializer xml_ser(hk_ver);
-                xml_ser.Serialize(packfile);
-                xml_ser.Save(output_path);
-            };
+            benchmark(
+                [input_path, output_path, hk_ver]()
+                {
+                    auto packfile = nemesis::hkPackfile::LoadFile(input_path);
+                    nemesis::XmlSerializer xml_ser(hk_ver);
+                    xml_ser.Serialize(packfile);
+                    xml_ser.Save(output_path);
+                });
         }
         else
         {
             nemesis::PlatformType plt_type = PlatformMap[output_type];
 
-            to_output = [output_path, plt_type, hk_ver](const nemesis::hkPackfile& packfile)
-            {
-                nemesis::PackfileSerializer pf_ser(plt_type, hk_ver);
-                pf_ser.Serialize(packfile);
-                pf_ser.Save(output_path);
-            };
+            benchmark(
+                [input_path, output_path, plt_type, hk_ver]()
+                {
+                    auto packfile = nemesis::hkPackfile::LoadFile(input_path);
+                    nemesis::PackfileSerializer pf_ser(plt_type, hk_ver);
+                    pf_ser.Serialize(packfile);
+                    pf_ser.Save(output_path);
+                });
         }
 
-        benchmark(
-            [get_packfile, to_output]
-            {
-                auto packfile = get_packfile();
-                to_output(packfile);
-            });
         exit(0);
     }
     catch (const std::exception& ex)

@@ -65,6 +65,8 @@ namespace nemesis
             return CreateObjectImplt(classname);
         }
 
+        static nemesis::hkPackfile LoadFile(const std::string& path);
+
         friend nemesis::Serializer;
         friend nemesis::Deserializer;
     };

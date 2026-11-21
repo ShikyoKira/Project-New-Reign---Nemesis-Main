@@ -90,8 +90,6 @@ namespace nemesis
                 return;
             }
 
-            (*Stream) << std::string(Indent, '\t') << "<" << name << " ";
-
             VecStr joined_xml_attr_list;
 
             for (const Pair<std::string, std::string>& xml_attr : xml_attributes)
@@ -99,7 +97,8 @@ namespace nemesis
                 joined_xml_attr_list.emplace_back(xml_attr.first + "=\"" + xml_attr.second + "\"");
             }
 
-            (*Stream) << StringJoin(" ", joined_xml_attr_list) << "/>\n";
+            (*Stream) << std::string(Indent, '\t') << "<" << name << " "
+                      << StringJoin(" ", joined_xml_attr_list) << "/>\n";
         }
 
         template <size_t N>
@@ -114,8 +113,6 @@ namespace nemesis
                 return;
             }
 
-            (*Stream) << std::string(Indent, '\t') << "<" << name << " ";
-
             VecStr joined_xml_attr_list;
 
             for (const Pair<std::string, std::string>& xml_attr : xml_attributes)
@@ -123,7 +120,8 @@ namespace nemesis
                 joined_xml_attr_list.emplace_back(xml_attr.first + "=\"" + xml_attr.second + "\"");
             }
 
-            (*Stream) << StringJoin(" ", joined_xml_attr_list) << ">"
+            (*Stream) << std::string(Indent, '\t') << "<" << name << " "
+                      << StringJoin(" ", joined_xml_attr_list) << ">"
                       << (encode_xml ? EncodeXmlValue(val) : val) << "</" << name << ">\n";
         }
 
@@ -138,8 +136,6 @@ namespace nemesis
                 return;
             }
 
-            (*Stream) << std::string(Indent++, '\t') << "<" << name << " ";
-
             VecStr joined_xml_attr_list;
 
             for (const Pair<std::string, std::string>& xml_attr : xml_attributes)
@@ -147,7 +143,8 @@ namespace nemesis
                 joined_xml_attr_list.emplace_back(xml_attr.first + "=\"" + xml_attr.second + "\"");
             }
 
-            (*Stream) << StringJoin(" ", joined_xml_attr_list) << ">\n";
+            (*Stream) << std::string(Indent++, '\t') << "<" << name << " "
+                      << StringJoin(" ", joined_xml_attr_list) << ">\n";
         }
 
         void CloseXmlTag(const std::string& name);

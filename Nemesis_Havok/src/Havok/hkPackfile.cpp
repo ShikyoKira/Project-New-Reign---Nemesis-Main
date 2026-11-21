@@ -2,6 +2,9 @@
 
 #include "Havok/CoreHavokObjects.h"
 
+#include "Serialize/PackfileDeserializer.h"
+#include "Serialize/XmlDeserializer.h"
+
 nemesis::hkPackfile::SectionArray::SectionArray(nemesis::hkPackfile& packfile)
     : SectionObjects({std::make_unique<nemesis::hkClassNamesSection>(),
                       std::make_unique<nemesis::hkTypesSection>(),
@@ -126,4 +129,40 @@ nemesis::hkDataSection& nemesis::hkPackfile::GetDataSection() noexcept
 const nemesis::hkDataSection& nemesis::hkPackfile::GetDataSection() const noexcept
 {
     return static_cast<const nemesis::hkDataSection&>(*m_sections.SectionObjects[2]);
+}
+
+nemesis::hkPackfile nemesis::hkPackfile::LoadFile(const std::string& path)
+{
+    std::ifstream in(path, std::ios::binary);
+
+    if (!in.is_open())
+    {
+        std::error_code ec(errno, std::system_category());
+        throw std::runtime_error("Failed to open file: \"" + path + "\"\nMessage: " + ec.message());
+    }
+
+    constexpr std::int32_t magic  = 0x57E0E057;
+    constexpr std::int32_t magic2 = 0x10C0C010;
+    std::int32_t magic_num;
+    std::int32_t magic2_num;
+    in.read(reinterpret_cast<char*>(&magic_num), sizeof(std::int32_t));
+    in.read(reinterpret_cast<char*>(&magic2_num), sizeof(std::int32_t));
+
+    if (in.tellg() < sizeof(std::int64_t))
+    {
+        throw std::runtime_error("Unsupported input file: \"" + path + "\"");
+    }
+
+    in.close();
+
+    if (magic_num == magic && magic2_num == magic2)
+    {
+        nemesis::PackfileDeserializer pf_desr;
+        pf_desr.LoadFile(path);
+        return pf_desr.Deserialize();
+    }
+
+    nemesis::XmlDeserializer xml_desr;
+    xml_desr.LoadFile(path);
+    return xml_desr.Deserialize();
 }
