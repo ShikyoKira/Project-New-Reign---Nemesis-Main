@@ -95,6 +95,13 @@ std::string nemesis::XmlSerializer::GetId(const nemesis::HavokObject* hkx_ptr)
 {
     if (hkx_ptr == nullptr) return "null";
 
+    if (CustomIdResolver)
+    {
+        std::string custom_id = CustomIdResolver(hkx_ptr);
+
+        if (!custom_id.empty()) return custom_id;
+    }
+
     auto itr = ObjectIdMap.find(hkx_ptr);
 
     if (itr != ObjectIdMap.end()) return itr->second;
@@ -236,10 +243,44 @@ void nemesis::XmlSerializer::Serialize(const nemesis::hkRootLevelContainer& root
 
     RunLocalQueue();
 
-    NodeQueue.emplace_back(&root, [str = stream_uptr->str(), this] { XmlStream << str; });
+    NodeQueue.emplace_back(&root,
+                           [str = stream_uptr->str(), &root, this]
+                           {
+                               if (NodeXmlCapture)
+                               {
+                                   NodeXmlCapture->emplace_back(&root, str);
+                               }
+
+                               XmlStream << str;
+                           });
     RunNodeQueue();
 
     Stream = old_stream;
+}
+
+Vec<Pair<const nemesis::HavokObject*, std::string>> nemesis::XmlSerializer::SerializeToNodeMap(
+    const nemesis::hkPackfile& packfile,
+    const std::function<std::string(const nemesis::HavokObject*)>& id_resolver)
+{
+    Vec<Pair<const nemesis::HavokObject*, std::string>> captured;
+    CustomIdResolver = id_resolver;
+    NodeXmlCapture   = &captured;
+
+    nemesis::OnScopeEnds cleanup(
+        [this]()
+        {
+            CustomIdResolver = nullptr;
+            NodeXmlCapture   = nullptr;
+        });
+
+    Serialize(packfile);
+    return captured;
+}
+
+const UMap<const nemesis::HavokObject*, std::string>&
+nemesis::XmlSerializer::GetObjectIdMap() const noexcept
+{
+    return ObjectIdMap;
 }
 
 void nemesis::XmlSerializer::Save(const std::filesystem::path& filepath)
@@ -554,7 +595,16 @@ void nemesis::XmlSerializer::WriteObject(const std::string& name, const nemesis:
                                        });
                                    RunLocalQueue();
                                });
-            NodeQueue.emplace_back(&hkx_obj, [str = stream_uptr->str(), this] { XmlStream << str; });
+            NodeQueue.emplace_back(&hkx_obj,
+                                   [str = stream_uptr->str(), &hkx_obj, this]
+                                   {
+                                       if (NodeXmlCapture)
+                                       {
+                                           NodeXmlCapture->emplace_back(&hkx_obj, str);
+                                       }
+
+                                       XmlStream << str;
+                                   });
         });
 }
 
@@ -613,7 +663,16 @@ void nemesis::XmlSerializer::WriteObject(const std::string& name,
                                        });
                                    RunLocalQueue();
                                });
-            NodeQueue.emplace_back(hkx_ptr, [str = stream_uptr->str(), this] { XmlStream << str; });
+            NodeQueue.emplace_back(hkx_ptr,
+                                   [str = stream_uptr->str(), hkx_ptr, this]
+                                   {
+                                       if (NodeXmlCapture)
+                                       {
+                                           NodeXmlCapture->emplace_back(hkx_ptr, str);
+                                       }
+
+                                       XmlStream << str;
+                                   });
         });
 }
 

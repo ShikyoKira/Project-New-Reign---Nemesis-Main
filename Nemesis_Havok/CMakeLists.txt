@@ -18,6 +18,7 @@ set(Enum_HeaderFiles
 source_group("Header Files\\Enum" FILES ${Enum_HeaderFiles})
 
 set(Serialize_HeaderFiles
+    "include/Serialize/DeltaSerializer.h"
     "include/Serialize/Deserializer.h"
     "include/Serialize/Deserializer.hpp"
     "include/Serialize/Fixup.h"
@@ -704,6 +705,7 @@ source_group("Header Files\\Havok" FILES ${Havok_HeaderFiles})
 set(Utilities_HeaderFiles
     "include/Utilities/Algorithm.h"
     "include/Utilities/Binary.h"
+    "include/Utilities/HistogramDiff.h"
     "include/Utilities/OnScopeEnds.h"
     "include/Utilities/Types.h"
     "include/Utilities/TypeTraits.h"
@@ -730,6 +732,7 @@ set(Enum_SourceFiles
 source_group("Source Files\\Enum" FILES ${Enum_SourceFiles})
 
 set(Serialize_SourceFiles
+    "src/Serialize/DeltaSerializer.cpp"
     "src/Serialize/Deserializer.cpp"
     "src/Serialize/PackfileDeserializer.cpp"
     "src/Serialize/PackfileSerializer.cpp"
@@ -1421,17 +1424,26 @@ set(AllSourceFiles
     ${Havok_SourceFiles}
     )
 
+
 ################################################################################
 # Target
 ################################################################################
 add_library(${PROJECT_NAME}_Lib STATIC)
-target_sources(${PROJECT_NAME}_Lib PUBLIC ${AllHeaderFiles} PRIVATE ${AllSourceFiles})
-target_include_directories(${PROJECT_NAME}_Lib PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include> PUBLIC ${CMAKE_SOURCE_DIR})
+target_sources(${PROJECT_NAME}_Lib
+    PUBLIC ${AllHeaderFiles}
+    PRIVATE ${AllSourceFiles}
+)
+target_include_directories(${PROJECT_NAME}_Lib
+    PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+    PUBLIC ${CMAKE_SOURCE_DIR}
+)
 add_library(Nemesis::Havok ALIAS ${PROJECT_NAME}_Lib)
 
 if(NOT BUILD_AS_LIBRARY)
     add_executable(${PROJECT_NAME} "src/main.cpp")
-    target_link_libraries(${PROJECT_NAME} PRIVATE Nemesis::Havok)
+    target_link_libraries(${PROJECT_NAME}
+        PRIVATE Nemesis::Havok
+    )
 endif()
 
 if(MSVC)

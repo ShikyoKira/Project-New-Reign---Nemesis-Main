@@ -26,6 +26,9 @@ namespace nemesis
         nemesis::VectorizedMap<const nemesis::HavokObject*, std::function<void()>> NodeQueue;
         std::ostringstream XmlStream;
 
+        std::function<std::string(const nemesis::HavokObject*)> CustomIdResolver;
+        Vec<Pair<const nemesis::HavokObject*, std::string>>* NodeXmlCapture = nullptr;
+
         template <typename Container>
         static std::string StringJoin(const std::string& separator, const Container& items)
         {
@@ -278,6 +281,13 @@ namespace nemesis
         void Serialize(const nemesis::hkPackfile& packfile) override;
         void Serialize(const nemesis::hkPackfileSection& section_data) override;
         void Serialize(const nemesis::hkRootLevelContainer& root) override;
+
+        Vec<Pair<const nemesis::HavokObject*, std::string>>
+        SerializeToNodeMap(const nemesis::hkPackfile& packfile,
+                           const std::function<std::string(const nemesis::HavokObject*)>& id_resolver
+                           = nullptr);
+
+        const UMap<const nemesis::HavokObject*, std::string>& GetObjectIdMap() const noexcept;
 
         void Save(const std::filesystem::path& filepath) override;
         std::string RawData() const override;

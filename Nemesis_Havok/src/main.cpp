@@ -9,6 +9,8 @@
 #include "Serialize/XmlDeserializer.h"
 #include "Serialize/XmlSerializer.h"
 
+#include "Serialize/DeltaSerializer.h"
+
 #include "Enums/HavokVersion.h"
 
 constexpr std::string_view version("1.0.0");
@@ -35,22 +37,25 @@ void print_help(const std::string& program_name)
               << "This program will compile or decompile hkx file to/from xml file"
               << "Usage:\n"
               << "     " << std::filesystem::path(program_name).filename()
-              << " -t:<output_type> -v:<version> <input_path> <output_path>\n\n"
+              << " -t:<output_type> -v:<version> <path_1> <path_2>\n\n"
               << "Arguments:\n"
-              << "     <output_type>   Output format: win32, amd64, xml, ps3, ps4, xb360\n"
+              << "     <output_type>   Output format: win32, amd64, xml, ps3, ps4, xb360, xpatch\n"
               << "     <version>       One of the supported versions\n"
-              << "     <input_path>    Path to the input file\n"
-              << "     <output_path>   Path where output will be written\n\n"
+              << "     <path_1>        Path of the input file\n"
+              << "     <path_2>        Path of the output file to OR path of the input file 2 for patch\n"
+              << "     <mod_code>      Mod code for patch (not required for non-patch)\n\n"
               << "Example:\n"
               << "     " << std::filesystem::path(program_name).filename()
               << " -t:win32 -v:hk_2010.2.0-r1 input.xml output.hkx\n\n"
+              << "     " << std::filesystem::path(program_name).filename()
+              << " -t:xpatch -v:hk_2010.2.0-r1 skeleton_A.hkx skeleton_B.xml abcde\n\n"
               << "Use --help to show this message.\n"
               << std::endl;
 }
 
 bool is_valid_output_type(const std::string& type)
 {
-    return PlatformMap.find(type) != PlatformMap.end() || type == "xml";
+    return PlatformMap.find(type) != PlatformMap.end() || type == "xml" || type == "xpatch";
 }
 
 std::string to_lower(std::string str)
@@ -61,14 +66,14 @@ std::string to_lower(std::string str)
 
 int main(int argc, char* argv[])
 {
-    if (argc != 5 || to_lower(argv[1]) == "--help")
+    if (argc < 5 || 6 < argc || to_lower(argv[1]) == "--help")
     {
         print_help(argv[0]);
         return 1;
     }
 
     std::string output_type, version;
-    std::string input_path = argv[3], output_path = argv[4];
+    std::string path_a = argv[3], path_b = argv[4];
 
     for (size_t i = 0; i < 3; i++)
     {
@@ -89,7 +94,7 @@ int main(int argc, char* argv[])
     {
         if (output_type.empty() || !is_valid_output_type(output_type))
         {
-            throw std::runtime_error("Invalid output type. Only win32, amd64, ps3, ps4, xb360 and xml are supported");
+            throw std::runtime_error("Invalid output type. Only win32, amd64, ps3, ps4, xb360, xml and xpatch are supported");
         }
 
         nemesis::HavokVersion hk_ver;
@@ -101,12 +106,32 @@ int main(int argc, char* argv[])
         if (output_type == "xml")
         {
             benchmark(
-                [input_path, output_path, hk_ver]()
+                [path_a, path_b, hk_ver]()
                 {
-                    auto packfile = nemesis::hkPackfile::LoadFile(input_path);
+                    auto packfile = nemesis::hkPackfile::LoadFile(path_a);
                     nemesis::XmlSerializer xml_ser(hk_ver);
                     xml_ser.Serialize(packfile);
-                    xml_ser.Save(output_path);
+                    xml_ser.Save(path_b);
+                });
+        }
+        else if (output_type == "xpatch")
+        {
+            if (argc < 6)
+            {
+                throw std::runtime_error("Missing <mod_code> argument for xpatch output type");
+            }
+
+            std::filesystem::path exe_dir = std::filesystem::path(argv[0]).parent_path();
+            std::string mod_code          = argv[5];
+
+            benchmark(
+                [exe_dir, path_a, path_b, hk_ver, mod_code]()
+                {
+                    auto packfile_a = nemesis::hkPackfile::LoadFile(path_a);
+                    auto packfile_b = nemesis::hkPackfile::LoadFile(path_b);
+                    nemesis::DeltaSerializer delta_ser(hk_ver, mod_code);
+                    delta_ser.Serialize(packfile_a, packfile_b);
+                    delta_ser.Save(exe_dir / mod_code);
                 });
         }
         else
@@ -114,12 +139,12 @@ int main(int argc, char* argv[])
             nemesis::PlatformType plt_type = PlatformMap[output_type];
 
             benchmark(
-                [input_path, output_path, plt_type, hk_ver]()
+                [path_a, path_b, plt_type, hk_ver]()
                 {
-                    auto packfile = nemesis::hkPackfile::LoadFile(input_path);
+                    auto packfile = nemesis::hkPackfile::LoadFile(path_a);
                     nemesis::PackfileSerializer pf_ser(plt_type, hk_ver);
                     pf_ser.Serialize(packfile);
-                    pf_ser.Save(output_path);
+                    pf_ser.Save(path_b);
                 });
         }
 
