@@ -283,3 +283,4 @@ ModelManifest.xml
 /test environment/data/meshes/actors/character/animations
 /.vscode
 /cpp.hint
+/vcpkg_installed/
