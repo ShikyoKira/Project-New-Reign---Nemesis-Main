@@ -2,9 +2,9 @@
 #include <iostream>
 #include <cstdint>
 
-#include "Nemesis_Core_Engine/include/Utilities/MD5.h"
-#include "Nemesis_Core_Engine/include/Utilities/Types.h"
-#include "Nemesis_Core_Engine/include/Utilities/Algorithm.h"
+#include "Utilities/MD5.h"
+#include "Utilities/Types.h"
+#include "Utilities/Algorithm.h"
 
 namespace nemesis
 {
