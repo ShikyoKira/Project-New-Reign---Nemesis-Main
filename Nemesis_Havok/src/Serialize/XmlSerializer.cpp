@@ -91,6 +91,13 @@ std::string nemesis::XmlSerializer::EncodeXmlValue(const std::string& val)
     return oss.str();
 }
 
+std::string nemesis::XmlSerializer::FormatId(unsigned int id)
+{
+    std::ostringstream oss;
+    oss << '#' << std::setw(4) << std::setfill('0') << id;
+    return oss.str();
+}
+
 std::string nemesis::XmlSerializer::GetId(const nemesis::HavokObject* hkx_ptr)
 {
     if (hkx_ptr == nullptr) return "null";
@@ -106,9 +113,7 @@ std::string nemesis::XmlSerializer::GetId(const nemesis::HavokObject* hkx_ptr)
 
     if (itr != ObjectIdMap.end()) return itr->second;
 
-    std::ostringstream oss;
-    oss << std::setw(4) << std::setfill('0') << IdCounter++;
-    auto id_itr = ObjectIdMap.insert({hkx_ptr, "#" + oss.str()});
+    auto id_itr = ObjectIdMap.insert({hkx_ptr, FormatId(IdCounter++)});
     return id_itr.first->second;
 }
 
@@ -202,7 +207,7 @@ void nemesis::XmlSerializer::Serialize(const nemesis::hkPackfile& packfile)
                std::array<Pair<std::string, std::string>, 3>{
                    std::make_pair("classversion", std::to_string(Header.GetFileVersion())),
                    {"contentsversion", Header.GetContentsVersionString()},
-                   {"toplevelobject", "#00" + std::to_string(IdCounter)}});
+                   {"toplevelobject", FormatId(IdCounter)}});
     (*Stream) << "\n";
 
     packfile.SerializeTo(*this);

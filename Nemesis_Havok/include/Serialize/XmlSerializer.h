@@ -73,6 +73,7 @@ namespace nemesis
         static std::string ToString(const nemesis::hkTransform& transform);
 
         static std::string EncodeXmlValue(const std::string& val);
+        static std::string FormatId(unsigned int id);
 
         std::string GetId(const nemesis::HavokObject* hkx_ptr);
 
