@@ -1,88 +1,133 @@
-# Project-New-Reign---Nemesis-Main
+# Project New Reign — Nemesis Unlimited Behavior Engine
 
-What is Nemesis Unlimited Behavior Engine?
-- It is an animation framework that enables behavior mods like CGO, SkySA, Ultimate Combat and most FNIS dependent mods to work together
+Nemesis Unlimited Behavior Engine is an open-source, multithreaded Skyrim animation & behavior framework that enables behavior mods (such as CGO, SkySA, Ultimate Combat, TUDM, and most FNIS-dependent mods) to work together seamlessly.
 
+---
 
-What's so special about this over FNIS?
-- It gives user the abilities that Fore (the author of FNIS) has over this tool
+## Features
 
+- **Extensible Animation Templates:** Create new animation classes/templates or modify existing ones using Nemesis Extended XML (`.nemx`) macros and expressions.
+- **Fast Multithreaded Compilation:** Compiles behavior, character, animation data, and animation set data files asynchronously in seconds.
+- **Built-in Havok Compiler & Patch Generator (`Nemesis_Havok`):** Directly compiles/decompiles Havok packfiles (`.hkx` ↔ `.xml`) across multiple platforms (`win32`, `amd64`, `ps3`, `ps4`, `xb360`) and Havok versions (`hk_660` through `hk_2014.1.0-r1`), and generates behavior patches (`-t:xpatch`) directly from original and modified `.hkx`/`.xml` files.
+- **ExAnimation / Alternate Animations & Custom Behaviors:** Full support for custom behaviors, Exclusive/Alternate Animations, and independent male/female animation counting.
+- **Python 3.12 Scripting:** Supports pre-run and post-run Python hooks (`scripts/start` and `scripts/end`).
+- **Behavior Priority & Diagnostics:** Mod priority ordering, staging output directory support, detailed error attribution (mod author / template author / engine), and CLI automation.
+- **Modern Qt 6 / QML UI (`Nemesis_App`):** Cross-platform desktop launcher with shader-backed UI components.
 
-What are these abilities?
-- Create new animation class/template. This means other mod authors can add your newly created animation class such as (attack animation)
-- Modify existing animation class/template. If you think you are smarter than the template author, modify it
-- Generate behavior patches under 1mins as compared to few hours to days that the author of FNIS takes to build his
-- Custom behavior supported
+---
 
+## Project Structure
 
-What else?
-- Multithreaded, better performance
-- Python script supported
-- Open sourced
-- Better debugging system to know how to fix your issue and/or who to inform (mod author/template author/Nemesis developer) <-- Please note that these 3 can be the same person or 3 different people
-- T-pose detection system
-- Behavior priority system (similar to mod priority system in conventional mod management tool)
-- Command line supported
-- Better UI
-- HKX 32/64 bit file check system
-- Female and male animation count independently and more accurately (this is why it has higher animation count than FNIS)
-- Longer product life time due to how flexible the whole thing. System is built specially enabling the community to continue to support it without the author's lead or presence
+The repository is organized into three CMake subprojects:
 
+| Subproject | Executable | Description |
+| :--- | :--- | :--- |
+| **`Nemesis_App`** | `Nemesis_App` | Qt 6 Quick / QML desktop frontend for managing mod load order, settings, and launching the engine. |
+| **`Nemesis_Core_Engine`** | `Nemesis_Engine` | Core behavior patching and compilation engine. Processes `.nemx` patches, animation templates, FNIS/Nemesis animation requests, ExAnimations, `AnimationDataSingleFile`, and `AnimationSetDataSingleFile`. |
+| **`Nemesis_Havok`** | `Nemesis_Havok` | Standalone Havok packfile compiler/decompiler (`.hkx` ↔ `.xml`) and graph-based behavior patch generator (`-t:xpatch`). Also linked as `Nemesis_Havok_Lib` by `Nemesis_Core_Engine`. |
 
-What's the catch?
-- With greater flexibility comes greater responsibility. Mod author and template author (Not Nemesis developer) will be responsible issue with the animation caused by their modification/template
-- Templates and patches have to be distributed under the same license (GLP) as this tool to ensure everyone enjoys the same benefits and contributions (Contact me @ShikyoKira personally if you don't want to)
-- With a better debugging system, users are required to do their own homework as well as trying to fix the issue themselves before bothering anyone, and provide necessary information in the event they have to ask someone for help
+---
 
+## Usage
 
-How to use Nemesis for users?
-1. If this is your first time running Nemesis, click Update Engine to install the latest engine version
-2. After updating the engine, check the mod you are using in the box
-3. Click Launch Nemesis Unlimited Behavior Engine to generate behavior files
-4. Launch skyrim
+### For Users (GUI)
+1. Launch **Nemesis Unlimited Behavior Engine** (`Nemesis_App`).
+2. Check the behavior mods you want to enable and set their priority order.
+3. Click **Launch Nemesis Behavior Engine** to generate behavior files.
+4. Launch Skyrim.
 
-Youtube tutorial on how to use Nemesis: https://www.youtube.com/watch?v=mug-KFBwJTo
+- Video guide: [YouTube Tutorial](https://www.youtube.com/watch?v=mug-KFBwJTo)
 
-Build requirement for developers:
-- [Qt5](https://www.qt.io/download-open-source)
-- [boost](https://www.boost.org/users/download/) 
-- [Python-3.5.6](https://www.python.org/downloads/release/python-356/) - Prebuilt binary version [here](https://drive.google.com/open?id=1Uqq0iQhc0qsWAiz3EFzqMWxB27BG-M5T)
-- C++17 and/or later
+### Core Engine CLI (`Nemesis_Engine`)
+```bash
+Nemesis_Engine -p win32 -v hk_2010.2.0-r1 \
+  -d "C:/Path/To/Skyrim/Data" \
+  -o "C:/Path/To/Staging/Output" \
+  -m tkuc nemesis bcbi
+```
 
-How to build Nemesis for developers:
-1. Download and install Qt5
-2. Download and install boost
-3. Download Python 3.5.6
-4. Use CMake to build project file 
-5. Check and fix (if required) the dependency path to external libraries above
-6. Check for any linking error and fix it if there is any
-7. Make sure your compiler supports C++17 and/or later
-8. Build
-9. Test your build in "test environment"
+| Flag | Description |
+| :--- | :--- |
+| `-p <platform>` | Output platform: `win32` (default), `amd64`, `ps3`, `ps4`, `360` |
+| `-v <version>` | Havok version (default: `hk_2010.2.0-r1`) |
+| `-d <path>` | Skyrim `Data` directory |
+| `-o <path>` | Optional staging output directory (defaults to `-d`) |
+| `-m <mods...>` | Active mod codes, lowest priority (left) to highest (right). Must be last. |
+| `-pi` | Output progress indicator |
+| `-db` | Enable debug mode |
+| `-s` | Run synchronously (for debugging) |
+| `-pr` | Preload core assets and read mod codes from `stdin` |
+| `-h` | Show help |
 
+### Havok Compiler & Patch Generator CLI (`Nemesis_Havok`)
 
-Before you open an issue
-1. research the issue, see if there is any similar issue has been reported
-2. remove all mods except essential mods to duplicate the issues as well as SKSE and alternate start and try to recreate the issue under this setup
-3. TUDM dodge not working? Are you using alternate start? if yes, get out of the cell
-4. Test test test. Make sure it is consistent
-5. Always provide necessary information including instruction on how to duplicate the issue. Report such as "it doesn't work" will be ignored
-6. Duplicated issue will be closed
-7. Be responsible to find out what + Nemesis = issue
-8. Note that opening an issue is not equavilent to tech support ticket. We don't provide you tech support
-9. CBE is buggy in itself
-10. FNIS and Nemesis aren't compatible. Delete FNIS and the FNIS output to get your game to work
-11. Is it about TUDM, PCEA or something else other than Nemesis? Then don't report it here.
-12. Is anything broken for you? No, then ignore the warnings. Don't bother me with your "I got 1000 warnings" if everything is working fine
-13. Movement issues (dodging in place, no forward movement...) it can be due to a Nemesis issue. Nemesis will not always generate a animationdatasinglefile.txt and will instead edit an existing file in your load order .This file contains the motion data. After running Nemesis, search for the most recent animationdatasinglefile.txt in your load order. It is located in the meshes folder of behavior mods (CGO, SkySA, TUDM...). Most of the time FNIS mods won't contain some but you must verify. Once you have found it, copy and paste it in the meshes folder of the Nemesis output folder". This issue can never be solved by Nemesis as file management is not done by Nemesis
-14. Is the error message telling you to inform the "mod author"? If yes, then don't report to me, report it to the **MOD AUTHOR** not Nemesis' author!!! *Unless you are the mod author
-15. Program not launching? Check out [this issue](https://github.com/ShikyoKira/Project-New-Reign---Nemesis-Main/issues/211) and follow what's recommended by users there. I don't use windows 10 so I can't replicate it
-16. enquiry is not an issue. Google it or post on r/skyrimmods subreddit. Quite a number of people should be able to help answer your question
-17. Only post issue you face in the latest version. Any issue you aren't facing in the latest version but only in earlier version will be ignored
-18. "Does this work with Mod A?" Don't ask me. You test it
-19. Test the issue with or without mods. If it works without any mods, find out the culprit, only then open an issue with the culprit as the cause
-20. If you find it hard to put it into words, screenshot it
-21. No help will be given if you use mod that you have downloaded from [here](https://www.nexusmods.com/skyrimspecialedition/mods/26513). Unless you do the conversion from LE to SE yourself
-22. Error means something else is wrong. It doesn't mean Nemesis is broken!! Applying point 2,4,7 to ensure it is likely that it is a Nemesis' bug
+**Compile or decompile `.hkx` / `.xml`:**
+```bash
+# XML -> Havok binary (Skyrim LE: win32, Skyrim SE/AE: amd64)
+Nemesis_Havok -t:amd64 -v:hk_2010.2.0-r1 input.xml output.hkx
 
-Failure in meeting any of the above criteria when posting an issue will result in the issue given a warning for its failure and be given 5 days before getting removed if failing to meet all criterias still
+# Havok binary -> XML
+Nemesis_Havok -t:xml -v:hk_2010.2.0-r1 input.hkx output.xml
+```
+
+**Generate a Nemesis behavior patch (`-t:xpatch`):**
+```bash
+Nemesis_Havok -t:xpatch -v:hk_2010.2.0-r1 original.hkx modified.hkx <mod_code>
+```
+- Accepts `.hkx` or `.xml` for either input (mixed `.hkx` + `.xml` supported).
+- Uses structural graph matching and Histogram diffing to emit `Nemesis_Core_Engine`-compatible patch files (with `#<mod_code>~<index>` new node IDs and symbolic `$@EventID[...]$` / `$@VariableID[...]$` / `$@AttributeID[...]$` / `$@PropertyID[...]$` references) into `<exe_dir>/<mod_code>/`.
+
+---
+
+## Building from Source
+
+### Requirements
+- **C++23 compiler:** Clang / `clang-cl` or GCC with C++23 support
+- **CMake** `>= 3.20` and **Ninja**
+- **Qt 6.9+** (`Quick`, `ShaderTools`, `Multimedia`, `Widgets`) — required for `Nemesis_App`
+- **OpenSSL** (managed via [`vcpkg.json`](./vcpkg.json))
+- **Python 3.12.11** — automatically fetched and built on Windows via `FetchContent` ([`Nemesis_Core_Engine/Python.cmake`](./Nemesis_Core_Engine/Python.cmake)); on Linux, install Python 3.12.11 development headers
+
+### Build Steps (Windows / Visual Studio + Ninja)
+```bash
+# Configure (using clang-cl + vcpkg toolchain)
+cmake -B out/build/x64-Release -G Ninja \
+  -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_CXX_COMPILER=clang-cl
+
+# Build all targets
+cmake --build out/build/x64-Release
+
+# Or build a single target (e.g. Nemesis_Havok or Nemesis_Engine)
+cmake --build out/build/x64-Release --target Nemesis_Havok
+```
+
+> **Note:** On Windows with the 32-bit host `clang-cl.exe`, limit parallel jobs (e.g., `-j 2`) if you encounter out-of-memory errors during large parallel builds.
+
+---
+
+## License
+
+This project is licensed under the **GNU General Public License** — see [`LICENSE`](./LICENSE) for details.
+
+Templates and patches distributed for Nemesis should follow the same GPL license (contact `@ShikyoKira` directly if you need alternative terms). Mod authors and template authors are responsible for issues caused by their own patches or templates.
+
+---
+
+## Before Opening an Issue
+
+Please check the following before submitting a bug report (incomplete or unsupported reports may be closed):
+
+1. **Search existing issues** first — duplicates will be closed.
+2. **Use the latest version** — issues that no longer reproduce on the latest build will not be investigated.
+3. **Isolate the cause** — test with only essential mods (plus SKSE / Alternate Start if needed) and verify whether the issue reproduces consistently without extra mods.
+4. **Provide reproduction steps** — include clear steps, error logs, and screenshots if helpful. Reports like *"it doesn't work"* cannot be acted on.
+5. **FNIS incompatibility** — FNIS and Nemesis are not compatible. Completely remove FNIS and its generated output before running Nemesis.
+6. **Mod-specific vs. engine issues:**
+   - If an error message instructs you to inform the **mod author**, report it to that mod's author, not here.
+   - Issues specific to TUDM, PCEA, CBE, or individual animation packs should be reported to their respective authors.
+   - If TUDM dodge isn't working with Alternate Start, leave the starting cell first.
+   - General support questions ("Does Mod A work with Mod B?") belong on community forums such as `r/skyrimmods`, not the issue tracker.
+7. **Warnings:** If everything works in-game, ignore non-fatal warnings.
+8. **Motion data (`animationdatasinglefile.txt`):** If you experience movement issues (e.g., dodging in place), check your load order for the winning `meshes/animationdatasinglefile.txt` provided by behavior mods (CGO, SkySA, TUDM, etc.) and ensure it is copied into your Nemesis output `meshes/` folder before running.
+9. **LE → SE conversions:** Unconverted LE mods downloaded from incompatible sources are not supported unless properly converted first.
