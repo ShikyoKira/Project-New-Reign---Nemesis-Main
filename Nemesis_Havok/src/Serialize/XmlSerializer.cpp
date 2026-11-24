@@ -783,7 +783,7 @@ void nemesis::XmlSerializer::WriteObject(const std::string& name,
     }
 
     auto* hkx_ptr = *ptr_obj_ptr;
-    WriteHkxParam(name, GetId(hkx_ptr));
+    WriteHkxParam(name, GetId(hkx_ptr), false);
 
     LocalQueue->emplace_front(
         [hkx_ptr, this]()
@@ -798,6 +798,14 @@ void nemesis::XmlSerializer::WriteObject(const std::string& name,
                                        Stream,
                                        [hkx_ptr, this]()
                                        {
+                                           auto* bhv_graph_data
+                                               = dynamic_cast<const nemesis::hkbBehaviorGraphData*>(hkx_ptr);
+
+                                           if (bhv_graph_data)
+                                           {
+                                               CurrentStringData = bhv_graph_data->GetStringData();
+                                           }
+
                                            auto* cls_ptr = hkx_ptr->GetClass(ContentsVersion);
 
                                            OpenXmlTag(
@@ -808,6 +816,7 @@ void nemesis::XmlSerializer::WriteObject(const std::string& name,
                                                    {"signature", NumberToHex(cls_ptr->GetSignature())}});
                                            hkx_ptr->SerializeTo(*this);
                                            CloseXmlTag("hkobject");
+                                           (*Stream) << "\n";
                                        });
                                    RunLocalQueue();
                                });
