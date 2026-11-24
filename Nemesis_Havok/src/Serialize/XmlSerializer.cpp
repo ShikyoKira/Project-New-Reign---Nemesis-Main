@@ -277,8 +277,9 @@ void nemesis::XmlSerializer::WriteFileHeader()
 
 void nemesis::XmlSerializer::Serialize(const nemesis::hkPackfile& packfile)
 {
-    Indent    = 0;
-    IdCounter = nemesis::hkClassTypeInfo::ComputeRootObjectId(packfile, ContentsVersion);
+    Indent            = 0;
+    IdCounter         = nemesis::hkClassTypeInfo::ComputeRootObjectId(packfile, ContentsVersion);
+    CurrentStringData = nullptr;
     ObjectIdMap.clear();
     PendingIdObjects.clear();
     PendingIdIndexMap.clear();
@@ -494,7 +495,14 @@ void nemesis::XmlSerializer::WriteValue(const std::string& name,
 
 void nemesis::XmlSerializer::WriteValue(const std::string& name, const nemesis::hkEventId& event_id)
 {
-    int id   = event_id;
+    int id = event_id;
+
+    if (!CurrentStringData)
+    {
+        WriteValue(name, id);
+        return;
+    }
+
     int size = CurrentStringData->GetEventNames().GetSize();
 
     if (id < -1 || size <= id)
@@ -519,7 +527,14 @@ void nemesis::XmlSerializer::WriteValue(const std::string& name, const nemesis::
 
 void nemesis::XmlSerializer::WriteValue(const std::string& name, const nemesis::hkAttributeId& attr_id)
 {
-    int id   = attr_id;
+    int id = attr_id;
+
+    if (!CurrentStringData)
+    {
+        WriteValue(name, id);
+        return;
+    }
+
     int size = CurrentStringData->GetAttributeNames().GetSize();
 
     if (id < -1 || size <= id)
@@ -544,7 +559,14 @@ void nemesis::XmlSerializer::WriteValue(const std::string& name, const nemesis::
 
 void nemesis::XmlSerializer::WriteValue(const std::string& name, const nemesis::hkVariableId& var_id)
 {
-    int id   = var_id;
+    int id = var_id;
+
+    if (!CurrentStringData)
+    {
+        WriteValue(name, id);
+        return;
+    }
+
     int size = CurrentStringData->GetVariableNames().GetSize();
 
     if (id < -1 || size <= id)
@@ -570,7 +592,14 @@ void nemesis::XmlSerializer::WriteValue(const std::string& name, const nemesis::
 void nemesis::XmlSerializer::WriteValue(const std::string& name,
                                         const nemesis::hkCharacterPropertyId& prop_id)
 {
-    int id   = prop_id;
+    int id = prop_id;
+
+    if (!CurrentStringData)
+    {
+        WriteValue(name, id);
+        return;
+    }
+
     int size = CurrentStringData->GetCharacterPropertyNames().GetSize();
 
     if (id < -1 || size <= id)
