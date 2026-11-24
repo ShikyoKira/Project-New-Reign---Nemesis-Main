@@ -434,17 +434,27 @@ set(AllSourceFiles
 ################################################################################
 include(FetchContent)
 
+if(EXISTS "${CMAKE_BINARY_DIR}/_deps/json-src")
+    set(FETCHCONTENT_UPDATES_DISCONNECTED_JSON ON CACHE BOOL "" FORCE)
+endif()
+
 FetchContent_Declare(
     json
     GIT_REPOSITORY https://github.com/nlohmann/json.git
     GIT_TAG v3.11.3
+    GIT_SHALLOW TRUE
 )
 FetchContent_MakeAvailable(json)
+
+if(EXISTS "${CMAKE_BINARY_DIR}/_deps/exprtk-src")
+    set(FETCHCONTENT_UPDATES_DISCONNECTED_EXPRTK ON CACHE BOOL "" FORCE)
+endif()
 
 FetchContent_Declare(
     exprtk
     GIT_REPOSITORY https://github.com/ArashPartow/exprtk.git
     GIT_TAG 0.0.3
+    GIT_SHALLOW TRUE
 )
 FetchContent_MakeAvailable(exprtk)
 include_directories(${exprtk_SOURCE_DIR})
