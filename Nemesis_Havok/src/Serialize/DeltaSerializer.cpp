@@ -881,7 +881,12 @@ void nemesis::DeltaSerializer::IRSerializer::WriteArrayObject(const std::string&
 
     for (size_t i = 0; i < size; ++i)
     {
-        if (!list[i]) continue;
+        if (!list[i])
+        {
+            AddFeature("", "@null");
+            continue;
+        }
+
         WriteObject("", *list[i]);
     }
 
@@ -906,7 +911,11 @@ void nemesis::DeltaSerializer::IRSerializer::WriteArrayRefObject(const std::stri
 
     for (size_t i = 0; i < size; ++i)
     {
-        if (!list[i]) continue;
+        if (!list[i])
+        {
+            AddFeature("", "@ref:null");
+            continue;
+        }
 
         WriteObject("", *list[i]);
     }

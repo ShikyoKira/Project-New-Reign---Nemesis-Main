@@ -1,7 +1,12 @@
+#include <algorithm>
+#include <chrono>
+#include <filesystem>
 #include <functional>
 #include <iostream>
-#include <chrono>
-#include <algorithm>
+
+#ifdef _WIN32
+#include <windows.h>
+#endif
 
 #include "Serialize/PackfileDeserializer.h"
 #include "Serialize/PackfileSerializer.h"
@@ -12,6 +17,7 @@
 #include "Serialize/DeltaSerializer.h"
 
 #include "Enums/HavokVersion.h"
+#include "Utilities/Algorithm.h"
 
 constexpr std::string_view version("1.0.0");
 
@@ -64,27 +70,61 @@ std::string to_lower(std::string str)
     return str;
 }
 
+std::filesystem::path get_exe_directory(const std::filesystem::path& argv0)
+{
+#ifdef _WIN32
+    std::wstring buf(MAX_PATH, L'\0');
+
+    while (true)
+    {
+        DWORD len = GetModuleFileNameW(nullptr, buf.data(), static_cast<DWORD>(buf.size()));
+
+        if (len == 0) break;
+
+        if (len < buf.size())
+        {
+            buf.resize(len);
+            return std::filesystem::path(buf).parent_path();
+        }
+
+        buf.resize(buf.size() * 2);
+    }
+#endif
+
+    std::error_code ec;
+    auto resolved = std::filesystem::weakly_canonical(argv0, ec);
+    return ec ? argv0.parent_path() : resolved.parent_path();
+}
+
+#ifdef _WIN32
+int wmain(int argc, wchar_t* argv[])
+{
+    SetConsoleOutputCP(CP_UTF8);
+    auto arg_to_utf8 = [](const wchar_t* arg) { return nemesis::to_utf8_string(std::filesystem::path(arg)); };
+#else
 int main(int argc, char* argv[])
 {
-    if (argc < 5 || 6 < argc || to_lower(argv[1]) == "--help")
+    auto arg_to_utf8 = [](const char* arg) { return std::string(arg); };
+#endif
+    if (argc < 5 || 6 < argc || to_lower(arg_to_utf8(argv[1])) == "--help")
     {
-        print_help(argv[0]);
+        print_help(arg_to_utf8(argv[0]));
         return 1;
     }
 
     std::string output_type, version;
-    std::string path_a = argv[3], path_b = argv[4];
+    std::filesystem::path path_a = argv[3], path_b = argv[4];
 
-    for (size_t i = 0; i < 3; i++)
+    for (size_t i = 1; i < 3; i++)
     {
-        std::string arg = argv[i];
+        std::string arg = arg_to_utf8(argv[i]);
 
         if (arg.find("-t:") == 0)
         {
             output_type = to_lower(arg.substr(3));
             continue;
         }
-        
+
         if (arg.find("-v:") != 0) continue;
 
         version = to_lower(arg.substr(3));
@@ -94,7 +134,8 @@ int main(int argc, char* argv[])
     {
         if (output_type.empty() || !is_valid_output_type(output_type))
         {
-            throw std::runtime_error("Invalid output type. Only win32, amd64, ps3, ps4, xb360, xml and xpatch are supported");
+            throw std::runtime_error(
+                "Invalid output type. Only win32, amd64, ps3, ps4, xb360, xml and xpatch are supported");
         }
 
         nemesis::HavokVersion hk_ver;
@@ -121,8 +162,8 @@ int main(int argc, char* argv[])
                 throw std::runtime_error("Missing <mod_code> argument for xpatch output type");
             }
 
-            std::filesystem::path exe_dir = std::filesystem::path(argv[0]).parent_path();
-            std::string mod_code          = argv[5];
+            std::filesystem::path exe_dir = get_exe_directory(argv[0]);
+            std::string mod_code          = arg_to_utf8(argv[5]);
 
             benchmark(
                 [exe_dir, path_a, path_b, hk_ver, mod_code]()

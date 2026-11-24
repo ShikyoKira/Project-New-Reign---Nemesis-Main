@@ -5,6 +5,8 @@
 #include "Serialize/PackfileDeserializer.h"
 #include "Serialize/XmlDeserializer.h"
 
+#include "Utilities/Algorithm.h"
+
 nemesis::hkPackfile::SectionArray::SectionArray(nemesis::hkPackfile& packfile)
     : SectionObjects({std::make_unique<nemesis::hkClassNamesSection>(),
                       std::make_unique<nemesis::hkTypesSection>(),
@@ -149,14 +151,15 @@ const UMap<const nemesis::HavokObject*, std::string>& nemesis::hkPackfile::GetXm
     return XmlNodeIds;
 }
 
-nemesis::hkPackfile nemesis::hkPackfile::LoadFile(const std::string& path)
+nemesis::hkPackfile nemesis::hkPackfile::LoadFile(const std::filesystem::path& path)
 {
     std::ifstream in(path, std::ios::binary);
 
     if (!in.is_open())
     {
         std::error_code ec(errno, std::system_category());
-        throw std::runtime_error("Failed to open file: \"" + path + "\"\nMessage: " + ec.message());
+        throw std::runtime_error("Failed to open file: \"" + nemesis::to_utf8_string(path)
+                                 + "\"\nMessage: " + ec.message());
     }
 
     constexpr std::int32_t magic  = 0x57E0E057;
@@ -168,7 +171,7 @@ nemesis::hkPackfile nemesis::hkPackfile::LoadFile(const std::string& path)
 
     if (in.tellg() < sizeof(std::int64_t))
     {
-        throw std::runtime_error("Unsupported input file: \"" + path + "\"");
+        throw std::runtime_error("Unsupported input file: \"" + nemesis::to_utf8_string(path) + "\"");
     }
 
     in.close();

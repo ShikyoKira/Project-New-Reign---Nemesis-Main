@@ -1,5 +1,7 @@
 #pragma once
 
+#include <filesystem>
+
 #include "Havok/hkClassNamesSection.h"
 #include "Havok/hkDataSection.h"
 #include "Havok/hkPackfileHeader.h"
@@ -71,7 +73,7 @@ namespace nemesis
             return CreateObjectImplt(classname);
         }
 
-        static nemesis::hkPackfile LoadFile(const std::string& path);
+        static nemesis::hkPackfile LoadFile(const std::filesystem::path& path);
 
         friend nemesis::Serializer;
         friend nemesis::Deserializer;
