@@ -150,8 +150,18 @@ void nemesis::DeltaSerializer::IRSerializer::EnqueueChild(const std::string& fie
 
     if (VisitedObjects.insert(hkx_ptr).second)
     {
-        PendingNodes.emplace_back([hkx_ptr, this]() { VisitNode(hkx_ptr); });
+        LocalQueue->emplace_front(hkx_ptr);
     }
+}
+
+void nemesis::DeltaSerializer::IRSerializer::RunLocalQueue()
+{
+    for (size_t i = 0; i < LocalQueue->size(); ++i)
+    {
+        VisitNode((*LocalQueue)[i]);
+    }
+
+    LocalQueue->clear();
 }
 
 void nemesis::DeltaSerializer::IRSerializer::VisitNode(const nemesis::HavokObject* hkx_ptr)
@@ -164,8 +174,8 @@ void nemesis::DeltaSerializer::IRSerializer::VisitNode(const nemesis::HavokObjec
         Graph.StringData  = CurrentStringData;
     }
 
-    auto* cls_ptr = hkx_ptr->GetClass(ContentsVersion);
-    auto node     = std::make_unique<IRNode>();
+    auto* cls_ptr   = hkx_ptr->GetClass(ContentsVersion);
+    auto node       = std::make_unique<IRNode>();
     node->ObjectPtr = hkx_ptr;
 
     if (cls_ptr)
@@ -174,18 +184,25 @@ void nemesis::DeltaSerializer::IRSerializer::VisitNode(const nemesis::HavokObjec
         node->Signature = cls_ptr->GetSignature();
     }
 
-    IRNode* node_ptr           = node.get();
-    Graph.NodeMap[hkx_ptr]     = node_ptr;
+    IRNode* node_ptr       = node.get();
+    Graph.NodeMap[hkx_ptr] = node_ptr;
     Graph.Nodes.push_back(std::move(node));
 
-    IRNode* prev_node = CurrentNode;
-    CurrentNode       = node_ptr;
-    ScopePath.clear();
-    ArrayIndexStack.clear();
+    RunScopedContainer(LocalQueue,
+                       [hkx_ptr, node_ptr, this]()
+                       {
+                           IRNode* prev_node = CurrentNode;
+                           nemesis::OnScopeEnds restore_node([prev_node, this]() { CurrentNode = prev_node; });
 
-    hkx_ptr->SerializeTo(*this);
+                           CurrentNode = node_ptr;
+                           ScopePath.clear();
+                           ArrayIndexStack.clear();
 
-    CurrentNode = prev_node;
+                           hkx_ptr->SerializeTo(*this);
+                           CurrentNode = prev_node;
+
+                           RunLocalQueue();
+                       });
 }
 
 uint64_t nemesis::DeltaSerializer::IRSerializer::ComputeStructuralHash(
@@ -289,10 +306,11 @@ nemesis::DeltaSerializer::IRSerializer::Extract(const nemesis::hkPackfile& packf
     Graph             = IRGraph{};
     CurrentNode       = nullptr;
     CurrentStringData = nullptr;
+
     ScopePath.clear();
     ArrayIndexStack.clear();
     VisitedObjects.clear();
-    PendingNodes.clear();
+    LocalQueue->clear();
 
     Serialize(packfile);
     FinalizeGraph();
@@ -322,13 +340,6 @@ void nemesis::DeltaSerializer::IRSerializer::Serialize(const nemesis::hkRootLeve
     Graph.Root = &root;
     VisitedObjects.insert(&root);
     VisitNode(&root);
-
-    while (!PendingNodes.empty())
-    {
-        auto fn = std::move(PendingNodes.front());
-        PendingNodes.pop_front();
-        fn();
-    }
 }
 
 void nemesis::DeltaSerializer::IRSerializer::Save(const std::filesystem::path&)

@@ -7,6 +7,7 @@
 #include "Enums/HavokVersion.h"
 #include "Havok/hkPackfileHeader.h"
 #include "Serialize/Serializer.h"
+#include "Utilities/OnScopeEnds.h"
 #include "Utilities/Types.h"
 
 namespace nemesis
@@ -59,7 +60,19 @@ namespace nemesis
             VecStr ScopePath;
             Vec<size_t> ArrayIndexStack;
             USet<const nemesis::HavokObject*> VisitedObjects;
-            Deq<std::function<void()>> PendingNodes;
+            UPtr<Deq<const nemesis::HavokObject*>> LocalQueue
+                = std::make_unique<Deq<const nemesis::HavokObject*>>();
+
+            template <typename Container, typename Func>
+            static void RunScopedContainer(UPtr<Container>& container, Func func)
+            {
+                Container* old_cont = container.release();
+                nemesis::OnScopeEnds on_ends([old_cont, &container]() { container.reset(old_cont); });
+                container = std::make_unique<Container>();
+                func();
+            }
+
+            void RunLocalQueue();
 
             std::string MakeFieldKey(const std::string& name);
             void AddFeature(const std::string& name, const std::string& value);
