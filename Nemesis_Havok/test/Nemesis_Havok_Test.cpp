@@ -482,6 +482,47 @@ namespace
         CHECK(!saw_numelements_diff);
         CHECK(saw_root_selector);
     }
+
+    void TestXmlSerializerCycleSafety()
+    {
+        // Selector #0089 references itself (#0089 -> #0089 cycle)
+        const std::string cyclic_xml = R"(<?xml version="1.0" encoding="ascii"?>
+<hkpackfile classversion="8" contentsversion="hk_2010.2.0-r1" toplevelobject="#0084">
+
+	<hksection name="__data__">
+
+		<hkobject name="#0089" class="hkbManualSelectorGenerator" signature="0xd932fab8">
+			<hkparam name="variableBindingSet">null</hkparam>
+			<hkparam name="userData">0</hkparam>
+			<hkparam name="name">CyclicSelector</hkparam>
+			<hkparam name="generators" numelements="1">
+				#0089
+			</hkparam>
+			<hkparam name="selectedGeneratorIndex">0</hkparam>
+			<hkparam name="currentGeneratorIndex">0</hkparam>
+		</hkobject>
+
+		<hkobject name="#0084" class="hkRootLevelContainer" signature="0x2772c11e">
+			<hkparam name="namedVariants" numelements="1">
+				<hkobject>
+					<hkparam name="name">CyclicSelector</hkparam>
+					<hkparam name="className">hkbManualSelectorGenerator</hkparam>
+					<hkparam name="variant">#0089</hkparam>
+				</hkobject>
+			</hkparam>
+		</hkobject>
+
+	</hksection>
+
+</hkpackfile>
+)";
+
+        auto pf = LoadFromXml(cyclic_xml);
+        nemesis::XmlSerializer xml_ser(nemesis::HavokVersion::HK_2010_2_0);
+        xml_ser.Serialize(pf);
+        std::string out = xml_ser.RawData();
+        CHECK(out.find("CyclicSelector") != std::string::npos);
+    }
 }
 
 int main()
@@ -491,6 +532,7 @@ int main()
         TestHistogramDiff();
         TestXmlAndBinaryRoundTrip();
         TestDeltaSerializerAndSymbolicIds();
+        TestXmlSerializerCycleSafety();
     }
     catch (const std::exception& ex)
     {

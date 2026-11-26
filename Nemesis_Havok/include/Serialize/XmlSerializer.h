@@ -17,7 +17,7 @@ namespace nemesis
         unsigned int Indent    = 0;
         unsigned int IdCounter = 50;
         UMap<const nemesis::HavokObject*, std::string> ObjectIdMap;
-        USet<const nemesis::HavokObject*> CompletedObject;
+        USet<const nemesis::HavokObject*> VisitedObjects;
 
         nemesis::hkPackfileHeader Header;
         const nemesis::hkbBehaviorGraphStringData* CurrentStringData = nullptr;

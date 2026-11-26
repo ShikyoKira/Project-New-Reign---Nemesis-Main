@@ -281,6 +281,7 @@ void nemesis::XmlSerializer::Serialize(const nemesis::hkPackfile& packfile)
     IdCounter         = nemesis::hkClassTypeInfo::ComputeRootObjectId(packfile, ContentsVersion);
     CurrentStringData = nullptr;
     ObjectIdMap.clear();
+    VisitedObjects.clear();
     PendingIdObjects.clear();
     PendingIdIndexMap.clear();
     LocalQueue->clear();
@@ -332,6 +333,7 @@ void nemesis::XmlSerializer::Serialize(const nemesis::hkPackfileSection& section
 
 void nemesis::XmlSerializer::Serialize(const nemesis::hkRootLevelContainer& root)
 {
+    VisitedObjects.insert(&root);
     auto stream_uptr = std::make_unique<std::ostringstream>();
     auto old_stream  = Stream;
     Stream           = stream_uptr.get();
@@ -749,7 +751,7 @@ void nemesis::XmlSerializer::WriteObject(const std::string& name, const nemesis:
     LocalQueue->emplace_front(
         [&ref_obj, &hkx_obj, this]()
         {
-            if (NodeQueue.find(&hkx_obj)) return;
+            if (!VisitedObjects.insert(&hkx_obj).second) return;
             
             UPtr<std::ostringstream> stream_uptr;
             RunScopedContainer(LocalQueue,
@@ -829,7 +831,7 @@ void nemesis::XmlSerializer::WriteObject(const std::string& name,
     LocalQueue->emplace_front(
         [hkx_ptr, this]()
         {
-            if (NodeQueue.find(hkx_ptr)) return;
+            if (!VisitedObjects.insert(hkx_ptr).second) return;
 
             UPtr<std::ostringstream> stream_uptr;
             RunScopedContainer(LocalQueue,
