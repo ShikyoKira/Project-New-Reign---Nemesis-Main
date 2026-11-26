@@ -20,7 +20,7 @@ nemesis::ThreadPool::ThreadPool(size_t threads)
 void nemesis::ThreadPool::wait_for_all()
 {
     std::unique_lock<std::mutex> lock(queue_mutex);
-    condition.wait(lock, [&] { return StopProcessFlag || error || abort || tasks.empty(); });
+    condition.wait(lock, [&] { return StopProcessFlag || error || abort || (tasks.empty() && active_tasks == 0); });
     throw_if_error();
 }
 
@@ -75,7 +75,6 @@ void nemesis::ThreadPool::NewWorker()
         for (;;)
         {
             ThreadPoolTask task;
-            bool is_empty;
 
             {
                 std::unique_lock<std::mutex> lock(queue_mutex);
@@ -89,14 +88,20 @@ void nemesis::ThreadPool::NewWorker()
 
                 task = std::move(tasks.top());
                 tasks.pop();
-                is_empty = tasks.empty();
+                ++active_tasks;
             }
 
             task.task();
 
-            if (!is_empty) continue;
+            {
+                std::unique_lock<std::mutex> lock(queue_mutex);
+                --active_tasks;
 
-            condition.notify_all();
+                if (tasks.empty() && active_tasks == 0)
+                {
+                    condition.notify_all();
+                }
+            }
         }
     });
 }

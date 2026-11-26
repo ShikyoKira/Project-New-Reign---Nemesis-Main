@@ -69,6 +69,7 @@ namespace nemesis
         std::atomic<bool> abort;
         std::atomic<bool> sync;
         std::atomic<bool> error;
+        size_t active_tasks = 0;
     };
 
     // add new work item to the pool
