@@ -1584,7 +1584,16 @@ void nemesis::DeltaSerializer::Serialize(const nemesis::hkPackfile& original,
 
     for (const auto& [mod_ptr, mod_xml] : mod_xml_nodes)
     {
-        const std::string& target_id = mod_target_ids[mod_ptr];
+        auto tid_it = mod_target_ids.find(mod_ptr);
+
+        if (tid_it == mod_target_ids.end())
+        {
+            tid_it = mod_target_ids
+                         .emplace(mod_ptr, "#" + ModCode + "~" + std::to_string(new_node_counter++))
+                         .first;
+        }
+
+        const std::string& target_id = tid_it->second;
         VecStr mod_lines             = SplitXmlLines(mod_xml);
 
         auto mit = mod_to_orig.find(mod_ptr);

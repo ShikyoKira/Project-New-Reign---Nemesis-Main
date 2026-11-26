@@ -291,11 +291,23 @@ void nemesis::XmlSerializer::Serialize(const nemesis::hkPackfile& packfile)
     Stream = &XmlStream;
     WriteXmlDeclaration();
 
+    std::string top_level_id = FormatId(IdCounter);
+
+    if (CustomIdResolver)
+    {
+        std::string custom_root_id = CustomIdResolver(&packfile.GetDataSection().GetRoot());
+
+        if (!custom_root_id.empty())
+        {
+            top_level_id = std::move(custom_root_id);
+        }
+    }
+
     OpenXmlTag("hkpackfile",
                std::array<Pair<std::string, std::string>, 3>{
                    std::make_pair("classversion", std::to_string(Header.GetFileVersion())),
                    {"contentsversion", Header.GetContentsVersionString()},
-                   {"toplevelobject", FormatId(IdCounter)}});
+                   {"toplevelobject", top_level_id}});
     (*Stream) << "\n";
 
     packfile.SerializeTo(*this);

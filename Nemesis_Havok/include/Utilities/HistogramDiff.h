@@ -84,7 +84,15 @@ namespace nemesis
 
             for (int d = 0; d <= max_d && !found; ++d)
             {
-                trace.push_back(v);
+                if (d == 0)
+                {
+                    trace.emplace_back();
+                }
+                else
+                {
+                    int radius = d - 1;
+                    trace.emplace_back(v.begin() + (offset - radius), v.begin() + (offset + radius + 1));
+                }
 
                 for (int k = -d; k <= d; k += 2)
                 {
@@ -125,10 +133,11 @@ namespace nemesis
             for (int d = final_d; d > 0; --d)
             {
                 const auto& prev_v = trace[static_cast<size_t>(d)];
+                int prev_offset    = d - 1;
                 int k              = x - y;
                 int prev_k;
 
-                if (k == -d || (k != d && prev_v[k - 1 + offset] < prev_v[k + 1 + offset]))
+                if (k == -d || (k != d && prev_v[k - 1 + prev_offset] < prev_v[k + 1 + prev_offset]))
                 {
                     prev_k = k + 1;
                 }
@@ -137,7 +146,7 @@ namespace nemesis
                     prev_k = k - 1;
                 }
 
-                int prev_x = prev_v[prev_k + offset];
+                int prev_x = prev_v[prev_k + prev_offset];
                 int prev_y = prev_x - prev_k;
 
                 while (x > prev_x && y > prev_y)

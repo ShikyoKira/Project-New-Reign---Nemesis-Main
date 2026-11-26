@@ -43,10 +43,11 @@ void print_help(const std::string& program_name)
               << "This program will compile or decompile hkx file to/from xml file"
               << "Usage:\n"
               << "     " << std::filesystem::path(program_name).filename()
-              << " -t:<output_type> -v:<version> <path_1> <path_2>\n\n"
+              << " -t:<output_type> -v:<version> [-o:<output_dir>] <path_1> <path_2> [<mod_code>]\n\n"
               << "Arguments:\n"
               << "     <output_type>   Output format: win32, amd64, xml, ps3, ps4, xb360, xpatch\n"
               << "     <version>       One of the supported versions\n"
+              << "     -o:<output_dir> Optional output directory for xpatch (default: <exe_dir>/<mod_code>)\n"
               << "     <path_1>        Path of the input file\n"
               << "     <path_2>        Path of the output file to OR path of the input file 2 for patch\n"
               << "     <mod_code>      Mod code for patch (not required for non-patch)\n\n"
@@ -106,16 +107,18 @@ int main(int argc, char* argv[])
 {
     auto arg_to_utf8 = [](const char* arg) { return std::string(arg); };
 #endif
-    if (argc < 5 || 6 < argc || to_lower(arg_to_utf8(argv[1])) == "--help")
+    if (argc < 5 || to_lower(arg_to_utf8(argv[1])) == "--help")
     {
         print_help(arg_to_utf8(argv[0]));
         return 1;
     }
 
     std::string output_type, version;
-    std::filesystem::path path_a = argv[3], path_b = argv[4];
+    std::filesystem::path output_dir;
+    Vec<std::filesystem::path> positional_paths;
+    VecStr positional_utf8;
 
-    for (size_t i = 1; i < 3; i++)
+    for (int i = 1; i < argc; i++)
     {
         std::string arg = arg_to_utf8(argv[i]);
 
@@ -125,10 +128,33 @@ int main(int argc, char* argv[])
             continue;
         }
 
-        if (arg.find("-v:") != 0) continue;
+        if (arg.find("-v:") == 0)
+        {
+            version = to_lower(arg.substr(3));
+            continue;
+        }
 
-        version = to_lower(arg.substr(3));
+        if (arg.find("-o:") == 0)
+        {
+#ifdef _WIN32
+            output_dir = std::filesystem::path(std::wstring(argv[i]).substr(3));
+#else
+            output_dir = std::filesystem::path(arg.substr(3));
+#endif
+            continue;
+        }
+
+        positional_paths.emplace_back(argv[i]);
+        positional_utf8.emplace_back(std::move(arg));
     }
+
+    if (positional_paths.size() < 2 || positional_paths.size() > 3)
+    {
+        print_help(arg_to_utf8(argv[0]));
+        return 1;
+    }
+
+    std::filesystem::path path_a = positional_paths[0], path_b = positional_paths[1];
 
     try
     {
@@ -157,22 +183,23 @@ int main(int argc, char* argv[])
         }
         else if (output_type == "xpatch")
         {
-            if (argc < 6)
+            if (positional_utf8.size() < 3)
             {
                 throw std::runtime_error("Missing <mod_code> argument for xpatch output type");
             }
 
-            std::filesystem::path exe_dir = get_exe_directory(argv[0]);
-            std::string mod_code          = arg_to_utf8(argv[5]);
+            std::string mod_code = positional_utf8[2];
+            std::filesystem::path target_dir
+                = output_dir.empty() ? (get_exe_directory(argv[0]) / mod_code) : output_dir;
 
             benchmark(
-                [exe_dir, path_a, path_b, hk_ver, mod_code]()
+                [target_dir, path_a, path_b, hk_ver, mod_code]()
                 {
                     auto packfile_a = nemesis::hkPackfile::LoadFile(path_a);
                     auto packfile_b = nemesis::hkPackfile::LoadFile(path_b);
                     nemesis::DeltaSerializer delta_ser(hk_ver, mod_code);
                     delta_ser.Serialize(packfile_a, packfile_b);
-                    delta_ser.Save(exe_dir / mod_code);
+                    delta_ser.Save(target_dir);
                 });
         }
         else
