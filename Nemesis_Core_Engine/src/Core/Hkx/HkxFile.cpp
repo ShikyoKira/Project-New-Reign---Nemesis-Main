@@ -230,6 +230,11 @@ std::future<void> nemesis::HkxFile::CompileToHkx(const std::string& hash,
 std::future<void> nemesis::HkxFile::CopyFromCache(const nemesis::CacheEntry& entry,
                                                   const std::filesystem::path& output_path) const
 {
+    if (output_path.has_parent_path())
+    {
+        std::filesystem::create_directories(output_path.parent_path());
+    }
+
     return std::async(
         [&entry, output_path]()
         {

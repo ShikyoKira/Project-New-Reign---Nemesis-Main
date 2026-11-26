@@ -20,7 +20,7 @@ nemesis::ThreadPool::ThreadPool(size_t threads)
 void nemesis::ThreadPool::wait_for_all()
 {
     std::unique_lock<std::mutex> lock(queue_mutex);
-    condition.wait(lock, [&] { return tasks.empty(); });
+    condition.wait(lock, [&] { return StopProcessFlag || error || abort || tasks.empty(); });
     throw_if_error();
 }
 
@@ -31,6 +31,8 @@ void nemesis::ThreadPool::join_all()
 
     for (auto& worker : workers)
     {
+        if (!worker.joinable()) continue;
+        
         worker.join();
     }
 
@@ -59,7 +61,12 @@ nemesis::ThreadPool::~ThreadPool()
 {
     stop();
 
-    if (!sync) join_all();
+    for (auto& worker : workers)
+    {
+        if (!worker.joinable()) continue;
+
+        worker.join();
+    }
 }
 
 void nemesis::ThreadPool::NewWorker()

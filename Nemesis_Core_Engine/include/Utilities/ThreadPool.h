@@ -112,6 +112,7 @@ namespace nemesis
                               {
                                   StopProcessFlag = true;
                                   error = true;
+                                  condition.notify_all();
                                   std::cout << std::endl;
                                   Logger::Log(std::string("[ERROR] ") + ex.what(), true);
                                   std::cout << std::endl;
@@ -120,6 +121,7 @@ namespace nemesis
                               {
                                   StopProcessFlag = true;
                                   error = true;
+                                  condition.notify_all();
                                   std::cout << std::endl;
                                   Logger::Log("[ERROR] Unknown exception captured", true);
                                   std::cout << std::endl;

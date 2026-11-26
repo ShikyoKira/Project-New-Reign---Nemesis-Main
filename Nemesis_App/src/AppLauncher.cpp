@@ -177,7 +177,7 @@ void AppLauncher::readError()
 
 void AppLauncher::runFinished(int exit_code, QProcess::ExitStatus exit_status)
 {
-    if (exit_code == 0) return;
+    if (exit_status == QProcess::NormalExit && (exit_code == 0 || exit_code == 1)) return;
 
     emit errorReceived("\n\n[ERROR] Core program crashed unexpectedly\n");
 }
