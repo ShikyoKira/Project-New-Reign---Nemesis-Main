@@ -1461,3 +1461,24 @@ elseif(AppleClang)
 else()
     target_link_options(${PROJECT_NAME} PRIVATE "-Wl,--whole-archive,$<TARGET_FILE:Nemesis::Havok>,--no-whole-archive")
 endif()
+
+################################################################################
+# Test
+################################################################################
+if(BUILD_TESTING)
+    add_executable(${PROJECT_NAME}_Test "test/Nemesis_Havok_Test.cpp")
+    target_link_libraries(${PROJECT_NAME}_Test
+        PRIVATE Nemesis::Havok
+    )
+
+    if(MSVC)
+        target_compile_options(${PROJECT_NAME}_Test PRIVATE "/bigobj")
+        target_link_options(${PROJECT_NAME}_Test PRIVATE "/WHOLEARCHIVE:$<TARGET_FILE:Nemesis::Havok>")
+    elseif(AppleClang)
+        target_link_options(${PROJECT_NAME}_Test PRIVATE "-Wl,-force_load,$<TARGET_FILE:Nemesis::Havok>")
+    else()
+        target_link_options(${PROJECT_NAME}_Test PRIVATE "-Wl,--whole-archive,$<TARGET_FILE:Nemesis::Havok>,--no-whole-archive")
+    endif()
+
+    add_test(NAME ${PROJECT_NAME}_Test COMMAND ${PROJECT_NAME}_Test)
+endif()
