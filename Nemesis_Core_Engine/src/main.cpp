@@ -1,4 +1,5 @@
 ﻿#include <chrono>
+#include <csignal>
 #include <iostream>
 #include <sstream>
 
@@ -156,12 +157,34 @@ void setup_python_config(const std::filesystem::path& libs_dir)
 }
 
 #if _WIN32
+BOOL WINAPI console_ctrl_handler(DWORD ctrl_type)
+{
+    switch (ctrl_type)
+    {
+        case CTRL_C_EVENT:
+        case CTRL_BREAK_EVENT:
+        case CTRL_CLOSE_EVENT:
+            StopProcessFlag = true;
+            return TRUE;
+        default:
+            return FALSE;
+    }
+}
+
 int wmain(int argc, wchar_t* argv[])
 {
     SetConsoleOutputCP(CP_UTF8);
+    SetConsoleCtrlHandler(console_ctrl_handler, TRUE);
 #else
+void signal_handler(int)
+{
+    StopProcessFlag = true;
+}
+
 int main(int argc, char* argv[])
 {
+    std::signal(SIGINT, signal_handler);
+    std::signal(SIGTERM, signal_handler);
 #endif
 
     try
