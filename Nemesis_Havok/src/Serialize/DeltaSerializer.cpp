@@ -1634,7 +1634,7 @@ void nemesis::DeltaSerializer::Save(const std::filesystem::path& output_dir) con
 
     for (const auto& patch : Patches)
     {
-        std::filesystem::path file_path = output_dir / (patch.NodeId + ".txt");
+        std::filesystem::path file_path = output_dir / (patch.NodeId + ".nemx");
         std::ofstream out(file_path, std::ios::binary);
 
         if (!out)
