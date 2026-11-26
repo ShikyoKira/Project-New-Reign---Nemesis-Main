@@ -409,7 +409,6 @@ source_group("Source Files\\Utilities" FILES ${Utilities_SourceFiles})
 
 set(SourceFiles
     "src/Logger.cpp"
-    "src/main.cpp"
     "src/NemesisInfo.cpp"
     )
 source_group("Source Files" FILES ${SourceFiles})
@@ -462,23 +461,32 @@ include_directories(${exprtk_SOURCE_DIR})
 ################################################################################
 # Target
 ################################################################################
-add_executable(${PROJECT_NAME} ${AllHeaderFiles} ${AllSourceFiles})
+add_library(${PROJECT_NAME}_Lib STATIC ${AllHeaderFiles} ${AllSourceFiles})
 
-target_link_libraries(${PROJECT_NAME}
-    PRIVATE
+target_include_directories(${PROJECT_NAME}_Lib
+    PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+    PUBLIC ${CMAKE_SOURCE_DIR}
+)
+
+target_link_libraries(${PROJECT_NAME}_Lib
+    PUBLIC
         nlohmann_json::nlohmann_json
         Nemesis::Havok
         Nemesis::Python
 )
 
+add_executable(${PROJECT_NAME} "src/main.cpp")
+target_link_libraries(${PROJECT_NAME} PRIVATE ${PROJECT_NAME}_Lib)
+
 if(MSVC)
     #Required
+    target_compile_options(${PROJECT_NAME}_Lib PRIVATE "/bigobj")
     target_compile_options(${PROJECT_NAME} PRIVATE "/bigobj")
     target_link_options(${PROJECT_NAME} PRIVATE "/WHOLEARCHIVE:$<TARGET_FILE:Nemesis::Havok>")
     target_sources(${PROJECT_NAME} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/longpath.manifest")
 
     add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E copy
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
             "${Python_DLL_PATH}"
             "$<TARGET_FILE_DIR:${PROJECT_NAME}>"
     )
@@ -486,4 +494,30 @@ elseif(AppleClang)
     target_link_options(${PROJECT_NAME} PRIVATE "-Wl,-force_load,$<TARGET_FILE:Nemesis::Havok>")
 else()
     target_link_options(${PROJECT_NAME} PRIVATE "-Wl,--whole-archive,$<TARGET_FILE:Nemesis::Havok>,--no-whole-archive")
+endif()
+
+################################################################################
+# Test
+################################################################################
+if(BUILD_TESTING)
+    add_executable(${PROJECT_NAME}_Test "test/Nemesis_Engine_Test.cpp")
+    target_link_libraries(${PROJECT_NAME}_Test PRIVATE ${PROJECT_NAME}_Lib)
+
+    if(MSVC)
+        target_compile_options(${PROJECT_NAME}_Test PRIVATE "/bigobj")
+        target_link_options(${PROJECT_NAME}_Test PRIVATE "/WHOLEARCHIVE:$<TARGET_FILE:Nemesis::Havok>")
+        target_sources(${PROJECT_NAME}_Test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/longpath.manifest")
+
+        add_custom_command(TARGET ${PROJECT_NAME}_Test POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                "${Python_DLL_PATH}"
+                "$<TARGET_FILE_DIR:${PROJECT_NAME}_Test>"
+        )
+    elseif(AppleClang)
+        target_link_options(${PROJECT_NAME}_Test PRIVATE "-Wl,-force_load,$<TARGET_FILE:Nemesis::Havok>")
+    else()
+        target_link_options(${PROJECT_NAME}_Test PRIVATE "-Wl,--whole-archive,$<TARGET_FILE:Nemesis::Havok>,--no-whole-archive")
+    endif()
+
+    add_test(NAME ${PROJECT_NAME}_Test COMMAND ${PROJECT_NAME}_Test)
 endif()
