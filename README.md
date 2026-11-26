@@ -72,10 +72,14 @@ Nemesis_Havok -t:xml -v:hk_2010.2.0-r1 input.hkx output.xml
 
 **Generate a Nemesis behavior patch (`-t:xpatch`):**
 ```bash
-Nemesis_Havok -t:xpatch -v:hk_2010.2.0-r1 original.hkx modified.hkx <mod_code>
+# Single file pair
+Nemesis_Havok -t:xpatch -v:hk_2010.2.0-r1 original.hkx modified.hkx output_dir <mod_code>
+
+# Batch directory mode
+Nemesis_Havok -t:xpatch -v:hk_2010.2.0-r1 vanilla_meshes/ mod_meshes/ output_dir <mod_code>
 ```
 - Accepts `.hkx` or `.xml` for either input (mixed `.hkx` + `.xml` supported).
-- Uses structural graph matching and Histogram diffing to emit `Nemesis_Core_Engine`-compatible patch files (with `#<mod_code>~<index>` new node IDs and symbolic `$@EventID[...]$` / `$@VariableID[...]$` / `$@AttributeID[...]$` / `$@PropertyID[...]$` references) into `<exe_dir>/<mod_code>/`.
+- Uses structural graph matching and Histogram diffing to emit `Nemesis_Core_Engine`-compatible `.nemx` patch files (with `#<mod_code>~<index>` new node IDs and symbolic `$@EventID[...]$` / `$@VariableID[...]$` / `$@AttributeID[...]$` / `$@PropertyID[...]$` references) into `<output_dir>`.
 
 ---
 

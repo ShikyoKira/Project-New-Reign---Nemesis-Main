@@ -40,22 +40,24 @@ void benchmark(Func&& func)
 void print_help(const std::string& program_name)
 {
     std::cout << "Nemesis Havok Compiler made by Shikyo Kira v" << version << "\n"
-              << "This program will compile or decompile hkx file to/from xml file"
+              << "This program will compile or decompile hkx file to/from xml file\n"
               << "Usage:\n"
               << "     " << std::filesystem::path(program_name).filename()
-              << " -t:<output_type> -v:<version> [-o:<output_dir>] <path_1> <path_2> [<mod_code>]\n\n"
+              << " -t:<output_type> -v:<version> <path_1> <path_2> [<path_3> <mod_code>]\n\n"
               << "Arguments:\n"
               << "     <output_type>   Output format: win32, amd64, xml, ps3, ps4, xb360, xpatch\n"
               << "     <version>       One of the supported versions\n"
-              << "     -o:<output_dir> Optional output directory for xpatch (default: <exe_dir>/<mod_code>)\n"
-              << "     <path_1>        Path of the input file\n"
-              << "     <path_2>        Path of the output file to OR path of the input file 2 for patch\n"
-              << "     <mod_code>      Mod code for patch (not required for non-patch)\n\n"
+              << "     <path_1>        Path of the input file (or vanilla directory for batch xpatch)\n"
+              << "     <path_2>        Path of the output file OR input file 2 (or mod directory for batch xpatch)\n"
+              << "     <path_3>        Output directory for xpatch (required for xpatch)\n"
+              << "     <mod_code>      Mod code for xpatch (required for xpatch)\n\n"
               << "Example:\n"
               << "     " << std::filesystem::path(program_name).filename()
               << " -t:win32 -v:hk_2010.2.0-r1 input.xml output.hkx\n\n"
               << "     " << std::filesystem::path(program_name).filename()
-              << " -t:xpatch -v:hk_2010.2.0-r1 skeleton_A.hkx skeleton_B.xml abcde\n\n"
+              << " -t:xpatch -v:hk_2010.2.0-r1 skeleton_A.hkx skeleton_B.xml output_dir abcde\n\n"
+              << "     " << std::filesystem::path(program_name).filename()
+              << " -t:xpatch -v:hk_2010.2.0-r1 vanilla_behaviors/ mod_behaviors/ out_mod/ abcde\n\n"
               << "Use --help to show this message.\n"
               << std::endl;
 }
@@ -69,32 +71,6 @@ std::string to_lower(std::string str)
 {
     std::transform(str.begin(), str.end(), str.begin(), [](unsigned char ch) { return std::tolower(ch); });
     return str;
-}
-
-std::filesystem::path get_exe_directory(const std::filesystem::path& argv0)
-{
-#ifdef _WIN32
-    std::wstring buf(MAX_PATH, L'\0');
-
-    while (true)
-    {
-        DWORD len = GetModuleFileNameW(nullptr, buf.data(), static_cast<DWORD>(buf.size()));
-
-        if (len == 0) break;
-
-        if (len < buf.size())
-        {
-            buf.resize(len);
-            return std::filesystem::path(buf).parent_path();
-        }
-
-        buf.resize(buf.size() * 2);
-    }
-#endif
-
-    std::error_code ec;
-    auto resolved = std::filesystem::weakly_canonical(argv0, ec);
-    return ec ? argv0.parent_path() : resolved.parent_path();
 }
 
 #ifdef _WIN32
@@ -114,7 +90,6 @@ int main(int argc, char* argv[])
     }
 
     std::string output_type, version;
-    std::filesystem::path output_dir;
     Vec<std::filesystem::path> positional_paths;
     VecStr positional_utf8;
 
@@ -134,21 +109,11 @@ int main(int argc, char* argv[])
             continue;
         }
 
-        if (arg.find("-o:") == 0)
-        {
-#ifdef _WIN32
-            output_dir = std::filesystem::path(std::wstring(argv[i]).substr(3));
-#else
-            output_dir = std::filesystem::path(arg.substr(3));
-#endif
-            continue;
-        }
-
         positional_paths.emplace_back(argv[i]);
         positional_utf8.emplace_back(std::move(arg));
     }
 
-    if (positional_paths.size() < 2 || positional_paths.size() > 3)
+    if (positional_paths.size() < 2 || positional_paths.size() > 4)
     {
         print_help(arg_to_utf8(argv[0]));
         return 1;
@@ -183,23 +148,88 @@ int main(int argc, char* argv[])
         }
         else if (output_type == "xpatch")
         {
-            if (positional_utf8.size() < 3)
+            if (positional_paths.size() < 4)
             {
-                throw std::runtime_error("Missing <mod_code> argument for xpatch output type");
+                throw std::runtime_error(
+                    "Missing <path_3> and <mod_code> arguments for xpatch output type");
             }
 
-            std::string mod_code = positional_utf8[2];
-            std::filesystem::path target_dir
-                = output_dir.empty() ? (get_exe_directory(argv[0]) / mod_code) : output_dir;
+            std::filesystem::path target_dir = positional_paths[2];
+            std::string mod_code             = positional_utf8[3];
+
+            bool is_dir_a = std::filesystem::is_directory(path_a);
+            bool is_dir_b = std::filesystem::is_directory(path_b);
+
+            if (is_dir_a != is_dir_b)
+            {
+                throw std::runtime_error(
+                    "Both <path_1> and <path_2> must be files or both must be directories for xpatch");
+            }
 
             benchmark(
-                [target_dir, path_a, path_b, hk_ver, mod_code]()
+                [target_dir, path_a, path_b, hk_ver, mod_code, is_dir_a]()
                 {
-                    auto packfile_a = nemesis::hkPackfile::LoadFile(path_a);
-                    auto packfile_b = nemesis::hkPackfile::LoadFile(path_b);
-                    nemesis::DeltaSerializer delta_ser(hk_ver, mod_code);
-                    delta_ser.Serialize(packfile_a, packfile_b);
-                    delta_ser.Save(target_dir);
+                    if (!is_dir_a)
+                    {
+                        auto packfile_a = nemesis::hkPackfile::LoadFile(path_a);
+                        auto packfile_b = nemesis::hkPackfile::LoadFile(path_b);
+                        nemesis::DeltaSerializer delta_ser(hk_ver, mod_code);
+                        delta_ser.Serialize(packfile_a, packfile_b);
+                        delta_ser.Save(target_dir);
+                        return;
+                    }
+
+                    size_t patched_files   = 0;
+                    size_t unchanged_files = 0;
+                    size_t skipped_files   = 0;
+
+                    for (const auto& entry : std::filesystem::recursive_directory_iterator(path_b))
+                    {
+                        if (!entry.is_regular_file()) continue;
+
+                        const auto& mod_file = entry.path();
+                        std::string ext      = to_lower(nemesis::to_utf8_string(mod_file.extension()));
+
+                        if (ext != ".hkx" && ext != ".xml") continue;
+
+                        auto rel       = std::filesystem::relative(mod_file, path_b);
+                        auto orig_file = path_a / rel;
+
+                        if (!std::filesystem::exists(orig_file))
+                        {
+                            auto alt_file = orig_file;
+                            alt_file.replace_extension(ext == ".hkx" ? ".xml" : ".hkx");
+
+                            if (std::filesystem::exists(alt_file))
+                            {
+                                orig_file = std::move(alt_file);
+                            }
+                            else
+                            {
+                                std::cout << "[SKIP] No matching original file for \""
+                                          << nemesis::to_utf8_string(rel) << "\"" << std::endl;
+                                ++skipped_files;
+                                continue;
+                            }
+                        }
+
+                        auto packfile_a = nemesis::hkPackfile::LoadFile(orig_file);
+                        auto packfile_b = nemesis::hkPackfile::LoadFile(mod_file);
+                        nemesis::DeltaSerializer delta_ser(hk_ver, mod_code);
+                        delta_ser.Serialize(packfile_a, packfile_b);
+
+                        if (delta_ser.GetPatches().empty())
+                        {
+                            ++unchanged_files;
+                            continue;
+                        }
+
+                        delta_ser.Save(target_dir / rel.parent_path() / rel.stem());
+                        ++patched_files;
+                    }
+
+                    std::cout << "Batch xpatch complete: " << patched_files << " patched, " << unchanged_files
+                              << " unchanged, " << skipped_files << " skipped." << std::endl;
                 });
         }
         else
