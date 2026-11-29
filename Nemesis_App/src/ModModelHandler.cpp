@@ -16,7 +16,7 @@ ModModelHandler::ModModelHandler(AppConfig& config, QObject* parent)
 
 void ModModelHandler::populateModel(const QString& mods_dir, bool is_devmode)
 {
-    QDirIterator it(mods_dir, QDir::Dirs);
+    QDirIterator it(mods_dir, QDir::Dirs | QDir::NoDotAndDotDot);
     const QVariantList& list_data = Config.getModListData();
     std::unordered_map<std::string, std::pair<QVariantMap, int>> order_map;
 
@@ -39,21 +39,23 @@ void ModModelHandler::populateModel(const QString& mods_dir, bool is_devmode)
 
         ModInfo& mod_info = mod_info_list.emplace_back();
         mod_info.ReadFile(ini_fpath);
-        mod_info.SetModCode(QFileInfo(entry.path()).baseName().toLower().toStdString());
+        mod_info.SetModCode(QFileInfo(entry.path()).fileName().toLower().toStdString());
     }
 
     std::sort(mod_info_list.begin(),
               mod_info_list.end(),
               [&](const ModInfo& a, const ModInfo& b)
               {
-                  bool a_in_order = order_map.find(a.GetModCode()) != order_map.end();
-                  bool b_in_order = order_map.find(a.GetModCode()) != order_map.end();
+                  auto a_itr      = order_map.find(a.GetModCode());
+                  auto b_itr      = order_map.find(b.GetModCode());
+                  bool a_in_order = a_itr != order_map.end();
+                  bool b_in_order = b_itr != order_map.end();
 
-                  if (!a_in_order && !b_in_order) return false;
+                  if (!a_in_order && !b_in_order) return a.GetModCode() < b.GetModCode();
                   if (!a_in_order) return true;
                   if (!b_in_order) return false;
 
-                  return order_map[a.GetModCode()].second < order_map[b.GetModCode()].second;
+                  return a_itr->second.second < b_itr->second.second;
               });
 
     QVariantList data_list;
@@ -72,11 +74,11 @@ void ModModelHandler::populateModel(const QString& mods_dir, bool is_devmode)
             mod_info_map["checked"] = true;
         }
 
-        mod_info_map["display_name"] = QString::fromStdString(mod_info.GetDisplayName().data());
-        mod_info_map["name"]         = QString::fromStdString(mod_info.GetName().data());
-        mod_info_map["author"]       = QString::fromStdString(mod_info.GetAuthor().data());
-        mod_info_map["mod_code"]     = QString::fromStdString(mod_info.GetModCode().data());
-        mod_info_map["site"]         = QString::fromStdString(mod_info.GetSite().data());
+        mod_info_map["display_name"] = QString::fromStdString(mod_info.GetDisplayName());
+        mod_info_map["name"]         = QString::fromStdString(mod_info.GetName());
+        mod_info_map["author"]       = QString::fromStdString(mod_info.GetAuthor());
+        mod_info_map["mod_code"]     = QString::fromStdString(mod_info.GetModCode());
+        mod_info_map["site"]         = QString::fromStdString(mod_info.GetSite());
         data_list.append(mod_info_map);
     }
 
