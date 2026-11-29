@@ -15,18 +15,20 @@
 
 QString AppConfig::formatPlatform(const QString& platform) const
 {
-    constexpr std::array<const char*, 5> platforms = {"win32", "amd64", "ps3", "ps4", "xb360"};
+    QString lower = platform.trimmed().toLower();
+
+    if (lower == "xb360") return "360";
+
+    constexpr std::array<const char*, 5> platforms = {"win32", "amd64", "ps3", "ps4", "360"};
 
     for (auto& pltrm : platforms)
     {
-        if (pltrm == platform) return platform;
+        if (pltrm == lower) return lower;
     }
 
-    QMessageBox::critical(nullptr,
-                          tr("Configuration Error"),
-                          tr("Unsupported platform. Only win32, amd64, ps3, ps4 and xb360 are supported"));
-    exit(-1);
-    return "";
+    throw std::runtime_error(
+        "Unsupported platform '" + platform.toStdString()
+        + "'. Only win32, amd64, ps3, ps4, 360 and xb360 are supported");
 }
 
 AppConfig::AppConfig(const std::filesystem::path& filepath, QObject* parent)
@@ -42,10 +44,10 @@ AppConfig::AppConfig(const std::filesystem::path& filepath, QObject* parent)
     DevMode       = IniSettings->value("DevMode", "false").toBool();
 
     auto dir      = IniSettings->value("DataDirectory");
-    DataDirectory = dir.type() == QVariant::ByteArray ? QString::fromUtf8(dir.toByteArray()) : dir.toString();
+    DataDirectory = dir.typeId() == QMetaType::QByteArray ? QString::fromUtf8(dir.toByteArray()) : dir.toString();
     dir           = IniSettings->value("StageDirectory");
     StageDirectory
-        = dir.type() == QVariant::ByteArray ? QString::fromUtf8(dir.toByteArray()) : dir.toString();
+        = dir.typeId() == QMetaType::QByteArray ? QString::fromUtf8(dir.toByteArray()) : dir.toString();
 
     QByteArray base64    = IniSettings->value("ListData").toByteArray();
     QByteArray json_data = QByteArray::fromBase64(base64);
@@ -58,11 +60,6 @@ AppConfig::AppConfig(const std::filesystem::path& filepath, QObject* parent)
     {
         ModListData.append(each.toObject().toVariantMap());
     }
-
-    if (!Platform.isEmpty()) return;
-
-    QMessageBox::critical(nullptr, tr("Configuration Error"), tr("Platform type cannot be found. Only win32, amd64, ps3, ps4 and xb360 are supported"));
-    exit(-1);
 }
 
 AppConfig::~AppConfig()

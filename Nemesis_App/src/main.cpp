@@ -1,4 +1,5 @@
 #include <QApplication>
+#include <QDir>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QMessageBox>
@@ -17,7 +18,8 @@ int main(int argc, char *argv[])
     {
         QQmlApplicationEngine engine;
 
-        AppConfig app_config(std::filesystem::path(argv[0]).parent_path() / L"nemesis.ini");
+        AppConfig app_config(
+            QDir(QCoreApplication::applicationDirPath()).filePath("nemesis.ini").toStdWString());
         AppLauncher app_launcher;
         ModModelHandler mod_handler(app_config);
 
