@@ -1439,6 +1439,14 @@ target_include_directories(${PROJECT_NAME}_Lib
     PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
     PUBLIC ${CMAKE_SOURCE_DIR}
 )
+set_source_files_properties(${Serialize_SourceFiles} PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON)
+set_target_properties(${PROJECT_NAME}_Lib PROPERTIES
+    UNITY_BUILD ON
+    UNITY_BUILD_BATCH_SIZE 32
+)
+if(MSVC)
+    target_compile_options(${PROJECT_NAME}_Lib PRIVATE "/bigobj")
+endif()
 add_library(Nemesis::Havok ALIAS ${PROJECT_NAME}_Lib)
 
 if(NOT BUILD_AS_LIBRARY)
