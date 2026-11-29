@@ -29,6 +29,7 @@ void AppLauncher::launchProgram(const QString& program_path, const QStringList& 
     is_read_ready = !is_preload;
     has_error     = false;
     output_buffer.clear();
+    pending_line.clear();
 
     std::string args_str;
 
@@ -90,14 +91,16 @@ Q_INVOKABLE void AppLauncher::writeToProgram(const QStringList& args)
 
 void AppLauncher::readFormattedOutput(const QString& output)
 {
-    static const QRegularExpression progress_rgx("\\x1b\\[999P(\\d+) / (\\d+)\\x1b\\[999E\n");
+    static const QRegularExpression progress_rgx("\\x1b\\[999P(\\d+) / (\\d+)\\x1b\\[999E\\r?\\n");
+    QString combined = pending_line + output;
+    pending_line.clear();
     int pos = 0;
 
-    while (pos < output.length())
+    while (pos < combined.length())
     {
-        QRegularExpressionMatch match = progress_rgx.match(output, pos);
+        QRegularExpressionMatch match = progress_rgx.match(combined, pos);
 
-        if (match.hasMatch())
+        if (match.hasMatch() && match.capturedStart() == pos)
         {
             if (!has_error)
             {
@@ -113,20 +116,27 @@ void AppLauncher::readFormattedOutput(const QString& output)
         }
         else
         {
-            // No more progress indicators from pos
-            // If there's a full line, print it as regular output
-            int newlineIndex = output.indexOf('\n', pos);
-            QString regularLine;
+            int newlineIndex = combined.indexOf('\n', pos);
 
-            if (newlineIndex != -1)
+            if (newlineIndex == -1)
             {
-                regularLine = output.mid(pos, newlineIndex - pos + 1);
+                QString tail = combined.mid(pos);
+
+                if (tail.startsWith("Mod Codes: "))
+                {
+                    process->write(input_buffer + "\n");
+                    input_buffer.clear();
+                }
+                else
+                {
+                    pending_line = tail;
+                }
+
+                break;
             }
-            else
-            {
-                regularLine = output.mid(pos);
-                newlineIndex = output.length();
-            }
+
+            QString regularLine = combined.mid(pos, newlineIndex - pos + 1);
+            regularLine.replace("\r\n", "\n");
 
             if (regularLine.startsWith("Mod Codes: "))
             {
@@ -177,9 +187,32 @@ void AppLauncher::readError()
 
 void AppLauncher::runFinished(int exit_code, QProcess::ExitStatus exit_status)
 {
-    if (exit_status == QProcess::NormalExit && (exit_code == 0 || exit_code == 1)) return;
+    {
+        std::scoped_lock<std::mutex> lock(read_mutex);
 
-    emit errorReceived("\n\n[ERROR] Core program crashed unexpectedly\n");
+        if (!pending_line.isEmpty())
+        {
+            QString leftover = pending_line;
+            pending_line.clear();
+
+            if (leftover.startsWith("[ERROR]"))
+            {
+                has_error = true;
+                emit errorReceived(leftover);
+            }
+            else
+            {
+                emit outputReceived(leftover);
+            }
+        }
+    }
+
+    if (exit_status != QProcess::NormalExit || (exit_code != 0 && exit_code != 1))
+    {
+        emit errorReceived("\n\n[ERROR] Core program crashed unexpectedly\n");
+    }
+
+    emit finishedReceived();
 }
 
 void AppLauncher::quitRunningProcess()

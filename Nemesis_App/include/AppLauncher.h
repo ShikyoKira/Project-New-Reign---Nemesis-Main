@@ -33,6 +33,7 @@ public slots:
 private:
     QProcess* process;
     QString output_buffer;
+    QString pending_line;
     QByteArray input_buffer;
     std::chrono::high_resolution_clock::time_point start_time;
     std::mutex read_mutex;
