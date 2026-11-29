@@ -52,8 +52,8 @@ void ModModelHandler::populateModel(const QString& mods_dir, bool is_devmode)
                   bool b_in_order = b_itr != order_map.end();
 
                   if (!a_in_order && !b_in_order) return a.GetModCode() < b.GetModCode();
-                  if (!a_in_order) return true;
-                  if (!b_in_order) return false;
+                  if (!a_in_order) return false;
+                  if (!b_in_order) return true;
 
                   return a_itr->second.second < b_itr->second.second;
               });
