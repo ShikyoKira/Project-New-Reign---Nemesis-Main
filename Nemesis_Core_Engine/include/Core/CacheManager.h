@@ -27,7 +27,8 @@ namespace nemesis
 
         static SPtr<const nemesis::CacheEntry> AddEntry(const std::string& key,
                                                         const std::string& data,
-                                                        bool is_default = false);
+                                                        bool is_default      = false,
+                                                        bool force_overwrite = false);
 
         static SPtr<const nemesis::CacheEntry> GetEntry(const std::string& key);
 

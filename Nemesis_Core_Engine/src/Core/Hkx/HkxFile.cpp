@@ -226,7 +226,7 @@ std::future<void> nemesis::HkxFile::CompileToHkx(const std::string& hash,
 
             if (!hash.empty())
             {
-                nemesis::CacheManager::AddEntry(hash, data, is_default_cache);
+                nemesis::CacheManager::AddEntry(hash, data, is_default_cache, NemesisInfo::IsRebuildCache());
             }
 
             if (std::filesystem::exists(hkx_path))
@@ -396,17 +396,19 @@ void nemesis::HkxFile::CompileFileAsHkx(const std::filesystem::path& filepath,
 
     const bool is_build_info
         = nemesis::iequals(PATH_TO_STRING(filepath.filename()), LITERAL_PATH("build_info.hkx"));
-    const bool is_default = !is_build_info && IsUnmodified(state);
+    const bool skip_cache = is_build_info || NemesisInfo::IsNoCache();
+    const bool is_default = !skip_cache && IsUnmodified(state);
     std::string hash;
 
-    if (!is_build_info)
+    if (!skip_cache)
     {
         hash = is_default
                    ? GetDefaultCacheKey(platform, version)
                    : (GetHash(state) + static_cast<char>(platform) + static_cast<char>(version));
     }
 
-    auto entry = is_build_info ? nullptr : nemesis::CacheManager::GetEntry(hash);
+    auto entry
+        = (skip_cache || NemesisInfo::IsRebuildCache()) ? nullptr : nemesis::CacheManager::GetEntry(hash);
 
     if (entry)
     {
@@ -470,17 +472,19 @@ void nemesis::HkxFile::ScheduleCompileFileAs(const std::filesystem::path& filepa
 {
     const bool is_build_info
         = nemesis::iequals(PATH_TO_STRING(filepath.filename()), LITERAL_PATH("build_info.hkx"));
-    const bool is_default = !is_build_info && IsUnmodified(state);
+    const bool skip_cache = is_build_info || NemesisInfo::IsNoCache();
+    const bool is_default = !skip_cache && IsUnmodified(state);
     std::string hash;
 
-    if (!is_build_info)
+    if (!skip_cache)
     {
         hash = is_default
                    ? GetDefaultCacheKey(platform, version)
                    : (GetHash(state) + static_cast<char>(platform) + static_cast<char>(version));
     }
 
-    auto entry = is_build_info ? nullptr : nemesis::CacheManager::GetEntry(hash);
+    auto entry
+        = (skip_cache || NemesisInfo::IsRebuildCache()) ? nullptr : nemesis::CacheManager::GetEntry(hash);
     std::future<void> future;
 
     if (entry)

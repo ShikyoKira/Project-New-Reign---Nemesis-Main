@@ -52,6 +52,8 @@ void NemesisInfo::PrintHelp(const std::filesystem::path& exe_path)
            "     -s      Enable synchronous processing for debugging purposes (default: asynchronous)\n"
            "     -pr     Preload core assets. Mod codes can be provided during or after preload\n"
            "     -json   Emit structured NDJSON events on stdout for GUI/IPC consumers (optional)\n"
+           "     -nc     Disable reading and writing the compilation cache (optional)\n"
+           "     -rc     Rebuild the compilation cache without reading existing entries (optional)\n"
         << std::endl;
 }
 
@@ -134,6 +136,18 @@ int NemesisInfo::Setup(int argc, path_char* argv[], VecStr& mods)
         if (nemesis::iequals(arg, LITERAL_PATH("-json")))
         {
             instance->is_json_output = true;
+            continue;
+        }
+
+        if (nemesis::iequals(arg, LITERAL_PATH("-nc")))
+        {
+            instance->is_no_cache = true;
+            continue;
+        }
+
+        if (nemesis::iequals(arg, LITERAL_PATH("-rc")))
+        {
+            instance->is_rebuild_cache = true;
             continue;
         }
 
@@ -361,4 +375,24 @@ bool NemesisInfo::IsJsonOutput()
 bool NemesisInfo::IsJsonOutput(bool enabled)
 {
     return instance->is_json_output = enabled;
+}
+
+bool NemesisInfo::IsNoCache()
+{
+    return instance->is_no_cache;
+}
+
+bool NemesisInfo::IsNoCache(bool enabled)
+{
+    return instance->is_no_cache = enabled;
+}
+
+bool NemesisInfo::IsRebuildCache()
+{
+    return instance->is_rebuild_cache;
+}
+
+bool NemesisInfo::IsRebuildCache(bool enabled)
+{
+    return instance->is_rebuild_cache = enabled;
 }

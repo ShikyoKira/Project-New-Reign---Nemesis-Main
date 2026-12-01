@@ -202,8 +202,13 @@ int main(int argc, char* argv[])
         if (rst < 1) return rst;
 
         auto start = std::chrono::high_resolution_clock::now();
-        auto cache_future = std::async(
-            []() { nemesis::CacheManager::LoadFile(NemesisInfo::ExeDirectory() / "nemesis.cache"); });
+        std::future<void> cache_future;
+
+        if (!NemesisInfo::IsNoCache() && !NemesisInfo::IsRebuildCache())
+        {
+            cache_future = std::async(
+                []() { nemesis::CacheManager::LoadFile(NemesisInfo::ExeDirectory() / "nemesis.cache"); });
+        }
         std::future<void> preload_task;
 
         if (NemesisInfo::IsPreload())
@@ -315,7 +320,7 @@ int main(int argc, char* argv[])
         constexpr int step_size = 20;
         std::mutex step_mtx;
 
-        cache_future.get();
+        if (cache_future.valid()) cache_future.get();
         auto check_sum = context.Compile(mods,
                                          [&progress_meter, &cur_step, &step_mtx](int step, int max)
                                          {
@@ -335,7 +340,10 @@ int main(int argc, char* argv[])
 
         emit_blank_line();
 
-        nemesis::CacheManager::SaveFile(NemesisInfo::ExeDirectory() / "nemesis.cache");
+        if (!NemesisInfo::IsNoCache())
+        {
+            nemesis::CacheManager::SaveFile(NemesisInfo::ExeDirectory() / "nemesis.cache");
+        }
 
         auto rehash = get_memorable_hash(std::to_string(check_sum));
 

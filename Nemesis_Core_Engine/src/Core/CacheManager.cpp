@@ -91,7 +91,8 @@ std::filesystem::path nemesis::CacheManager::GetCacheDirectory()
 
 SPtr<const nemesis::CacheEntry> nemesis::CacheManager::AddEntry(const std::string& key,
                                                                 const std::string& data,
-                                                                bool is_default)
+                                                                bool is_default,
+                                                                bool force_overwrite)
 {
     std::filesystem::path cache_dir;
     {
@@ -104,7 +105,7 @@ SPtr<const nemesis::CacheEntry> nemesis::CacheManager::AddEntry(const std::strin
         = cache_dir / (is_default ? "default" : "objects") / obj_name;
 
     std::error_code ec;
-    const bool already_on_disk = std::filesystem::exists(obj_path, ec) && !ec
+    const bool already_on_disk = !force_overwrite && std::filesystem::exists(obj_path, ec) && !ec
                                  && std::filesystem::file_size(obj_path, ec) == data.size() && !ec;
 
     if (!already_on_disk)
