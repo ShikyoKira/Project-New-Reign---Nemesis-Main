@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <charconv>
 #include <fstream>
 #include <iomanip>
 #include <iostream>
@@ -21,6 +22,14 @@ namespace
 {
     std::string FormatFloat(double val)
     {
+        char buf[64];
+        auto [ptr, ec] = std::to_chars(buf, buf + sizeof(buf), val, std::chars_format::fixed, 6);
+
+        if (ec == std::errc{})
+        {
+            return std::string(buf, ptr);
+        }
+
         std::ostringstream oss;
         oss << std::fixed << std::setprecision(6) << val;
         return oss.str();

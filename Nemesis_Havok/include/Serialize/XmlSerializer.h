@@ -1,5 +1,7 @@
 #pragma once
 
+#include <charconv>
+
 #include "Havok/hkPackfileHeader.h"
 
 #include "Serialize/Serializer.h"
@@ -24,7 +26,8 @@ namespace nemesis
 
         UPtr<Deq<std::function<void()>>> LocalQueue = std::make_unique<Deq<std::function<void()>>>();
         nemesis::VectorizedMap<const nemesis::HavokObject*, std::function<void()>> NodeQueue;
-        std::ostringstream XmlStream;
+        std::string XmlBuffer;
+        std::string* Output = &XmlBuffer;
 
         std::function<std::string(const nemesis::HavokObject*)> CustomIdResolver;
         Vec<Pair<const nemesis::HavokObject*, std::string>>* NodeXmlCapture = nullptr;
@@ -68,6 +71,15 @@ namespace nemesis
         template <typename T, std::enable_if_t<std::is_arithmetic_v<T>, int> = 0>
         static std::string ToString(T val, size_t precision)
         {
+            char buf[64];
+            auto [ptr, ec] = std::to_chars(
+                buf, buf + sizeof(buf), static_cast<double>(val), std::chars_format::fixed, static_cast<int>(precision));
+
+            if (ec == std::errc{})
+            {
+                return std::string(buf, ptr);
+            }
+
             std::ostringstream oss;
             oss << std::fixed << std::setprecision(precision) << val;
             return oss.str();
@@ -101,15 +113,20 @@ namespace nemesis
                 return;
             }
 
-            VecStr joined_xml_attr_list;
+            Output->append(Indent, '\t');
+            Output->push_back('<');
+            Output->append(name);
 
             for (const Pair<std::string, std::string>& xml_attr : xml_attributes)
             {
-                joined_xml_attr_list.emplace_back(xml_attr.first + "=\"" + xml_attr.second + "\"");
+                Output->push_back(' ');
+                Output->append(xml_attr.first);
+                Output->append("=\"");
+                Output->append(xml_attr.second);
+                Output->push_back('"');
             }
 
-            (*Stream) << std::string(Indent, '\t') << "<" << name << " "
-                      << StringJoin(" ", joined_xml_attr_list) << "/>\n";
+            Output->append("/>\n");
         }
 
         template <size_t N>
@@ -124,16 +141,24 @@ namespace nemesis
                 return;
             }
 
-            VecStr joined_xml_attr_list;
+            Output->append(Indent, '\t');
+            Output->push_back('<');
+            Output->append(name);
 
             for (const Pair<std::string, std::string>& xml_attr : xml_attributes)
             {
-                joined_xml_attr_list.emplace_back(xml_attr.first + "=\"" + xml_attr.second + "\"");
+                Output->push_back(' ');
+                Output->append(xml_attr.first);
+                Output->append("=\"");
+                Output->append(xml_attr.second);
+                Output->push_back('"');
             }
 
-            (*Stream) << std::string(Indent, '\t') << "<" << name << " "
-                      << StringJoin(" ", joined_xml_attr_list) << ">"
-                      << (encode_xml ? EncodeXmlValue(val) : val) << "</" << name << ">\n";
+            Output->push_back('>');
+            Output->append(encode_xml ? EncodeXmlValue(val) : val);
+            Output->append("</");
+            Output->append(name);
+            Output->append(">\n");
         }
 
         void OpenXmlTag(const std::string& name);
@@ -147,15 +172,20 @@ namespace nemesis
                 return;
             }
 
-            VecStr joined_xml_attr_list;
+            Output->append(Indent++, '\t');
+            Output->push_back('<');
+            Output->append(name);
 
             for (const Pair<std::string, std::string>& xml_attr : xml_attributes)
             {
-                joined_xml_attr_list.emplace_back(xml_attr.first + "=\"" + xml_attr.second + "\"");
+                Output->push_back(' ');
+                Output->append(xml_attr.first);
+                Output->append("=\"");
+                Output->append(xml_attr.second);
+                Output->push_back('"');
             }
 
-            (*Stream) << std::string(Indent++, '\t') << "<" << name << " "
-                      << StringJoin(" ", joined_xml_attr_list) << ">\n";
+            Output->append(">\n");
         }
 
         void CloseXmlTag(const std::string& name);
@@ -221,13 +251,17 @@ namespace nemesis
         template <typename T>
         void WriteArrayValueImplt(const std::string& name, const T* (&list)[], size_t size)
         {
-            std::ostream* cur_stream = Stream;
-            std::stringstream ss;
-            Stream = &ss;
+            std::string* cur_output = Output;
             std::string str;
+            Output = &str;
 
             {
-                nemesis::OnScopeEnds on_ends([&, cur_indent = Indent]() { Indent = cur_indent; });
+                nemesis::OnScopeEnds on_ends(
+                    [&, cur_indent = Indent, cur_output]()
+                    {
+                        Indent = cur_indent;
+                        Output = cur_output;
+                    });
                 Indent = 0;
 
                 for (size_t i = 0; i < size; i++)
@@ -236,7 +270,6 @@ namespace nemesis
                     WriteValue("", each);
                 }
 
-                str = ss.str();
                 StringReplace(str, "\n", " ");
             }
 
@@ -245,20 +278,23 @@ namespace nemesis
                 str.pop_back();
             }
 
-            Stream = cur_stream;
             WriteHkxParam(name, str);
         }
 
         template <typename T>
         void WriteArrayObjectImplt(const std::string& name, const T* (&list)[], size_t size)
         {
-            std::ostream* cur_stream = Stream;
-            std::stringstream ss;
-            Stream = &ss;
+            std::string* cur_output = Output;
             std::string str;
+            Output = &str;
 
             {
-                nemesis::OnScopeEnds on_ends([&, cur_indent = Indent]() { Indent = cur_indent; });
+                nemesis::OnScopeEnds on_ends(
+                    [&, cur_indent = Indent, cur_output]()
+                    {
+                        Indent = cur_indent;
+                        Output = cur_output;
+                    });
                 Indent = 0;
 
                 for (size_t i = 0; i < size; i++)
@@ -267,7 +303,6 @@ namespace nemesis
                     WriteObject("", each);
                 }
 
-                str = ss.str();
                 StringReplace(str, "\n", " ");
             }
 
@@ -276,7 +311,6 @@ namespace nemesis
                 str.pop_back();
             }
 
-            Stream = cur_stream;
             WriteHkxParam(name, str);
         }
 

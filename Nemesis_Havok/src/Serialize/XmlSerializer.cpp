@@ -55,48 +55,76 @@ std::string nemesis::XmlSerializer::EncodeXmlValue(const std::string& val)
 {
     if (val == "\u2400") return "&#9216;";
 
-    std::ostringstream oss;
+    bool needs_encode = false;
 
-    for (auto& ch : val)
+    for (char ch : val)
+    {
+        if (ch == '&' || ch == '<' || ch == '>' || ch == '"' || ch == '\'' || static_cast<unsigned char>(ch) > 127)
+        {
+            needs_encode = true;
+            break;
+        }
+    }
+
+    if (!needs_encode) return val;
+
+    std::string out;
+    out.reserve(val.size() + 16);
+
+    for (char ch : val)
     {
         switch (ch)
         {
             case '&':
-                oss << "&amp;";
+                out.append("&amp;");
                 continue;
             case '<':
-                oss << "&lt;";
+                out.append("&lt;");
                 continue;
             case '>':
-                oss << "&gt;";
+                out.append("&gt;");
                 continue;
             case '"':
-                oss << "&quot;";
+                out.append("&quot;");
                 continue;
             case '\'':
-                oss << "&apos;";
+                out.append("&apos;");
                 continue;
             default:
                 break;
         }
 
-        if (ch <= 127)
+        if (static_cast<unsigned char>(ch) <= 127)
         {
-            oss << ch;
+            out.push_back(ch);
             continue;
         }
 
-        oss << "&#" << static_cast<int>(ch) << ";";
+        out.append("&#");
+        out.append(std::to_string(static_cast<int>(ch)));
+        out.push_back(';');
     }
 
-    return oss.str();
+    return out;
 }
 
 std::string nemesis::XmlSerializer::FormatId(unsigned int id)
 {
-    std::ostringstream oss;
-    oss << '#' << std::setw(4) << std::setfill('0') << id;
-    return oss.str();
+    char digits[16];
+    auto [ptr, ec] = std::to_chars(digits, digits + sizeof(digits), id);
+    size_t len     = static_cast<size_t>(ptr - digits);
+
+    std::string out;
+    out.reserve(1 + (len < 4 ? 4 : len));
+    out.push_back('#');
+
+    if (len < 4)
+    {
+        out.append(4 - len, '0');
+    }
+
+    out.append(digits, len);
+    return out;
 }
 
 std::string nemesis::XmlSerializer::GetId(const nemesis::HavokObject* hkx_ptr)
@@ -203,14 +231,16 @@ std::string nemesis::XmlSerializer::ResolvePlaceholders(const std::string& text)
 
 void nemesis::XmlSerializer::WriteXmlDeclaration()
 {
-    (*Stream) << "<?xml version=\"1.0\" encoding=\"ascii\"?>\n";
+    Output->append("<?xml version=\"1.0\" encoding=\"ascii\"?>\n");
 }
 
 void nemesis::XmlSerializer::WriteHkxParam(const std::string& name, const std::string& val, bool encode_xml)
 {
     if (name.empty())
     {
-        (*Stream) << std::string(Indent, '\t') << (encode_xml ? EncodeXmlValue(val) : val) << "\n";
+        Output->append(Indent, '\t');
+        Output->append(encode_xml ? EncodeXmlValue(val) : val);
+        Output->push_back('\n');
         return;
     }
 
@@ -222,28 +252,46 @@ void nemesis::XmlSerializer::WriteHkxParam(const std::string& name, const std::s
 
 void nemesis::XmlSerializer::WriteSerializeIgnoredXml(const std::string& name)
 {
-    (*Stream) << std::string(Indent, '\t') << "<!-- " << name << " SERIALIZE_IGNORED -->\n";
+    Output->append(Indent, '\t');
+    Output->append("<!-- ");
+    Output->append(name);
+    Output->append(" SERIALIZE_IGNORED -->\n");
 }
 
 void nemesis::XmlSerializer::WriteXmlElement(const std::string& name)
 {
-    (*Stream) << std::string(Indent, '\t') << "<" << name << "/>\n";
+    Output->append(Indent, '\t');
+    Output->push_back('<');
+    Output->append(name);
+    Output->append("/>\n");
 }
 
 void nemesis::XmlSerializer::WriteXmlElement(const std::string& name, const std::string& val)
 {
-    (*Stream) << std::string(Indent, '\t') << "<" << name << ">" << EncodeXmlValue(val) << "</" << name
-              << ">\n";
+    Output->append(Indent, '\t');
+    Output->push_back('<');
+    Output->append(name);
+    Output->push_back('>');
+    Output->append(EncodeXmlValue(val));
+    Output->append("</");
+    Output->append(name);
+    Output->append(">\n");
 }
 
 void nemesis::XmlSerializer::OpenXmlTag(const std::string& name)
 {
-    (*Stream) << std::string(Indent++, '\t') << "<" << name << ">\n";
+    Output->append(Indent++, '\t');
+    Output->push_back('<');
+    Output->append(name);
+    Output->append(">\n");
 }
 
 void nemesis::XmlSerializer::CloseXmlTag(const std::string& name)
 {
-    (*Stream) << std::string(--Indent, '\t') << "</" << name << ">\n";
+    Output->append(--Indent, '\t');
+    Output->append("</");
+    Output->append(name);
+    Output->append(">\n");
 }
 
 void nemesis::XmlSerializer::RunNodeQueue()
@@ -286,10 +334,10 @@ void nemesis::XmlSerializer::Serialize(const nemesis::hkPackfile& packfile)
     PendingIdIndexMap.clear();
     LocalQueue->clear();
     NodeQueue.clear();
-    XmlStream.str("");
-    XmlStream.clear();
+    XmlBuffer.clear();
+    XmlBuffer.reserve(std::max<size_t>(65536, packfile.GetObjects().size() * 1024));
 
-    Stream = &XmlStream;
+    Output = &XmlBuffer;
     WriteXmlDeclaration();
 
     std::string top_level_id = FormatId(IdCounter);
@@ -309,11 +357,11 @@ void nemesis::XmlSerializer::Serialize(const nemesis::hkPackfile& packfile)
                    std::make_pair("classversion", std::to_string(Header.GetFileVersion())),
                    {"contentsversion", Header.GetContentsVersionString()},
                    {"toplevelobject", top_level_id}});
-    (*Stream) << "\n";
+    Output->push_back('\n');
 
     packfile.SerializeTo(*this);
 
-    (*Stream) << "\n";
+    Output->push_back('\n');
     CloseXmlTag("hkpackfile");
 }
 
@@ -326,7 +374,7 @@ void nemesis::XmlSerializer::Serialize(const nemesis::hkPackfileSection& section
     OpenXmlTag("hksection",
                std::array<Pair<std::string, std::string>, 1>{
                    std::make_pair("name", data_section->GetHeader().GetSectionTag())});
-    (*Stream) << "\n";
+    Output->push_back('\n');
     data_section->SerializeTo(*this);
     CloseXmlTag("hksection");
 }
@@ -334,9 +382,10 @@ void nemesis::XmlSerializer::Serialize(const nemesis::hkPackfileSection& section
 void nemesis::XmlSerializer::Serialize(const nemesis::hkRootLevelContainer& root)
 {
     VisitedObjects.insert(&root);
-    auto stream_uptr = std::make_unique<std::ostringstream>();
-    auto old_stream  = Stream;
-    Stream           = stream_uptr.get();
+    std::string node_buf;
+    node_buf.reserve(512);
+    auto* old_output = Output;
+    Output           = &node_buf;
     auto* cls_ptr    = root.GetClass(ContentsVersion);
 
     OpenXmlTag(
@@ -346,12 +395,12 @@ void nemesis::XmlSerializer::Serialize(const nemesis::hkRootLevelContainer& root
                                                       {"signature", NumberToHex(cls_ptr->GetSignature())}});
     root.SerializeTo(*this);
     CloseXmlTag("hkobject");
-    (*Stream) << "\n";
+    Output->push_back('\n');
 
     RunLocalQueue();
 
     NodeQueue.emplace_back(&root,
-                           [str = stream_uptr->str(), &root, this]
+                           [str = std::move(node_buf), &root, this]
                            {
                                std::string resolved = ResolvePlaceholders(str);
 
@@ -360,12 +409,12 @@ void nemesis::XmlSerializer::Serialize(const nemesis::hkRootLevelContainer& root
                                    NodeXmlCapture->emplace_back(&root, resolved);
                                }
 
-                               XmlStream << resolved;
+                               XmlBuffer.append(resolved);
                            });
     FinalizePostOrderIds(root);
     RunNodeQueue();
 
-    Stream = old_stream;
+    Output = old_output;
 }
 
 Vec<Pair<const nemesis::HavokObject*, std::string>> nemesis::XmlSerializer::SerializeToNodeMap(
@@ -412,13 +461,13 @@ void nemesis::XmlSerializer::Save(const std::filesystem::path& filepath)
                                  + "\"\nMessage: " + ec.message());
     }
 
-    file_stream << XmlStream.str();
+    file_stream.write(XmlBuffer.data(), static_cast<std::streamsize>(XmlBuffer.size()));
     file_stream.close();
 }
 
 std::string nemesis::XmlSerializer::RawData() const
 {
-    return XmlStream.str();
+    return XmlBuffer;
 }
 
 void nemesis::XmlSerializer::WriteValue(const std::string& name, bool val)
@@ -752,40 +801,41 @@ void nemesis::XmlSerializer::WriteObject(const std::string& name, const nemesis:
         [&ref_obj, &hkx_obj, this]()
         {
             if (!VisitedObjects.insert(&hkx_obj).second) return;
-            
-            UPtr<std::ostringstream> stream_uptr;
+
+            std::string node_buf;
+            node_buf.reserve(512);
             RunScopedContainer(LocalQueue,
-                               [&ref_obj, &stream_uptr, this]()
+                               [&ref_obj, &node_buf, this]()
                                {
-                                   stream_uptr = RunScopedContainer<std::ostringstream>(
-                                       Stream,
-                                       [&ref_obj, this]()
+                                   {
+                                       std::string* old_output = Output;
+                                       nemesis::OnScopeEnds restore([old_output, this]() { Output = old_output; });
+                                       Output = &node_buf;
+
+                                       auto& hkx_obj = ref_obj.GetReference();
+                                       auto* bhv_graph_data
+                                           = dynamic_cast<const nemesis::hkbBehaviorGraphData*>(&hkx_obj);
+
+                                       if (bhv_graph_data)
                                        {
-                                           auto& hkx_obj = ref_obj.GetReference();
-                                           auto* bhv_graph_data
-                                               = dynamic_cast<const nemesis::hkbBehaviorGraphData*>(&hkx_obj);
+                                           CurrentStringData = bhv_graph_data->GetStringData();
+                                       }
 
-                                           if (bhv_graph_data)
-                                           {
-                                               CurrentStringData = bhv_graph_data->GetStringData();
-                                           }
+                                       auto* cls_ptr = hkx_obj.GetClass(ContentsVersion);
 
-                                           auto* cls_ptr = hkx_obj.GetClass(ContentsVersion);
-
-                                           OpenXmlTag(
-                                               "hkobject",
-                                               std::array<Pair<std::string, std::string>, 3>{
-                                                   std::make_pair("name", GetId(&hkx_obj)),
-                                                   {"class", cls_ptr->GetName()},
-                                                   {"signature", NumberToHex(cls_ptr->GetSignature())}});
-                                           ref_obj.SerializeTo(*this);
-                                           CloseXmlTag("hkobject");
-                                           (*Stream) << "\n";
-                                       });
+                                       OpenXmlTag("hkobject",
+                                                  std::array<Pair<std::string, std::string>, 3>{
+                                                      std::make_pair("name", GetId(&hkx_obj)),
+                                                      {"class", cls_ptr->GetName()},
+                                                      {"signature", NumberToHex(cls_ptr->GetSignature())}});
+                                       ref_obj.SerializeTo(*this);
+                                       CloseXmlTag("hkobject");
+                                       Output->push_back('\n');
+                                   }
                                    RunLocalQueue();
                                });
             NodeQueue.emplace_back(&hkx_obj,
-                                   [str = stream_uptr->str(), &hkx_obj, this]
+                                   [str = std::move(node_buf), &hkx_obj, this]
                                    {
                                        std::string resolved = ResolvePlaceholders(str);
 
@@ -794,7 +844,7 @@ void nemesis::XmlSerializer::WriteObject(const std::string& name, const nemesis:
                                            NodeXmlCapture->emplace_back(&hkx_obj, resolved);
                                        }
 
-                                       XmlStream << resolved;
+                                       XmlBuffer.append(resolved);
                                    });
         });
 }
@@ -833,38 +883,39 @@ void nemesis::XmlSerializer::WriteObject(const std::string& name,
         {
             if (!VisitedObjects.insert(hkx_ptr).second) return;
 
-            UPtr<std::ostringstream> stream_uptr;
+            std::string node_buf;
+            node_buf.reserve(512);
             RunScopedContainer(LocalQueue,
-                               [hkx_ptr, &stream_uptr, this]()
+                               [hkx_ptr, &node_buf, this]()
                                {
-                                   stream_uptr = RunScopedContainer<std::ostringstream>(
-                                       Stream,
-                                       [hkx_ptr, this]()
+                                   {
+                                       std::string* old_output = Output;
+                                       nemesis::OnScopeEnds restore([old_output, this]() { Output = old_output; });
+                                       Output = &node_buf;
+
+                                       auto* bhv_graph_data
+                                           = dynamic_cast<const nemesis::hkbBehaviorGraphData*>(hkx_ptr);
+
+                                       if (bhv_graph_data)
                                        {
-                                           auto* bhv_graph_data
-                                               = dynamic_cast<const nemesis::hkbBehaviorGraphData*>(hkx_ptr);
+                                           CurrentStringData = bhv_graph_data->GetStringData();
+                                       }
 
-                                           if (bhv_graph_data)
-                                           {
-                                               CurrentStringData = bhv_graph_data->GetStringData();
-                                           }
+                                       auto* cls_ptr = hkx_ptr->GetClass(ContentsVersion);
 
-                                           auto* cls_ptr = hkx_ptr->GetClass(ContentsVersion);
-
-                                           OpenXmlTag(
-                                               "hkobject",
-                                               std::array<Pair<std::string, std::string>, 3>{
-                                                   std::make_pair("name", GetId(hkx_ptr)),
-                                                   {"class", cls_ptr->GetName()},
-                                                   {"signature", NumberToHex(cls_ptr->GetSignature())}});
-                                           hkx_ptr->SerializeTo(*this);
-                                           CloseXmlTag("hkobject");
-                                           (*Stream) << "\n";
-                                       });
+                                       OpenXmlTag("hkobject",
+                                                  std::array<Pair<std::string, std::string>, 3>{
+                                                      std::make_pair("name", GetId(hkx_ptr)),
+                                                      {"class", cls_ptr->GetName()},
+                                                      {"signature", NumberToHex(cls_ptr->GetSignature())}});
+                                       hkx_ptr->SerializeTo(*this);
+                                       CloseXmlTag("hkobject");
+                                       Output->push_back('\n');
+                                   }
                                    RunLocalQueue();
                                });
             NodeQueue.emplace_back(hkx_ptr,
-                                   [str = stream_uptr->str(), hkx_ptr, this]
+                                   [str = std::move(node_buf), hkx_ptr, this]
                                    {
                                        std::string resolved = ResolvePlaceholders(str);
 
@@ -873,7 +924,7 @@ void nemesis::XmlSerializer::WriteObject(const std::string& name,
                                            NodeXmlCapture->emplace_back(hkx_ptr, resolved);
                                        }
 
-                                       XmlStream << resolved;
+                                       XmlBuffer.append(resolved);
                                    });
         });
 }
@@ -1089,14 +1140,15 @@ void nemesis::XmlSerializer::WriteArrayValue(const std::string& name,
                                              size_t size,
                                              size_t type_size)
 {
-    std::stringstream ss;
+    std::string raw;
+    raw.reserve(size * type_size);
 
     for (size_t i = 0; i < size; ++i)
     {
-        ss.write(reinterpret_cast<const char*>(list[i]), type_size);
+        raw.append(reinterpret_cast<const char*>(list[i]), type_size);
     }
 
-    WriteHkxParam(name, ss.str());
+    WriteHkxParam(name, raw);
 }
 
 void nemesis::XmlSerializer::WriteArrayValue(const std::string& name, const bool* (&list)[], size_t size)
