@@ -51,6 +51,7 @@ void NemesisInfo::PrintHelp(const std::filesystem::path& exe_path)
            "to highest (right)\n"
            "     -s      Enable synchronous processing for debugging purposes (default: asynchronous)\n"
            "     -pr     Preload core assets. Mod codes can be provided during or after preload\n"
+           "     -json   Emit structured NDJSON events on stdout for GUI/IPC consumers (optional)\n"
         << std::endl;
 }
 
@@ -127,6 +128,12 @@ int NemesisInfo::Setup(int argc, path_char* argv[], VecStr& mods)
         if (nemesis::iequals(arg, LITERAL_PATH("-pr")))
         {
             instance->is_preload = true;
+            continue;
+        }
+
+        if (nemesis::iequals(arg, LITERAL_PATH("-json")))
+        {
+            instance->is_json_output = true;
             continue;
         }
 
@@ -232,7 +239,11 @@ int NemesisInfo::Setup(int argc, path_char* argv[], VecStr& mods)
     {
     }
 
-    std::cout << "\n" << std::endl;
+    if (!instance->is_json_output)
+    {
+        std::cout << "\n" << std::endl;
+    }
+
     return 1;
 }
 
@@ -340,4 +351,14 @@ bool NemesisInfo::IsDebug()
 bool NemesisInfo::IsProgressIndicatorActive()
 {
     return instance->is_progress_active;
+}
+
+bool NemesisInfo::IsJsonOutput()
+{
+    return instance->is_json_output;
+}
+
+bool NemesisInfo::IsJsonOutput(bool enabled)
+{
+    return instance->is_json_output = enabled;
 }

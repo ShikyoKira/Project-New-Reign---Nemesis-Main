@@ -220,6 +220,7 @@ Window {
                 , appConfig.getPlatform()
                 , "-pi"
                 , "-pr"
+                , "-json"
             ];
 
         if (dataDirectory !== "") {
@@ -769,6 +770,7 @@ Window {
                                 "-p"
                                 , appConfig.getPlatform()
                                 , "-pi"
+                                , "-json"
                             ];
                             
                         if (dataDirectory !== "") {

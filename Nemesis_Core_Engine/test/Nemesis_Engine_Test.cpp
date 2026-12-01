@@ -4,7 +4,10 @@
 #include <stdexcept>
 #include <string>
 
+#include "Core/EngineContext.h"
 #include "Core/Hkx/HkxNode.h"
+#include "Logger.h"
+#include "NemesisInfo.h"
 #include "Core/LineStream.h"
 #include "Core/NObject.h"
 #include "Core/SemanticManager.h"
@@ -198,6 +201,56 @@ namespace
 
         CHECK(threw);
     }
+
+    void TestJsonIpcAndEngineContext()
+    {
+        // Verify EngineContext default construction and safe Reset()
+        {
+            nemesis::EngineContext ctx;
+            CHECK(ctx.GetObjectRepository() == nullptr);
+            CHECK(ctx.GetModRepository() == nullptr);
+            CHECK(ctx.GetCompilationManager() == nullptr);
+            ctx.Reset();
+        }
+
+        // Verify Logger::EmitJson and Logger::Log produce valid NDJSON when IsJsonOutput() is true
+        const bool prev_json = NemesisInfo::IsJsonOutput();
+        NemesisInfo::IsJsonOutput(true);
+
+        std::ostringstream captured;
+        auto* prev_buf = std::cout.rdbuf(captured.rdbuf());
+
+        Logger::EmitJson({{"type", "progress"}, {"step", 10}, {"max", 120}});
+        Logger::EmitJson({{"type", "ready"}});
+#ifdef _WIN32
+        std::filesystem::path unicode_path(L"E:\\test environment テースト\\data");
+        std::wstring logged_wide = LITERAL_PATH("Data Directory: ") + PATH_TO_STRING(unicode_path);
+        std::string logged_utf8  = nemesis::transform_to(logged_wide);
+        Logger::EmitJson({{"type", "log"}, {"message", logged_utf8}});
+#endif
+
+        std::cout.rdbuf(prev_buf);
+        NemesisInfo::IsJsonOutput(prev_json);
+
+        std::istringstream lines(captured.str());
+        std::string line1, line2;
+        CHECK(static_cast<bool>(std::getline(lines, line1)));
+        CHECK(static_cast<bool>(std::getline(lines, line2)));
+
+        auto j1 = nlohmann::json::parse(line1);
+        auto j2 = nlohmann::json::parse(line2);
+        CHECK(j1["type"] == "progress");
+        CHECK(j1["step"] == 10);
+        CHECK(j1["max"] == 120);
+        CHECK(j2["type"] == "ready");
+#ifdef _WIN32
+        std::string line3;
+        CHECK(static_cast<bool>(std::getline(lines, line3)));
+        auto j3 = nlohmann::json::parse(line3);
+        CHECK(j3["type"] == "log");
+        CHECK(j3["message"] == std::string("Data Directory: E:\\test environment \xE3\x83\x86\xE3\x83\xBC\xE3\x82\xB9\xE3\x83\x88\\\xE4\xBB\xAE" "data"));
+#endif
+    }
 }
 
 int main()
@@ -207,6 +260,7 @@ int main()
         TestThreadPoolSuccessAndError();
         TestLineStreamTokens();
         TestHkxNodePatchAndMismatch();
+        TestJsonIpcAndEngineContext();
     }
     catch (const std::exception& ex)
     {

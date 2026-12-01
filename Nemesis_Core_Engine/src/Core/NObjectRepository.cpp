@@ -23,6 +23,8 @@
 
 namespace sf = std::filesystem;
 
+nemesis::NObjectRepository::~NObjectRepository() = default;
+
 void nemesis::NObjectRepository::ParseHkxFilesFromDirectory(const std::filesystem::path& dir,
                                                             nemesis::ThreadPool& thread_pool)
 {

@@ -3,6 +3,8 @@
 #include <mutex>
 #include <filesystem>
 
+#include <nlohmann/json.hpp>
+
 
 struct Logger
 {
@@ -12,5 +14,6 @@ struct Logger
     static void SetPath(const std::filesystem::path& path);
     static void Log(const std::string& msg, bool console_out = false);
     static void Log(const std::wstring& msg, bool console_out = false);
+    static void EmitJson(const nlohmann::json& payload);
     static void ClearLog();
 };

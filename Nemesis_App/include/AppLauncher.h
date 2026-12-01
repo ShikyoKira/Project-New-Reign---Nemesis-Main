@@ -16,6 +16,10 @@ public:
 
     void readFormattedOutput(const QString& output);
 
+private:
+    bool tryHandleJsonLine(const QString& line);
+    void flushInputBufferIfReady();
+
 signals:
     void outputReceived(const QString &output);
     void errorReceived(const QString &error);
@@ -39,4 +43,5 @@ private:
     std::mutex read_mutex;
     bool is_read_ready;
     bool has_error;
+    bool engine_ready;
 };

@@ -4,6 +4,9 @@
 #include <iostream>
 #include <QCoreApplication>
 #include <QCryptographicHash>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QJsonParseError>
 #include <QTextStream>
 #include <QRegularExpression>
 
@@ -28,8 +31,10 @@ void AppLauncher::launchProgram(const QString& program_path, const QStringList& 
 {
     is_read_ready = !is_preload;
     has_error     = false;
+    engine_ready  = false;
     output_buffer.clear();
     pending_line.clear();
+    input_buffer.clear();
 
     std::string args_str;
 
@@ -59,7 +64,7 @@ void AppLauncher::launchProgram(const QString& program_path, const QStringList& 
     qWarning() << "Failed to start program: " << program_path;
     emit finishedReceived();
 }
-
+ 
 Q_INVOKABLE void AppLauncher::writeToProgram(const QStringList& args)
 {
     if (!process->isWritable()) return;
@@ -87,6 +92,83 @@ Q_INVOKABLE void AppLauncher::writeToProgram(const QStringList& args)
     }
 
     output_buffer.clear();
+    flushInputBufferIfReady();
+}
+
+void AppLauncher::flushInputBufferIfReady()
+{
+    if (!engine_ready || input_buffer.isEmpty() || !process->isWritable()) return;
+
+    process->write(input_buffer + "\n");
+    input_buffer.clear();
+    engine_ready = false;
+}
+
+bool AppLauncher::tryHandleJsonLine(const QString& line)
+{
+    QString trimmed = line.trimmed();
+
+    if (!trimmed.startsWith('{') || !trimmed.endsWith('}')) return false;
+
+    QJsonParseError parse_err;
+    QJsonDocument doc = QJsonDocument::fromJson(trimmed.toUtf8(), &parse_err);
+
+    if (parse_err.error != QJsonParseError::NoError || !doc.isObject()) return false;
+
+    QJsonObject obj = doc.object();
+
+    if (!obj.contains("type") || !obj["type"].isString()) return false;
+
+    QString type = obj["type"].toString();
+
+    if (type == "progress")
+    {
+        if (!has_error)
+        {
+            int step = obj["step"].toInt();
+            int max  = obj["max"].toInt();
+            qDebug() << step << " / " << max;
+            emit progressUp(step, max);
+        }
+
+        return true;
+    }
+
+    if (type == "ready")
+    {
+        engine_ready = true;
+        flushInputBufferIfReady();
+        return true;
+    }
+
+    if (type == "error")
+    {
+        has_error = true;
+        QString msg = obj["message"].toString();
+
+        if (!msg.endsWith('\n'))
+        {
+            msg.append('\n');
+        }
+
+        emit errorReceived(msg);
+        return true;
+    }
+
+    if (type == "log")
+    {
+        QString msg = obj["message"].toString();
+
+        if (!msg.endsWith('\n'))
+        {
+            msg.append('\n');
+        }
+
+        emit outputReceived(msg);
+        return true;
+    }
+
+    return type == "result";
 }
 
 void AppLauncher::readFormattedOutput(const QString& output)
@@ -124,8 +206,8 @@ void AppLauncher::readFormattedOutput(const QString& output)
 
                 if (tail.startsWith("Mod Codes: "))
                 {
-                    process->write(input_buffer + "\n");
-                    input_buffer.clear();
+                    engine_ready = true;
+                    flushInputBufferIfReady();
                 }
                 else
                 {
@@ -138,10 +220,16 @@ void AppLauncher::readFormattedOutput(const QString& output)
             QString regularLine = combined.mid(pos, newlineIndex - pos + 1);
             regularLine.replace("\r\n", "\n");
 
+            if (tryHandleJsonLine(regularLine))
+            {
+                pos = newlineIndex + 1;
+                continue;
+            }
+
             if (regularLine.startsWith("Mod Codes: "))
             {
-                process->write(input_buffer + "\n");
-                input_buffer.clear();
+                engine_ready = true;
+                flushInputBufferIfReady();
             }
             else
             {
@@ -195,14 +283,17 @@ void AppLauncher::runFinished(int exit_code, QProcess::ExitStatus exit_status)
             QString leftover = pending_line;
             pending_line.clear();
 
-            if (leftover.startsWith("[ERROR]"))
+            if (!tryHandleJsonLine(leftover))
             {
-                has_error = true;
-                emit errorReceived(leftover);
-            }
-            else
-            {
-                emit outputReceived(leftover);
+                if (leftover.startsWith("[ERROR]"))
+                {
+                    has_error = true;
+                    emit errorReceived(leftover);
+                }
+                else
+                {
+                    emit outputReceived(leftover);
+                }
             }
         }
     }

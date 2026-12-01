@@ -29,7 +29,16 @@ void Logger::Log(const std::string& msg, bool console_out)
 
     if (console_out)
     {
-        std::cout << msg << std::endl;
+        if (NemesisInfo::IsJsonOutput())
+        {
+            const bool is_err = msg.rfind("[ERROR]", 0) == 0;
+            nlohmann::json payload = {{"type", is_err ? "error" : "log"}, {"message", msg}};
+            std::cout << payload.dump() << std::endl;
+        }
+        else
+        {
+            std::cout << msg << std::endl;
+        }
     }
 
     std::ofstream writer(LoggerPath, std::ios::app);
@@ -45,26 +54,13 @@ void Logger::Log(const std::string& msg, bool console_out)
 
 void Logger::Log(const std::wstring& msg, bool console_out)
 {
-    std::wstringstream ss;
-    ss << L"[" << std::format(L"{:%Y-%m-%d %T}", std::chrono::system_clock::now()).substr(0, 23) << L"] "
-       << msg;
+    Logger::Log(nemesis::transform_to(msg), console_out);
+}
 
+void Logger::EmitJson(const nlohmann::json& payload)
+{
     std::scoped_lock<std::mutex> lock(LoggerMutex);
-
-    if (console_out)
-    {
-        std::wcout << msg << std::endl;
-    }
-
-    std::wofstream writer(LoggerPath, std::ios::app);
-
-    if (writer.is_open())
-    {
-        writer << ss.str() + L"\n";
-        return;
-    }
-
-    throw nemesis::Exception("Failed to open log file (File: " + nemesis::to_utf8_string(LoggerPath) + ")");
+    std::cout << payload.dump() << std::endl;
 }
 
 void Logger::ClearLog()

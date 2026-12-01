@@ -1,5 +1,6 @@
 ﻿#include <chrono>
 #include <csignal>
+#include <cstdlib>
 #include <iostream>
 #include <sstream>
 
@@ -13,6 +14,7 @@
 #include "NemesisInfo.h"
 
 #include "Core/CoreObject.h"
+#include "Core/EngineContext.h"
 
 #include "ExAnimation/ExAnimationRepository.h"
 
@@ -31,8 +33,13 @@ void log_compilation_result(const std::chrono::high_resolution_clock::time_point
 {
     auto end     = std::chrono::high_resolution_clock::now();
     auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(end - start);
-    Logger::Log("Time taken: " + std::to_string(static_cast<double>(elapsed.count()) / 1000) + "s", true);
+    double secs  = static_cast<double>(elapsed.count()) / 1000.0;
+    Logger::Log("Time taken: " + std::to_string(secs) + "s", true);
     Logger::Log("CheckSum: " + check_sum, true);
+
+    if (!NemesisInfo::IsJsonOutput()) return;
+
+    Logger::EmitJson({{"type", "result"}, {"elapsed_seconds", secs}, {"checksum", check_sum}});
 }
 
 std::string get_memorable_hash(const std::string& data)
@@ -205,7 +212,14 @@ int main(int argc, char* argv[])
                     std::string mod_code;
                     std::string mod_code_cmd;
 
-                    std::cout << "Mod Codes: ";
+                    if (NemesisInfo::IsJsonOutput())
+                    {
+                        Logger::EmitJson({{"type", "ready"}});
+                    }
+                    else
+                    {
+                        std::cout << "Mod Codes: " << std::flush;
+                    }
 
                     auto wait_for = std::chrono::high_resolution_clock::now();
                     std::getline(std::cin, mod_code_cmd);
@@ -231,6 +245,8 @@ int main(int argc, char* argv[])
 
                     while (std::getline(ss, mod_code, ' '))
                     {
+                        if (mod_code.empty()) continue;
+                        
                         mods.emplace_back(mod_code);
                     }
 
@@ -253,179 +269,83 @@ int main(int argc, char* argv[])
 
         setup_python_config(exe_dir / LITERAL_PATH("scripts"));
 
-        nemesis::ProgressMeter progress_meter(120,
-            NemesisInfo::IsProgressIndicatorActive() ? [](unsigned int step, unsigned int max)
-            {
-                if (StopProcessFlag) return;
+        nemesis::ProgressMeter progress_meter(
+            120,
+            NemesisInfo::IsProgressIndicatorActive()
+                ? [](unsigned int step, unsigned int max)
+                {
+                    if (StopProcessFlag) return;
 
-                std::cout << "\x1b[999P" << step << " / " << max << "\x1b[999E" << std::endl;
-            } : [](unsigned int step, unsigned int max) {});
+                    if (NemesisInfo::IsJsonOutput())
+                    {
+                        Logger::EmitJson({{"type", "progress"}, {"step", step}, {"max", max}});
+                        return;
+                    }
+                    
+                        std::cout << "\x1b[999P" << step << " / " << max << "\x1b[999E" << std::endl;
+                }
+                : [](unsigned int step, unsigned int max) {});
 
-        // Intentional memory leak
-        nemesis::ExAnimationRepository* ex_anim_repo;
-        nemesis::NObjectRepository* repo;
-        nemesis::AlterAnimRepository* aa_repo;
-        nemesis::ModRepository* mod_repo;
-        nemesis::TemplateRepository* templt_repo;
-        nemesis::AnimationRequestRepository* anim_repo;
+        auto emit_blank_line = []()
+        {
+            if (NemesisInfo::IsJsonOutput()) return;
+
+            std::cout << "\n" << std::endl;
+        };
+
+        nemesis::EngineContext context;
 
         run_python_scripts(exe_dir / LITERAL_PATH("scripts") / LITERAL_PATH("start"));
 
         progress_meter.ProgressUp(10);
+        emit_blank_line();
 
-        std::cout << "\n" << std::endl;
+        context.LoadRepositories(exe_dir, data_dir, NemesisInfo::IsAsync(), progress_meter);
+        emit_blank_line();
 
-        if (NemesisInfo::IsAsync())
-        {
-            auto ex_anim_repo_future = std::async(
-                [&]
-                {
-                    auto ptr = new nemesis::ExAnimationRepository(data_dir / LITERAL_PATH("meshes"));
-                    progress_meter.ProgressUp(10);
-                    return ptr;
-                });
-            auto repo_future = std::async(
-                [&]
-                {
-                    auto ptr = new nemesis::NObjectRepository(data_dir);
-                    progress_meter.ProgressUp(10);
-                    return ptr;
-                });
-            auto aa_repo_future = std::async(
-                [&]
-                {
-                    auto ptr = new nemesis::AlterAnimRepository(exe_dir / LITERAL_PATH("alternate_animations")
-                                                                / LITERAL_PATH("AlternateAnimations.json"));
-                    progress_meter.ProgressUp(10);
-                    return ptr;
-                });
-            auto mod_repo_future = std::async(
-                [&]
-                {
-                    auto ptr = new nemesis::ModRepository(exe_dir / LITERAL_PATH("mods"));
-                    progress_meter.ProgressUp(10);
-                    return ptr;
-                });
+        context.PatchAllMods(progress_meter);
+        emit_blank_line();
 
-            repo = repo_future.get();
+        if (preload_task.valid()) preload_task.get();
 
-            auto templt_repo_future = std::async(
-                [&]
-                {
-                    auto ptr = new nemesis::TemplateRepository(exe_dir / LITERAL_PATH("behavior_templates"),
-                                                               *repo);
-                    progress_meter.ProgressUp(10);
-                    return ptr;
-                });
-
-            templt_repo = templt_repo_future.get();
-
-            aa_repo = aa_repo_future.get();
-
-            auto anim_repo_future = std::async(
-                [&]
-                {
-                    auto ptr = new nemesis::AnimationRequestRepository(data_dir, *templt_repo, *aa_repo);
-                    progress_meter.ProgressUp(10);
-                    return ptr;
-                });
-
-            mod_repo  = mod_repo_future.get();
-            anim_repo = anim_repo_future.get();
-
-            std::cout << "\n" << std::endl;
-
-            repo->Patch(*mod_repo);
-            progress_meter.ProgressUp(10);
-
-            std::cout << "\n" << std::endl;
-
-            if (preload_task.valid()) preload_task.get();
-
-            mods = mod_repo->PatchSelectedMods(mods);
-            // Required to make sure the console output is flushed and captured correctly
-            std::this_thread::sleep_for(std::chrono::milliseconds(1));
-            progress_meter.ProgressUp(10);
-
-            ex_anim_repo = ex_anim_repo_future.get();
-
-            std::cout << "\n" << std::endl;
-
-            ex_anim_repo->OutputExAnimationInfo();
-        }
-        else
-        {
-            ex_anim_repo = new nemesis::ExAnimationRepository(data_dir / LITERAL_PATH("meshes"));
-            progress_meter.ProgressUp(10);
-
-            repo = new nemesis::NObjectRepository(data_dir);
-            progress_meter.ProgressUp(10);
-
-            aa_repo = new nemesis::AlterAnimRepository(exe_dir / LITERAL_PATH("alternate_animations")
-                                                       / LITERAL_PATH("AlternateAnimations.json"));
-            progress_meter.ProgressUp(10);
-
-            mod_repo = new nemesis::ModRepository(exe_dir / "mods");
-            progress_meter.ProgressUp(10);
-
-            templt_repo
-                = new nemesis::TemplateRepository(exe_dir / LITERAL_PATH("behavior_templates"), *repo);
-            progress_meter.ProgressUp(10);
-
-            anim_repo = new nemesis::AnimationRequestRepository(data_dir, *templt_repo, *aa_repo);
-            progress_meter.ProgressUp(10);
-
-            std::cout << "\n" << std::endl;
-
-            repo->Patch(*mod_repo);
-            progress_meter.ProgressUp(10);
-
-            std::cout << "\n" << std::endl;
-
-            if (preload_task.valid()) preload_task.get();
-
-            mods = mod_repo->PatchSelectedMods(mods);
-            // Required to make sure the console output is flushed and captured correctly
-            std::this_thread::sleep_for(std::chrono::milliseconds(1));
-            progress_meter.ProgressUp(10);
-
-            std::cout << "\n" << std::endl;
-
-            ex_anim_repo->OutputExAnimationInfo();
-        }
+        mods = context.ApplySelectedMods(mods, progress_meter);
+        context.FinalizePreCompile();
 
         int cur_step            = 0;
         constexpr int step_size = 20;
         std::mutex step_mtx;
-        nemesis::CompilationManager* manager
-            = new nemesis::CompilationManager(mods, *aa_repo, *anim_repo, *templt_repo, *ex_anim_repo);
+
         cache_future.get();
-        repo->Compile(*manager,
-                      [&progress_meter, &cur_step, &step_mtx](int step, int max)
-                      {
-                          std::scoped_lock<std::mutex> lock(step_mtx);
-                          int new_step = static_cast<double>(step) / max * step_size;
+        auto check_sum = context.Compile(mods,
+                                         [&progress_meter, &cur_step, &step_mtx](int step, int max)
+                                         {
+                                             std::scoped_lock<std::mutex> lock(step_mtx);
+                                             int new_step = static_cast<double>(step) / max * step_size;
 
-                          if (new_step > cur_step)
-                          {
-                              progress_meter.ProgressUp(new_step - cur_step);
-                              cur_step = new_step;
-                          }
-                      });
+                                             if (new_step > cur_step)
+                                             {
+                                                 progress_meter.ProgressUp(new_step - cur_step);
+                                                 cur_step = new_step;
+                                             }
+                                         });
 
-        std::cout << "\n" << std::endl;
+        emit_blank_line();
 
         run_python_scripts(exe_dir / LITERAL_PATH("scripts") / LITERAL_PATH("end"));
 
-        std::cout << "\n" << std::endl;
+        emit_blank_line();
 
         nemesis::CacheManager::SaveFile(NemesisInfo::ExeDirectory() / "nemesis.cache");
 
-        auto check_sum = manager->GetFullCheckSum();
-        auto rehash    = get_memorable_hash(std::to_string(check_sum));
+        auto rehash = get_memorable_hash(std::to_string(check_sum));
 
         progress_meter.Complete();
         log_compilation_result(start, rehash);
+
+        // All outputs and caches are flushed; skip tearing down massive repository graphs on CLI exit
+        std::cout.flush();
+        std::cerr.flush();
+        std::_Exit(0);
     }
     catch (const nemesis::ThreadPool::ThreadException&)
     {
@@ -434,6 +354,13 @@ int main(int argc, char* argv[])
     catch (const std::exception& ex)
     {
         StopProcessFlag = true;
+
+        if (NemesisInfo::IsJsonOutput())
+        {
+            Logger::Log(std::string("[ERROR] ") + ex.what(), true);
+            return 1;
+        }
+
         std::cout << std::endl;
         Logger::Log(std::string("[ERROR] ") + ex.what(), true);
         std::cout << std::endl;
@@ -442,6 +369,13 @@ int main(int argc, char* argv[])
     catch (...)
     {
         StopProcessFlag = true;
+
+        if (NemesisInfo::IsJsonOutput())
+        {
+            Logger::Log("[ERROR] Unknown exception captured", true);
+            return 1;
+        }
+
         std::cout << std::endl;
         Logger::Log("[ERROR] Unknown exception captured", true);
         std::cout << std::endl;

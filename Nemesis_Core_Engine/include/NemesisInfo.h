@@ -23,6 +23,7 @@ private:
     bool is_preload         = false;
     bool is_debug           = false;
     bool is_progress_active = false;
+    bool is_json_output     = false;
 
     nemesis::PlatformType out_platform = nemesis::PlatformType::WIN32;
     nemesis::HavokVersion out_version = nemesis::HavokVersion::HK_2010_2_0;
@@ -53,4 +54,6 @@ public:
     static bool IsPreload();
     static bool IsDebug();
     static bool IsProgressIndicatorActive();
+    static bool IsJsonOutput();
+    static bool IsJsonOutput(bool enabled);
 };

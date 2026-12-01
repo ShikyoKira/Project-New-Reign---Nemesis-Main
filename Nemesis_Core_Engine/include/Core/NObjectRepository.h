@@ -51,6 +51,7 @@ namespace nemesis
 
     public:
         NObjectRepository(const std::filesystem::path& data_path);
+        ~NObjectRepository();
 
         nemesis::HkxBehavior* GetBehavior(const std::filesystem::path& relative_path) noexcept;
         const nemesis::HkxBehavior* GetBehavior(const std::filesystem::path& relative_path) const noexcept;
