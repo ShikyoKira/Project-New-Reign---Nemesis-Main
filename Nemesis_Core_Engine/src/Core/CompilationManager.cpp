@@ -112,5 +112,5 @@ size_t nemesis::CompilationManager::GetFullCheckSum() const noexcept
         checksum.append(each.first + "_" + each.second + "\n");
     }
 
-    return crc32.FullCRC(checksum) % 973328672;
+    return 100000000 + (crc32.FullCRC(checksum) % 873328672);
 }

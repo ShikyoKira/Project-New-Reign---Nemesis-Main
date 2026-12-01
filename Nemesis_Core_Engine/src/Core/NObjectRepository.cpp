@@ -509,6 +509,30 @@ void nemesis::NObjectRepository::Compile(nemesis::CompilationManager& manager,
 
     thread_pool.join_all();
 
+    // Wait for all character/behavior/animdata compilations to finish so CheckSumMap is complete
+    // before build_info.hkx and Nemesis_aa2.pex read manager.GetFullCheckSum().
+    for (auto& character : Characters)
+    {
+        character->WaitForCompleteCompilation();
+    }
+
+    for (auto& behavior : Behaviors)
+    {
+        if (behavior.get() == build_info_bhv) continue;
+
+        behavior->WaitForCompleteCompilation();
+    }
+
+    if (AnimDataSingleFile)
+    {
+        AnimDataSingleFile->WaitForCompleteCompilation();
+    }
+
+    if (AnimSetDataSingleFile)
+    {
+        AnimSetDataSingleFile->WaitForCompleteCompilation();
+    }
+
     std::future<void> build_info_future;
 
     if (build_info_bhv)
@@ -533,33 +557,14 @@ void nemesis::NObjectRepository::Compile(nemesis::CompilationManager& manager,
                                    / LITERAL_PATH("Nemesis_aa2.pex"));
             prgs_callback(++CompiledObjectCounter, TotalObjects);
         });
-    
+
     if (build_info_bhv)
     {
         build_info_future.get();
+        build_info_bhv->WaitForCompleteCompilation();
     }
 
     pex_future.get();
-
-    for (auto& character : Characters)
-    {
-        character->WaitForCompleteCompilation();
-    }
-
-    for (auto& behavior : Behaviors)
-    {
-        behavior->WaitForCompleteCompilation();
-    }
-
-    if (AnimDataSingleFile)
-    {
-        AnimDataSingleFile->WaitForCompleteCompilation();
-    }
-
-    if (AnimSetDataSingleFile)
-    {
-        AnimSetDataSingleFile->WaitForCompleteCompilation();
-    }
 
     Logger::Log("Total Files Compiled: " + std::to_string(CompiledObjectCounter), true);
 }

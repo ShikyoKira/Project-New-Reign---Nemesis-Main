@@ -45,7 +45,7 @@ void nemesis::FNISaaPexFile::Patch(const nemesis::CompilationManager& manager)
 
     size_t checksum = manager.GetFullCheckSum();
     char replacement[10];
-    snprintf(replacement, sizeof(replacement), "%08zu", checksum);
+    snprintf(replacement, sizeof(replacement), "%09zu", checksum);
     std::copy(replacement, replacement + 9, TargetIterator);
 }
 
