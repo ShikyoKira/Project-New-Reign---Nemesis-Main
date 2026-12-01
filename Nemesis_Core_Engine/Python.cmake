@@ -82,13 +82,15 @@ endif()
 if(NOT _py_resolved AND NOT _py_is_debug AND NOT NEMESIS_BUILD_PYTHON_FROM_SOURCE)
     include(FetchContent)
 
-    set(_nuget_url "https://www.nuget.org/api/v2/package/${_py_nuget_pkg}/${Python_VERSION}")
+    # 3.12.10 is the last Python 3.12 release with official Windows NuGet binaries (3.12.11+ is source-only)
+    set(Python_NUGET_VERSION 3.12.10)
+    set(_nuget_url "https://www.nuget.org/api/v2/package/${_py_nuget_pkg}/${Python_NUGET_VERSION}")
     set(FETCHCONTENT_UPDATES_DISCONNECTED_PYTHON_PREBUILT ON)
 
     FetchContent_Declare(
         Python_Prebuilt
         URL "${_nuget_url}"
-        DOWNLOAD_NAME "${_py_nuget_pkg}.${Python_VERSION}.zip"
+        DOWNLOAD_NAME "${_py_nuget_pkg}.${Python_NUGET_VERSION}.zip"
         DOWNLOAD_EXTRACT_TIMESTAMP TRUE
     )
     FetchContent_MakeAvailable(Python_Prebuilt)
