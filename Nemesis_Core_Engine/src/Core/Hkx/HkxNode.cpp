@@ -251,14 +251,12 @@ void nemesis::HkxNode::CompileTo(DeqNstr& lines, nemesis::CompileState& state) c
 
     if (ClassName != "hkbClipGenerator" || !HkxDocument) return;
 
-    auto& target          = HkxDocument->GetTargetPath();
-    auto& alter_anim_repo = state.GetAlterAnimRepository();
+    auto& target           = HkxDocument->GetTargetPath();
+    auto& alter_anim_repo  = state.GetAlterAnimRepository();
+    const bool supports_aa = alter_anim_repo.IsSupportedBehavior(target);
+    auto proj              = state.GetExAnimationRepository().GetProjectByBehavior(target);
 
-    if (!alter_anim_repo.IsSupportedBehavior(target)) return;
-
-    auto proj = state.GetExAnimationRepository().GetProjectByBehavior(target);
-
-    if (!proj) return;
+    if (!supports_aa && !proj) return;
 
     static std::regex anim_path_rgx("^.*<hkparam name=\"animationName\">([^<]+)</hkparam>.*$");
     size_t anim_pos;
@@ -280,7 +278,7 @@ void nemesis::HkxNode::CompileTo(DeqNstr& lines, nemesis::CompileState& state) c
             linked_ex_anim = proj->GetLinkedExAnim(anim_path);
         }
 
-        if (alter_anim_repo.IsSupportedBehavior(target))
+        if (supports_aa)
         {
             auto aa_group = alter_anim_repo.GetAlterAnimGroupByAnimation(anim_path);
 
