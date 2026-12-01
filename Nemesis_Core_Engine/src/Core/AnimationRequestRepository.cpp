@@ -52,17 +52,28 @@ void nemesis::AnimationRequestRepository::AddRequestsFromFile(const std::filesys
             continue;
         }
 
-        if (nemesis::starts_with(line, "AAprefix "))
+        if (nemesis::istarts_with(line, "AAprefix ") || nemesis::istarts_with(line, "AAprefix\t"))
         {
-            aa_prefix = line.substr(9).ToString();
+            std::string raw  = line.substr(9).ToString();
+            auto comment_pos = raw.find('\'');
+
+            if (comment_pos != NOT_FOUND)
+            {
+                raw.erase(comment_pos);
+            }
+
+            auto first = raw.find_first_not_of(" \t\r\n");
+            auto last  = raw.find_last_not_of(" \t\r\n");
+            aa_prefix  = (first == std::string::npos) ? std::string() : raw.substr(first, last - first + 1);
             continue;
         }
 
         std::smatch match;
 
-        if (nemesis::starts_with(line, "AAset "))
+        if (nemesis::istarts_with(line, "AAset ") || nemesis::istarts_with(line, "AAset\t"))
         {
-            static std::regex aaset_rgx("^AAset ([^\\s]+) ([0-9]+)$");
+            static std::regex aaset_rgx("^AAset[\\s]+([^\\s]+)[\\s]+([0-9]+)(?:[\\s]*'.*)?[\\s]*$",
+                                        std::regex_constants::icase);
 
             if (!std::regex_match(line.ToString(), match, aaset_rgx))
             {
