@@ -18,17 +18,12 @@ namespace nemesis
 
     inline std::wstring to_utf8_wstring(const std::filesystem::path& path)
     {
-#if _WIN32
-        auto path_u8 = path.u8string();
-        return std::wstring(path_u8.begin(), path_u8.end());
-#else
         return path.wstring();
-#endif
     }
 }
 
 #if _WIN32
-#define PATH_TO_STRING(PATH) nemesis::to_utf8_wstring(PATH)
+#define PATH_TO_STRING(PATH) (PATH).wstring()
 #define LITERAL_PATH(PATH) (L##PATH)
 
 using path_char   = wchar_t;
