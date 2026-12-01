@@ -207,7 +207,11 @@ std::future<void> nemesis::HkxFile::CompileToHkx(const std::string& hash,
             }
 
             std::string data = ser.RawData();
-            nemesis::CacheManager::AddEntry(hash, data);
+
+            if (!hash.empty())
+            {
+                nemesis::CacheManager::AddEntry(hash, data);
+            }
 
             if (std::filesystem::exists(hkx_path))
             {
@@ -227,16 +231,18 @@ std::future<void> nemesis::HkxFile::CompileToHkx(const std::string& hash,
         });
 }
 
-std::future<void> nemesis::HkxFile::CopyFromCache(const nemesis::CacheEntry& entry,
-                                                  const std::filesystem::path& output_path) const
+std::future<void> nemesis::HkxFile::CopyFromCache(const SPtr<const nemesis::CacheEntry>& entry,
+                                                  const std::filesystem::path& output_path,
+                                                  std::function<void()> callback) const
 {
     if (output_path.has_parent_path())
     {
-        std::filesystem::create_directories(output_path.parent_path());
+        std::error_code ec;
+        std::filesystem::create_directories(output_path.parent_path(), ec);
     }
 
     return std::async(
-        [&entry, output_path]()
+        [entry, output_path, callback = std::move(callback)]()
         {
             std::ofstream out(output_path, std::ios::binary);
 
@@ -248,7 +254,12 @@ std::future<void> nemesis::HkxFile::CopyFromCache(const nemesis::CacheEntry& ent
                                                 + "\"\nMessage: " + ec.message());
             }
 
-            out.write(entry.Data.data(), entry.Data.size());
+            out.write(entry->Data.data(), entry->Data.size());
+            out.close();
+
+            if (!callback) return;
+            
+            callback();
         });
 }
 
@@ -298,14 +309,18 @@ void nemesis::HkxFile::CompileFileAsHkx(const std::filesystem::path& filepath,
 {
     Logger::Log(LITERAL_PATH("Compiling Target File: ") + PATH_TO_STRING(filepath));
 
-    std::string hash = GetHash(state) + static_cast<char>(platform) + static_cast<char>(version);
-    auto* entry      = nemesis::CacheManager::GetEntry(hash);
+    const bool is_build_info
+        = nemesis::iequals(PATH_TO_STRING(filepath.filename()), LITERAL_PATH("build_info.hkx"));
+    std::string hash = is_build_info
+                           ? std::string()
+                           : (GetHash(state) + static_cast<char>(platform) + static_cast<char>(version));
+    auto entry       = is_build_info ? nullptr : nemesis::CacheManager::GetEntry(hash);
 
     if (entry)
     {
-        CopyFromCache(*entry, filepath).get();
+        CopyFromCache(entry, filepath).get();
 
-        if (!nemesis::iequals(PATH_TO_STRING(filepath.filename()), LITERAL_PATH("build_info.hkx")))
+        if (!is_build_info)
         {
             static nemesis::CRC32 crc32;
             size_t checksum = crc32.FullCRC(entry->Data);
@@ -362,15 +377,19 @@ void nemesis::HkxFile::ScheduleCompileFileAs(const std::filesystem::path& filepa
                                              bool include_xml,
                                              std::function<void()> callback) const
 {
-    std::string hash = GetHash(state) + static_cast<char>(platform) + static_cast<char>(version);
-    auto* entry      = nemesis::CacheManager::GetEntry(hash);
+    const bool is_build_info
+        = nemesis::iequals(PATH_TO_STRING(filepath.filename()), LITERAL_PATH("build_info.hkx"));
+    std::string hash = is_build_info
+                           ? std::string()
+                           : (GetHash(state) + static_cast<char>(platform) + static_cast<char>(version));
+    auto entry       = is_build_info ? nullptr : nemesis::CacheManager::GetEntry(hash);
     std::future<void> future;
 
     if (entry)
     {
-        future = CopyFromCache(*entry, filepath);
+        future = CopyFromCache(entry, filepath, callback);
 
-        if (!nemesis::iequals(PATH_TO_STRING(filepath.filename()), LITERAL_PATH("build_info.hkx")))
+        if (!is_build_info)
         {
             static nemesis::CRC32 crc32;
             size_t checksum = crc32.FullCRC(entry->Data);
@@ -576,6 +595,53 @@ std::string nemesis::HkxFile::GetHash(nemesis::CompileState& state) const
     for (auto& sub_templt_obj : state.GetManager().GetTemplateRepository().GetSubTemplateList())
     {
         hash_set.insert(sub_templt_obj->GetHash());
+    }
+
+    // Include ExAnimation inputs that affect this behavior/character file
+    auto& ex_repo = state.GetExAnimationRepository();
+
+    if (auto* ex_proj = ex_repo.GetProjectByBehavior(TargetPath))
+    {
+        auto packs = ex_proj->GetExAnimationPackList();
+        oss << "ExAnimBehavior:" << packs.size() << "\n";
+
+        for (auto* pack : packs)
+        {
+            oss << "ExPack:" << pack->GetName() << ":" << pack->GetOrder() << ":"
+                << pack->GetRequestList().size() << "\n";
+        }
+
+        for (auto* anim_path : ex_proj->GetExAnimationList())
+        {
+            oss << "ExBhvAnim:" << nemesis::to_utf8_string(*anim_path) << "\n";
+        }
+    }
+
+    if (auto* ex_proj = ex_repo.GetProjectByCharacter(TargetPath))
+    {
+        auto packs = ex_proj->GetExAnimationPackList();
+        oss << "ExAnimCharacter:" << packs.size() << "\n";
+
+        for (auto* anim_path : ex_repo.GetExAnimationList(TargetPath))
+        {
+            oss << "ExAnim:" << nemesis::to_utf8_string(*anim_path) << "\n";
+        }
+    }
+
+    // Include Alternate Animation inputs if this file participates in AA
+    auto& aa_repo = state.GetAlterAnimRepository();
+
+    if (aa_repo.IsSupportedBehavior(TargetPath) || aa_repo.IsSupportedCharacter(TargetPath))
+    {
+        for (const auto& prefix : aa_repo.GetPrefixList())
+        {
+            oss << "AAPrefix:" << prefix.GetId() << ":" << prefix.GetName() << "\n";
+        }
+
+        for (const auto& anim_path : aa_repo.GetAlterAnimationList())
+        {
+            oss << "AAAnim:" << nemesis::to_utf8_string(anim_path) << "\n";
+        }
     }
 
     for (auto& hash : hash_set)

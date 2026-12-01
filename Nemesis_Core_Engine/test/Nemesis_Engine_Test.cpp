@@ -1,9 +1,11 @@
 #include <atomic>
+#include <fstream>
 #include <iostream>
 #include <sstream>
 #include <stdexcept>
 #include <string>
 
+#include "Core/CacheManager.h"
 #include "Core/EngineContext.h"
 #include "Core/Hkx/HkxNode.h"
 #include "Logger.h"
@@ -223,7 +225,7 @@ namespace
         Logger::EmitJson({{"type", "progress"}, {"step", 10}, {"max", 120}});
         Logger::EmitJson({{"type", "ready"}});
 #ifdef _WIN32
-        std::filesystem::path unicode_path(L"E:\\test environment テースト\\data");
+        std::filesystem::path unicode_path(L"E:\\test environment \x30C6\x30FC\x30B9\x30C8\\\x4EEE" L"data");
         std::wstring logged_wide = LITERAL_PATH("Data Directory: ") + PATH_TO_STRING(unicode_path);
         std::string logged_utf8  = nemesis::transform_to(logged_wide);
         Logger::EmitJson({{"type", "log"}, {"message", logged_utf8}});
@@ -251,6 +253,51 @@ namespace
         CHECK(j3["message"] == std::string("Data Directory: E:\\test environment \xE3\x83\x86\xE3\x83\xBC\xE3\x82\xB9\xE3\x83\x88\\\xE4\xBB\xAE" "data"));
 #endif
     }
+
+    void TestCacheManagerRoundTripAndSafety()
+    {
+        auto temp_dir   = std::filesystem::temp_directory_path() / "nemesis_cache_test";
+        auto cache_file = temp_dir / "nemesis.cache";
+        std::error_code ec;
+        std::filesystem::remove_all(temp_dir, ec);
+
+        nemesis::CacheManager::Clear();
+        nemesis::CacheManager::AddEntry("key_alpha", std::string("payload_1\0binary", 16));
+        auto first_ref = nemesis::CacheManager::GetEntry("key_alpha");
+        CHECK(first_ref != nullptr);
+        CHECK(first_ref->Data.size() == 16);
+
+        // Overwriting the key must not mutate the previously returned immutable snapshot
+        nemesis::CacheManager::AddEntry("key_alpha", "payload_2");
+        auto second_ref = nemesis::CacheManager::GetEntry("key_alpha");
+        CHECK(second_ref != nullptr);
+        CHECK(second_ref->Data == "payload_2");
+        CHECK(first_ref->Data.size() == 16);
+
+        nemesis::CacheManager::AddEntry("key_beta", "beta_data");
+        nemesis::CacheManager::SaveFile(cache_file);
+        CHECK(std::filesystem::exists(cache_file));
+
+        nemesis::CacheManager::Clear();
+        CHECK(nemesis::CacheManager::GetEntry("key_alpha") == nullptr);
+
+        nemesis::CacheManager::LoadFile(cache_file);
+        auto loaded_alpha = nemesis::CacheManager::GetEntry("key_alpha");
+        auto loaded_beta  = nemesis::CacheManager::GetEntry("key_beta");
+        CHECK(loaded_alpha != nullptr && loaded_alpha->Data == "payload_2");
+        CHECK(loaded_beta != nullptr && loaded_beta->Data == "beta_data");
+
+        // Truncated/corrupted cache file must not serve corrupted entries
+        {
+            std::ofstream corrupt(cache_file, std::ios::binary | std::ios::trunc);
+            corrupt.write("BADMAGIC", 8);
+        }
+        nemesis::CacheManager::LoadFile(cache_file);
+        CHECK(nemesis::CacheManager::GetEntry("key_alpha") == nullptr);
+
+        nemesis::CacheManager::Clear();
+        std::filesystem::remove_all(temp_dir, ec);
+    }
 }
 
 int main()
@@ -261,6 +308,7 @@ int main()
         TestLineStreamTokens();
         TestHkxNodePatchAndMismatch();
         TestJsonIpcAndEngineContext();
+        TestCacheManagerRoundTripAndSafety();
     }
     catch (const std::exception& ex)
     {

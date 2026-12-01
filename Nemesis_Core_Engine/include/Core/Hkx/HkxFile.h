@@ -55,8 +55,9 @@ namespace nemesis
                                        const UMap<size_t, const nemesis::Line*>& modded_lines,
                                        std::function<void()> callback) const;
 
-        std::future<void> CopyFromCache(const nemesis::CacheEntry& entry,
-                                        const std::filesystem::path& output_path) const;
+        std::future<void> CopyFromCache(const SPtr<const nemesis::CacheEntry>& entry,
+                                        const std::filesystem::path& output_path,
+                                        std::function<void()> callback = nullptr) const;
 
     public:
         virtual std::filesystem::path CompileFile(nemesis::CompileState& state,

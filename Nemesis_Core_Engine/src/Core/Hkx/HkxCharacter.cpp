@@ -56,15 +56,19 @@ void nemesis::HkxCharacter::CompileFileAsHkx(const std::filesystem::path& filepa
 {
     Logger::Log(LITERAL_PATH("Compiling Target File: ") + PATH_TO_STRING(filepath));
 
-    std::string hash = GetHash(state) + static_cast<char>(platform) + static_cast<char>(version);
-    auto* entry      = nemesis::CacheManager::GetEntry(hash);
+    const bool is_build_info
+        = nemesis::iequals(PATH_TO_STRING(filepath.filename()), LITERAL_PATH("build_info.hkx"));
+    std::string hash = is_build_info
+                           ? std::string()
+                           : (GetHash(state) + static_cast<char>(platform) + static_cast<char>(version));
+    auto entry       = is_build_info ? nullptr : nemesis::CacheManager::GetEntry(hash);
 
     if (entry)
     {
-        auto future = CopyFromCache(*entry, filepath);
+        auto future = CopyFromCache(entry, filepath);
         Compile(state);
 
-        if (!nemesis::iequals(PATH_TO_STRING(filepath.filename()), LITERAL_PATH("build_info.hkx")))
+        if (!is_build_info)
         {
             static nemesis::CRC32 crc32;
             size_t checksum = crc32.FullCRC(entry->Data);
@@ -106,16 +110,20 @@ void nemesis::HkxCharacter::ScheduleCompileFileAs(const std::filesystem::path& f
                                                   bool include_xml,
                                                   std::function<void()> callback) const
 {
-    std::string hash = GetHash(state) + static_cast<char>(platform) + static_cast<char>(version);
-    auto* entry      = nemesis::CacheManager::GetEntry(hash);
+    const bool is_build_info
+        = nemesis::iequals(PATH_TO_STRING(filepath.filename()), LITERAL_PATH("build_info.hkx"));
+    std::string hash = is_build_info
+                           ? std::string()
+                           : (GetHash(state) + static_cast<char>(platform) + static_cast<char>(version));
+    auto entry       = is_build_info ? nullptr : nemesis::CacheManager::GetEntry(hash);
     std::future<void> future;
 
     if (entry)
     {
-        future = CopyFromCache(*entry, filepath);
+        future = CopyFromCache(entry, filepath, callback);
         Compile(state);
 
-        if (!nemesis::iequals(PATH_TO_STRING(filepath.filename()), LITERAL_PATH("build_info.hkx")))
+        if (!is_build_info)
         {
             static nemesis::CRC32 crc32;
             size_t checksum = crc32.FullCRC(entry->Data);
