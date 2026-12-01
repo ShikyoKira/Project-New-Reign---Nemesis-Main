@@ -445,7 +445,7 @@ void nemesis::NObjectRepository::Compile(nemesis::CompilationManager& manager,
             [&character, &state, &CompiledObjectCounter, &prgs_callback, TotalObjects]()
             {
                 character->ScheduleCompileFile(
-                    state, NemesisInfo::OutputPlatform(), NemesisInfo::OutputVersion(), true);
+                    state, NemesisInfo::OutputPlatform(), NemesisInfo::OutputVersion(), NemesisInfo::IsDebug());
                 prgs_callback(++CompiledObjectCounter, TotalObjects);
             });
     }
@@ -468,7 +468,7 @@ void nemesis::NObjectRepository::Compile(nemesis::CompilationManager& manager,
             [&behavior, &state, &CompiledObjectCounter, &prgs_callback, TotalObjects]()
             {
                 behavior->ScheduleCompileFile(
-                    state, NemesisInfo::OutputPlatform(), NemesisInfo::OutputVersion(), true);
+                    state, NemesisInfo::OutputPlatform(), NemesisInfo::OutputVersion(), NemesisInfo::IsDebug());
                 prgs_callback(++CompiledObjectCounter, TotalObjects);
             });
     }
@@ -518,7 +518,7 @@ void nemesis::NObjectRepository::Compile(nemesis::CompilationManager& manager,
             {
                 auto& state = manager.CreateCompileState(build_info_bhv->GetFilePath());
                 build_info_bhv->CompileFile(
-                    state, NemesisInfo::OutputPlatform(), NemesisInfo::OutputVersion(), true);
+                    state, NemesisInfo::OutputPlatform(), NemesisInfo::OutputVersion(), NemesisInfo::IsDebug());
                 prgs_callback(++CompiledObjectCounter, TotalObjects);
             });
     }
