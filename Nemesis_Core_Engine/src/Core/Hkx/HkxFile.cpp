@@ -144,13 +144,29 @@ std::future<void> nemesis::HkxFile::CompileToHkx(const std::string& hash,
                                                  nemesis::HavokVersion version,
                                                  bool include_xml,
                                                  const UMap<size_t, const nemesis::Line*>& modded_lines,
-                                                 std::function<void()> callback) const
+                                                 std::function<void()> callback,
+                                                 bool is_default_cache) const
 {
-    std::filesystem::create_directories(hkx_path.parent_path());
-    std::filesystem::remove(hkx_path);
+    if (hkx_path.has_parent_path())
+    {
+        std::error_code ec;
+        std::filesystem::create_directories(hkx_path.parent_path(), ec);
+    }
+
+    std::error_code rm_ec;
+    std::filesystem::remove(hkx_path, rm_ec);
 
     return std::async(
-        [hash, hkx_path, contents, platform, version, include_xml, &state, modded_lines, callback]()
+        [hash,
+         hkx_path,
+         contents,
+         platform,
+         version,
+         include_xml,
+         &state,
+         modded_lines,
+         callback,
+         is_default_cache]()
         {
             std::filesystem::path xml_path = hkx_path;
             xml_path.replace_extension(".xml");
@@ -210,7 +226,7 @@ std::future<void> nemesis::HkxFile::CompileToHkx(const std::string& hash,
 
             if (!hash.empty())
             {
-                nemesis::CacheManager::AddEntry(hash, data);
+                nemesis::CacheManager::AddEntry(hash, data, is_default_cache);
             }
 
             if (std::filesystem::exists(hkx_path))
@@ -244,23 +260,92 @@ std::future<void> nemesis::HkxFile::CopyFromCache(const SPtr<const nemesis::Cach
     return std::async(
         [entry, output_path, callback = std::move(callback)]()
         {
-            std::ofstream out(output_path, std::ios::binary);
+            std::error_code ec;
+            std::filesystem::copy_file(
+                entry->FilePath, output_path, std::filesystem::copy_options::overwrite_existing, ec);
 
-            if (!out)
+            if (ec)
             {
-                std::error_code ec(errno, std::system_category());
-                throw nemesis::NObjectException("Failed to open file: \""
+                throw nemesis::NObjectException("Failed to copy cached file: \""
+                                                + nemesis::to_utf8_string(entry->FilePath) + "\" -> \""
                                                 + nemesis::to_utf8_string(output_path)
                                                 + "\"\nMessage: " + ec.message());
             }
 
-            out.write(entry->Data.data(), entry->Data.size());
-            out.close();
-
             if (!callback) return;
-            
+
             callback();
         });
+}
+
+bool nemesis::HkxFile::IsUnmodified(nemesis::CompileState& state) const
+{
+    if (nemesis::iequals(PATH_TO_STRING(TargetPath.filename()), LITERAL_PATH("build_info.hkx"))) return false;
+
+    const auto& selected_mods = state.GetSelectedMods();
+    USetStr selected_set(selected_mods.begin(), selected_mods.end());
+
+    for (const auto& mod : selected_mods)
+    {
+        if (ModInUsedList.find(mod) == ModInUsedList.end()) continue;
+
+        return false;
+    }
+
+    for (const auto& [node_id, mod_obj] : NewNodes)
+    {
+        if (selected_set.find(mod_obj->GetStatement().GetExpression()) == selected_set.end()) continue;
+
+        return false;
+    }
+
+    for (const auto& templt_list : TemplateMap)
+    {
+        if (state.GetRequests(templt_list.first).empty()) continue;
+
+        return false;
+    }
+
+    auto& ex_repo = state.GetExAnimationRepository();
+
+    if (auto* ex_proj = ex_repo.GetProjectByBehavior(TargetPath))
+    {
+        if (!ex_proj->GetExAnimationPackList().empty()) return false;
+    }
+
+    if (ex_repo.GetProjectByCharacter(TargetPath) && !ex_repo.GetExAnimationList(TargetPath).empty())
+    {
+        return false;
+    }
+
+    auto& aa_repo = state.GetAlterAnimRepository();
+
+    if (aa_repo.IsSupportedBehavior(TargetPath) || aa_repo.IsSupportedCharacter(TargetPath))
+    {
+        if (!aa_repo.GetPrefixList().empty() || !aa_repo.GetAlterAnimationList().empty()) return false;
+    }
+
+    return true;
+}
+
+std::string nemesis::HkxFile::GetDefaultCacheKey(nemesis::PlatformType platform,
+                                                 nemesis::HavokVersion version) const
+{
+    std::error_code ec;
+    uint64_t fsize = std::filesystem::file_size(FilePath, ec);
+
+    if (ec)
+    {
+        fsize = 0;
+    }
+
+    ec.clear();
+    auto ftime    = std::filesystem::last_write_time(FilePath, ec);
+    int64_t mtime = ec ? 0 : static_cast<int64_t>(ftime.time_since_epoch().count());
+
+    return "DEFAULT|" + NemesisInfo::GetVersion() + "|" + nemesis::to_utf8_string(RelativePath) + "|"
+           + std::to_string(fsize) + "|" + std::to_string(mtime) + "|"
+           + std::to_string(static_cast<int>(platform)) + "|" + std::to_string(static_cast<int>(version));
 }
 
 std::filesystem::path nemesis::HkxFile::CompileFile(nemesis::CompileState& state,
@@ -311,10 +396,17 @@ void nemesis::HkxFile::CompileFileAsHkx(const std::filesystem::path& filepath,
 
     const bool is_build_info
         = nemesis::iequals(PATH_TO_STRING(filepath.filename()), LITERAL_PATH("build_info.hkx"));
-    std::string hash = is_build_info
-                           ? std::string()
-                           : (GetHash(state) + static_cast<char>(platform) + static_cast<char>(version));
-    auto entry       = is_build_info ? nullptr : nemesis::CacheManager::GetEntry(hash);
+    const bool is_default = !is_build_info && IsUnmodified(state);
+    std::string hash;
+
+    if (!is_build_info)
+    {
+        hash = is_default
+                   ? GetDefaultCacheKey(platform, version)
+                   : (GetHash(state) + static_cast<char>(platform) + static_cast<char>(version));
+    }
+
+    auto entry = is_build_info ? nullptr : nemesis::CacheManager::GetEntry(hash);
 
     if (entry)
     {
@@ -322,9 +414,7 @@ void nemesis::HkxFile::CompileFileAsHkx(const std::filesystem::path& filepath,
 
         if (!is_build_info)
         {
-            static nemesis::CRC32 crc32;
-            size_t checksum = crc32.FullCRC(entry->Data);
-            state.AddCheckSum(filepath, std::to_string(checksum));
+            state.AddCheckSum(filepath, std::to_string(entry->Crc32));
         }
     }
     else
@@ -345,7 +435,8 @@ void nemesis::HkxFile::CompileFileAsHkx(const std::filesystem::path& filepath,
             modded_lines.insert({line_counter, &line});
         }
 
-        CompileToHkx(hash, filepath, stream.str(), state, platform, version, include_xml, modded_lines, []() {})
+        CompileToHkx(
+            hash, filepath, stream.str(), state, platform, version, include_xml, modded_lines, []() {}, is_default)
             .get();
     }
 
@@ -379,10 +470,17 @@ void nemesis::HkxFile::ScheduleCompileFileAs(const std::filesystem::path& filepa
 {
     const bool is_build_info
         = nemesis::iequals(PATH_TO_STRING(filepath.filename()), LITERAL_PATH("build_info.hkx"));
-    std::string hash = is_build_info
-                           ? std::string()
-                           : (GetHash(state) + static_cast<char>(platform) + static_cast<char>(version));
-    auto entry       = is_build_info ? nullptr : nemesis::CacheManager::GetEntry(hash);
+    const bool is_default = !is_build_info && IsUnmodified(state);
+    std::string hash;
+
+    if (!is_build_info)
+    {
+        hash = is_default
+                   ? GetDefaultCacheKey(platform, version)
+                   : (GetHash(state) + static_cast<char>(platform) + static_cast<char>(version));
+    }
+
+    auto entry = is_build_info ? nullptr : nemesis::CacheManager::GetEntry(hash);
     std::future<void> future;
 
     if (entry)
@@ -391,9 +489,7 @@ void nemesis::HkxFile::ScheduleCompileFileAs(const std::filesystem::path& filepa
 
         if (!is_build_info)
         {
-            static nemesis::CRC32 crc32;
-            size_t checksum = crc32.FullCRC(entry->Data);
-            state.AddCheckSum(filepath, std::to_string(checksum));
+            state.AddCheckSum(filepath, std::to_string(entry->Crc32));
         }
     }
     else
@@ -427,7 +523,8 @@ void nemesis::HkxFile::ScheduleCompileFileAs(const std::filesystem::path& filepa
                               // lines is required to be included to keep it alive throughout
                               // the whole async process for modded_lines reference when
                               // there is an error during compilation
-                              [hash, lines, callback]() { callback(); });
+                              [hash, lines, callback]() { callback(); },
+                              is_default);
     }
 
     std::scoped_lock<std::mutex> lock(CompileFutureMutex);

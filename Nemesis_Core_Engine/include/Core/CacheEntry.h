@@ -1,13 +1,17 @@
 #pragma once
 
 #include <chrono>
-#include <string>
+#include <cstdint>
+#include <filesystem>
 
 namespace nemesis
 {
-	struct CacheEntry
-	{
+    struct CacheEntry
+    {
         std::chrono::system_clock::time_point CreateTime;
-        std::string Data;
-	};
+        std::filesystem::path FilePath;
+        uint64_t Size   = 0;
+        uint64_t Crc32  = 0;
+        bool IsDefault  = false;
+    };
 }

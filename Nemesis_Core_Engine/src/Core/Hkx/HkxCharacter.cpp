@@ -58,10 +58,17 @@ void nemesis::HkxCharacter::CompileFileAsHkx(const std::filesystem::path& filepa
 
     const bool is_build_info
         = nemesis::iequals(PATH_TO_STRING(filepath.filename()), LITERAL_PATH("build_info.hkx"));
-    std::string hash = is_build_info
-                           ? std::string()
-                           : (GetHash(state) + static_cast<char>(platform) + static_cast<char>(version));
-    auto entry       = is_build_info ? nullptr : nemesis::CacheManager::GetEntry(hash);
+    const bool is_default = !is_build_info && IsUnmodified(state);
+    std::string hash;
+
+    if (!is_build_info)
+    {
+        hash = is_default
+                   ? GetDefaultCacheKey(platform, version)
+                   : (GetHash(state) + static_cast<char>(platform) + static_cast<char>(version));
+    }
+
+    auto entry = is_build_info ? nullptr : nemesis::CacheManager::GetEntry(hash);
 
     if (entry)
     {
@@ -70,9 +77,7 @@ void nemesis::HkxCharacter::CompileFileAsHkx(const std::filesystem::path& filepa
 
         if (!is_build_info)
         {
-            static nemesis::CRC32 crc32;
-            size_t checksum = crc32.FullCRC(entry->Data);
-            state.AddCheckSum(filepath, std::to_string(checksum));
+            state.AddCheckSum(filepath, std::to_string(entry->Crc32));
         }
 
         future.get();
@@ -96,7 +101,7 @@ void nemesis::HkxCharacter::CompileFileAsHkx(const std::filesystem::path& filepa
         }
 
         CompileToHkx(
-            hash, filepath, stream.str(), state, platform, version, include_xml, modded_lines, []() {})
+            hash, filepath, stream.str(), state, platform, version, include_xml, modded_lines, []() {}, is_default)
             .get();
     }
 
@@ -112,10 +117,17 @@ void nemesis::HkxCharacter::ScheduleCompileFileAs(const std::filesystem::path& f
 {
     const bool is_build_info
         = nemesis::iequals(PATH_TO_STRING(filepath.filename()), LITERAL_PATH("build_info.hkx"));
-    std::string hash = is_build_info
-                           ? std::string()
-                           : (GetHash(state) + static_cast<char>(platform) + static_cast<char>(version));
-    auto entry       = is_build_info ? nullptr : nemesis::CacheManager::GetEntry(hash);
+    const bool is_default = !is_build_info && IsUnmodified(state);
+    std::string hash;
+
+    if (!is_build_info)
+    {
+        hash = is_default
+                   ? GetDefaultCacheKey(platform, version)
+                   : (GetHash(state) + static_cast<char>(platform) + static_cast<char>(version));
+    }
+
+    auto entry = is_build_info ? nullptr : nemesis::CacheManager::GetEntry(hash);
     std::future<void> future;
 
     if (entry)
@@ -125,9 +137,7 @@ void nemesis::HkxCharacter::ScheduleCompileFileAs(const std::filesystem::path& f
 
         if (!is_build_info)
         {
-            static nemesis::CRC32 crc32;
-            size_t checksum = crc32.FullCRC(entry->Data);
-            state.AddCheckSum(filepath, std::to_string(checksum));
+            state.AddCheckSum(filepath, std::to_string(entry->Crc32));
         }
     }
     else
@@ -161,7 +171,8 @@ void nemesis::HkxCharacter::ScheduleCompileFileAs(const std::filesystem::path& f
                               // lines is required to be included to keep it alive throughout
                               // the whole async process for modded_lines reference when
                               // there is an error during compilation
-                              [hash, lines, callback]() { callback(); });
+                              [hash, lines, callback]() { callback(); },
+                              is_default);
     }
 
     std::scoped_lock<std::mutex> lock(CompileFutureMutex);

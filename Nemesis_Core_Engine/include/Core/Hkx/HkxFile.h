@@ -53,11 +53,16 @@ namespace nemesis
                                        nemesis::HavokVersion version,
                                        bool include_xml,
                                        const UMap<size_t, const nemesis::Line*>& modded_lines,
-                                       std::function<void()> callback) const;
+                                       std::function<void()> callback,
+                                       bool is_default_cache = false) const;
 
         std::future<void> CopyFromCache(const SPtr<const nemesis::CacheEntry>& entry,
                                         const std::filesystem::path& output_path,
                                         std::function<void()> callback = nullptr) const;
+
+        bool IsUnmodified(nemesis::CompileState& state) const;
+        std::string GetDefaultCacheKey(nemesis::PlatformType platform,
+                                       nemesis::HavokVersion version) const;
 
     public:
         virtual std::filesystem::path CompileFile(nemesis::CompileState& state,
