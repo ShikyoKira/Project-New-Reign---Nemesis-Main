@@ -253,12 +253,14 @@ void nemesis::HkxNode::CompileTo(DeqNstr& lines, nemesis::CompileState& state) c
 
     auto& target           = HkxDocument->GetTargetPath();
     auto& alter_anim_repo  = state.GetAlterAnimRepository();
-    const bool supports_aa = alter_anim_repo.IsSupportedBehavior(target);
+    const bool supports_aa = !alter_anim_repo.GetPrefixList().empty()
+                             && alter_anim_repo.IsSupportedBehavior(target);
     auto proj              = state.GetExAnimationRepository().GetProjectByBehavior(target);
 
     if (!supports_aa && !proj) return;
 
-    static std::regex anim_path_rgx("^.*<hkparam name=\"animationName\">([^<]+)</hkparam>.*$");
+    constexpr std::string_view anim_open_tag  = "<hkparam name=\"animationName\">";
+    constexpr std::string_view anim_close_tag = "</hkparam>";
     size_t anim_pos;
     VecStr temp_lines;
     UPtr<nemesis::LinkedExAnimList> linked_ex_anim;
@@ -266,12 +268,19 @@ void nemesis::HkxNode::CompileTo(DeqNstr& lines, nemesis::CompileState& state) c
 
     for (size_t i = size; i < lines.size(); i++)
     {
-        temp_lines.emplace_back(lines[i].ToString());
-        std::smatch match;
+        const std::string& line_str = lines[i].ToString();
+        temp_lines.emplace_back(line_str);
 
-        if (!std::regex_match(lines[i].ToString(), match, anim_path_rgx)) continue;
+        size_t open_pos = line_str.find(anim_open_tag);
 
-        auto anim_path = match.str(1);
+        if (open_pos == NOT_FOUND) continue;
+
+        size_t val_start = open_pos + anim_open_tag.size();
+        size_t close_pos = line_str.find(anim_close_tag, val_start);
+
+        if (close_pos == NOT_FOUND || close_pos == val_start) continue;
+
+        std::string anim_path = line_str.substr(val_start, close_pos - val_start);
 
         if (proj)
         {
