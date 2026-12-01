@@ -226,7 +226,7 @@ std::future<void> nemesis::HkxFile::CompileToHkx(const std::string& hash,
 
             if (!hash.empty())
             {
-                nemesis::CacheManager::AddEntry(hash, data, is_default_cache, NemesisInfo::IsRebuildCache());
+                nemesis::CacheManager::AddEntry(hash, data, is_default_cache);
             }
 
             if (std::filesystem::exists(hkx_path))
@@ -260,17 +260,18 @@ std::future<void> nemesis::HkxFile::CopyFromCache(const SPtr<const nemesis::Cach
     return std::async(
         [entry, output_path, callback = std::move(callback)]()
         {
-            std::error_code ec;
-            std::filesystem::copy_file(
-                entry->FilePath, output_path, std::filesystem::copy_options::overwrite_existing, ec);
+            std::ofstream out(output_path, std::ios::binary);
 
-            if (ec)
+            if (!out)
             {
-                throw nemesis::NObjectException("Failed to copy cached file: \""
-                                                + nemesis::to_utf8_string(entry->FilePath) + "\" -> \""
+                std::error_code ec(errno, std::system_category());
+                throw nemesis::NObjectException("Failed to open file: \""
                                                 + nemesis::to_utf8_string(output_path)
                                                 + "\"\nMessage: " + ec.message());
             }
+
+            out.write(entry->Data.data(), entry->Data.size());
+            out.close();
 
             if (!callback) return;
 
@@ -396,15 +397,24 @@ void nemesis::HkxFile::CompileFileAsHkx(const std::filesystem::path& filepath,
 
     const bool is_build_info
         = nemesis::iequals(PATH_TO_STRING(filepath.filename()), LITERAL_PATH("build_info.hkx"));
-    const bool skip_cache = is_build_info || NemesisInfo::IsNoCache();
-    const bool is_default = !skip_cache && IsUnmodified(state);
+    const bool skip_cache = NemesisInfo::IsNoCache();
+    const bool is_default = !skip_cache && !is_build_info && IsUnmodified(state);
     std::string hash;
 
     if (!skip_cache)
     {
-        hash = is_default
-                   ? GetDefaultCacheKey(platform, version)
-                   : (GetHash(state) + static_cast<char>(platform) + static_cast<char>(version));
+        if (is_build_info)
+        {
+            hash = "BUILD_INFO|" + std::to_string(state.GetManager().GetFullCheckSum()) + "|"
+                   + std::to_string(static_cast<int>(platform)) + "|"
+                   + std::to_string(static_cast<int>(version));
+        }
+        else
+        {
+            hash = is_default
+                       ? GetDefaultCacheKey(platform, version)
+                       : (GetHash(state) + static_cast<char>(platform) + static_cast<char>(version));
+        }
     }
 
     auto entry
@@ -472,15 +482,24 @@ void nemesis::HkxFile::ScheduleCompileFileAs(const std::filesystem::path& filepa
 {
     const bool is_build_info
         = nemesis::iequals(PATH_TO_STRING(filepath.filename()), LITERAL_PATH("build_info.hkx"));
-    const bool skip_cache = is_build_info || NemesisInfo::IsNoCache();
-    const bool is_default = !skip_cache && IsUnmodified(state);
+    const bool skip_cache = NemesisInfo::IsNoCache();
+    const bool is_default = !skip_cache && !is_build_info && IsUnmodified(state);
     std::string hash;
 
     if (!skip_cache)
     {
-        hash = is_default
-                   ? GetDefaultCacheKey(platform, version)
-                   : (GetHash(state) + static_cast<char>(platform) + static_cast<char>(version));
+        if (is_build_info)
+        {
+            hash = "BUILD_INFO|" + std::to_string(state.GetManager().GetFullCheckSum()) + "|"
+                   + std::to_string(static_cast<int>(platform)) + "|"
+                   + std::to_string(static_cast<int>(version));
+        }
+        else
+        {
+            hash = is_default
+                       ? GetDefaultCacheKey(platform, version)
+                       : (GetHash(state) + static_cast<char>(platform) + static_cast<char>(version));
+        }
     }
 
     auto entry

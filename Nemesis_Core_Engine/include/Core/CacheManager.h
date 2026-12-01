@@ -16,19 +16,13 @@ namespace nemesis
         static nemesis::CacheManager Manager;
 
         UMap<std::string, SPtr<nemesis::CacheEntry>> Entries;
-        std::filesystem::path CacheDirectory;
         std::mutex EntryMutex;
-
-        std::filesystem::path ResolveCacheDirectory() const;
+        bool Dirty = false;
 
     public:
-        static void SetCacheDirectory(const std::filesystem::path& dir);
-        static std::filesystem::path GetCacheDirectory();
-
         static SPtr<const nemesis::CacheEntry> AddEntry(const std::string& key,
                                                         const std::string& data,
-                                                        bool is_default      = false,
-                                                        bool force_overwrite = false);
+                                                        bool is_default = false);
 
         static SPtr<const nemesis::CacheEntry> GetEntry(const std::string& key);
 

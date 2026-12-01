@@ -262,23 +262,25 @@ namespace
         std::filesystem::remove_all(temp_dir, ec);
 
         nemesis::CacheManager::Clear();
-        nemesis::CacheManager::SetCacheDirectory(temp_dir / "cache");
 
         const std::string bin_payload("payload_1\0binary", 16);
         nemesis::CacheManager::AddEntry("key_alpha", bin_payload, false);
         auto first_ref = nemesis::CacheManager::GetEntry("key_alpha");
         CHECK(first_ref != nullptr);
-        CHECK(first_ref->Size == 16);
+        CHECK(first_ref->Data.size() == 16);
         CHECK(!first_ref->IsDefault);
-        CHECK(std::filesystem::exists(first_ref->FilePath));
+        CHECK(first_ref->Crc32 != 0);
 
-        // Default (unmodified) entry goes to cache/default and preserves IsDefault flag
+        // Overwriting the key must not mutate the previously returned immutable snapshot
+        nemesis::CacheManager::AddEntry("key_alpha", "payload_2", false);
+        auto second_ref = nemesis::CacheManager::GetEntry("key_alpha");
+        CHECK(second_ref != nullptr && second_ref->Data == "payload_2");
+        CHECK(first_ref->Data.size() == 16);
+
+        // Default (unmodified) entry preserves IsDefault flag and precomputed CRC32
         nemesis::CacheManager::AddEntry("DEFAULT|vanilla_bhv", "default_hkx_bytes", true);
         auto default_ref = nemesis::CacheManager::GetEntry("DEFAULT|vanilla_bhv");
-        CHECK(default_ref != nullptr);
-        CHECK(default_ref->IsDefault);
-        CHECK(default_ref->Crc32 != 0);
-        CHECK(std::filesystem::exists(default_ref->FilePath));
+        CHECK(default_ref != nullptr && default_ref->IsDefault && default_ref->Crc32 != 0);
 
         nemesis::CacheManager::SaveFile(cache_file);
         CHECK(std::filesystem::exists(cache_file));
@@ -289,14 +291,12 @@ namespace
         nemesis::CacheManager::LoadFile(cache_file);
         auto loaded_alpha   = nemesis::CacheManager::GetEntry("key_alpha");
         auto loaded_default = nemesis::CacheManager::GetEntry("DEFAULT|vanilla_bhv");
-        CHECK(loaded_alpha != nullptr && loaded_alpha->Size == 16 && !loaded_alpha->IsDefault);
-        CHECK(loaded_default != nullptr && loaded_default->IsDefault && loaded_default->Crc32 == default_ref->Crc32);
+        CHECK(loaded_alpha != nullptr && loaded_alpha->Data == "payload_2" && !loaded_alpha->IsDefault);
+        CHECK(loaded_default != nullptr && loaded_default->IsDefault
+              && loaded_default->Data == "default_hkx_bytes"
+              && loaded_default->Crc32 == default_ref->Crc32);
 
-        // Deleting the backing object file on disk must cause GetEntry() to return nullptr
-        std::filesystem::remove(loaded_alpha->FilePath, ec);
-        CHECK(nemesis::CacheManager::GetEntry("key_alpha") == nullptr);
-
-        // Corrupted index file must not serve corrupted entries
+        // Corrupted cache file must not serve corrupted entries
         {
             std::ofstream corrupt(cache_file, std::ios::binary | std::ios::trunc);
             corrupt.write("BADMAGIC", 8);
