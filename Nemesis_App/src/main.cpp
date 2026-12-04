@@ -8,6 +8,7 @@
 #include "AppConfig.h"
 #include "AppLauncher.h"
 #include "ModModelHandler.h"
+#include "WindowBlurHelper.h"
 
 int main(int argc, char *argv[])
 {
@@ -16,18 +17,19 @@ int main(int argc, char *argv[])
 
     try
     {
-        QQmlApplicationEngine engine;
-
         AppConfig app_config(
             QDir(QCoreApplication::applicationDirPath()).filePath("nemesis.ini").toStdWString());
         AppLauncher app_launcher;
         ModModelHandler mod_handler(app_config);
+        WindowBlurHelper window_blur;
 
+        QQmlApplicationEngine engine;
         QQmlContext* root_context = engine.rootContext();
 
         root_context->setContextProperty("appConfig", &app_config);
         root_context->setContextProperty("appLauncher", &app_launcher);
         root_context->setContextProperty("modHandler", &mod_handler);
+        root_context->setContextProperty("windowBlur", &window_blur);
         root_context->setContextProperty("appDirectoryPath", QGuiApplication::applicationDirPath());
         root_context->setContextProperty("appExecutablePath", QGuiApplication::applicationFilePath());
 

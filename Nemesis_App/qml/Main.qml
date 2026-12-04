@@ -1,7 +1,6 @@
 import QtQuick.Controls
 import QtQuick
 import QtQuick.Layouts
-import Qt5Compat.GraphicalEffects
 import QtMultimedia
 import QtQuick.Window
 import QtQuick.Shapes
@@ -396,24 +395,46 @@ Window {
 
         z: 0
         color: "#1F1F21"
-        opacity: 0.95
+        opacity: windowBlur.blurActive ? 0.80 : 0.92
         radius: 20
+        antialiasing: true
+
+        Behavior on opacity {
+            NumberAnimation {
+                duration: 150
+            }
+        }
+
+        function syncWindowBlur() {
+            windowBlur.updateBlur(
+                window,
+                windowBackground.x,
+                windowBackground.y,
+                windowBackground.width,
+                windowBackground.height,
+                windowBackground.radius,
+                window.heightOffset === 0
+            );
+        }
+
+        onXChanged: syncWindowBlur()
+        onYChanged: syncWindowBlur()
+        onWidthChanged: syncWindowBlur()
+        onHeightChanged: syncWindowBlur()
+
+        Connections {
+            target: window
+            function onHeightOffsetChanged() {
+                windowBackground.syncWindowBlur();
+            }
+        }
 
         MouseArea {
             id: dragArea
             anchors.fill: parent
 
-            property var mousePressedPosition: Qt.point(0, 0)
-
             onPressed: {
-                mousePressedPosition = Qt.point(mouseX, mouseY);
-            }
-
-            onPositionChanged: {
-                if (!dragArea.pressed) return;
-
-                window.x += mouseX - mousePressedPosition.x;
-                window.y += mouseY - mousePressedPosition.y;
+                window.startSystemMove();
             }
         }
     }

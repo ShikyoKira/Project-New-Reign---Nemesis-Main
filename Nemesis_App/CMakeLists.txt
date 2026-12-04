@@ -17,6 +17,7 @@ set(HeaderFiles
     "include/AppLauncher.h"
     "include/ModInfo.h"
     "include/ModModelHandler.h"
+    "include/WindowBlurHelper.h"
     )
 source_group("Header Files" FILES ${HeaderFiles})
 
@@ -25,6 +26,7 @@ set(SourceFiles
     "src/AppLauncher.cpp"
     "src/ModInfo.cpp"
     "src/ModModelHandler.cpp"
+    "src/WindowBlurHelper.cpp"
     )
 source_group("Source Files" FILES ${SourceFiles})
 
@@ -90,6 +92,12 @@ install(TARGETS ${PROJECT_NAME}
 
 if(WIN32)
     target_sources(${PROJECT_NAME} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/resources/app.rc")
+    target_link_libraries(${PROJECT_NAME} PRIVATE dwmapi runtimeobject ole32 dxguid)
+
+    if(MSVC)
+        target_compile_options(${PROJECT_NAME} PRIVATE $<$<NOT:$<CONFIG:Debug>>:/Gy>)
+        target_link_options(${PROJECT_NAME} PRIVATE $<$<NOT:$<CONFIG:Debug>>:/OPT:REF /OPT:ICF>)
+    endif()
 
     find_program(WINDEPLOYQT_EXE windeployqt6
         PATHS "$ENV{QtPath}/bin" "$ENV{QT6_INSTALL_DIR}/bin"
@@ -123,6 +131,8 @@ if(WIN32)
         COMMENT "Running windeployqt6 to prepare deployment files for ${PROJECT_NAME}"
     )
 elseif(UNIX AND NOT APPLE)
+    target_link_libraries(${PROJECT_NAME} PRIVATE ${CMAKE_DL_LIBS})
+
     install(TARGETS ${PROJECT_NAME}
         RUNTIME DESTINATION bin
         BUNDLE DESTINATION .
