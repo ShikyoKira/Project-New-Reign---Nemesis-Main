@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <QFile>
 #include <QTextStream>
 #include <QMessageBox>
@@ -41,6 +42,7 @@ AppConfig::AppConfig(const std::filesystem::path& filepath, QObject* parent)
     ModNameWidth  = IniSettings->value("ModNameWidth", "550").toInt();
     AuthorWidth   = IniSettings->value("AuthorWidth", "150").toInt();
     PriorityWidth = IniSettings->value("PriorityWidth", "50").toInt();
+    FontSize      = std::clamp(IniSettings->value("FontSize", "14").toInt(), 8, 48);
     DevMode       = IniSettings->value("DevMode", "false").toBool();
 
     auto dir      = IniSettings->value("DataDirectory");
@@ -74,6 +76,7 @@ AppConfig::~AppConfig()
     IniSettings->setValue("ModNameWidth", QString::number(ModNameWidth));
     IniSettings->setValue("AuthorWidth", QString::number(AuthorWidth));
     IniSettings->setValue("PriorityWidth", QString::number(PriorityWidth));
+    IniSettings->setValue("FontSize", QString::number(FontSize));
     IniSettings->setValue("DevMode", DevMode ? "true" : "false");
 
     QJsonArray mod_order_list;
@@ -133,6 +136,11 @@ int AppConfig::getAuthorWidth() const
 int AppConfig::getPriorityWidth() const
 {
     return PriorityWidth;
+}
+
+int AppConfig::getFontSize() const
+{
+    return FontSize;
 }
 
 bool AppConfig::isDevMode() const

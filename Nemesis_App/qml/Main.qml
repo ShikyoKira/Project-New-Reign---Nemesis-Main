@@ -32,6 +32,7 @@ Window {
     property int modNameWidth: 540
     property int authorWidth: 100
     property int priorityWidth: 50
+    property int fontSize: 14
     property string dataDirectory
     property string stageDirectory
     property string enginePath
@@ -182,6 +183,7 @@ Window {
         modNameWidth = appConfig.getModNameWidth();
         authorWidth = appConfig.getAuthorWidth();
         priorityWidth = appConfig.getPriorityWidth();
+        fontSize = appConfig.getFontSize();
         heightOffset = Math.max(minimumHeight, height);
 
         modHandler.dataReady.connect(function(data) {
@@ -641,7 +643,7 @@ Window {
                             }
 
                             Text  {
-                                font.pixelSize: 20
+                                font.pixelSize: window.fontSize
 
                                 Layout.alignment: Qt.AlignVCenter | Qt.AlignLeft
                                 Layout.preferredWidth: window.modNameWidth
@@ -663,7 +665,7 @@ Window {
 
                                     anchors.verticalCenter: parent.verticalCenter
 
-                                    font.pixelSize: 20
+                                    font.pixelSize: window.fontSize
 
                                     text: dragArea.author
                                     color: "white"
@@ -672,7 +674,9 @@ Window {
                                 Text  {
                                     id: indexText
 
-                                    font.pixelSize: 20
+                                    anchors.verticalCenter: parent.verticalCenter
+
+                                    font.pixelSize: window.fontSize
 
                                     text: dragArea.DelegateModel.itemsIndex + 1
                                     color: "white"
@@ -1337,7 +1341,7 @@ Window {
                     bottomPadding: 10
                     wrapMode: TextEdit.WordWrap
 
-                    font.pixelSize: 15
+                    font.pixelSize: window.fontSize
 
                     background: Rectangle {
                         color: "#080808"

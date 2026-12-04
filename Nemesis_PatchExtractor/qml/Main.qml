@@ -28,6 +28,8 @@ Window {
     property int edgeOffset: 20
     property int heightOffset: 680
     property int activeTab: 0
+    readonly property int fontSize: extractor.fontSize
+    readonly property int smallFontSize: Math.max(8, fontSize - 1)
 
     Item {
         id: loader
@@ -355,7 +357,7 @@ Window {
                         required property var modelData
 
                         Layout.fillWidth: true
-                        height: 34
+                        height: Math.max(34, window.fontSize + 20)
                         radius: 8
                         border.color: "#18FFFFFF"
                         border.width: 1
@@ -374,9 +376,9 @@ Window {
                             Text {
                                 text: modelData.label
                                 color: "#A6A7B2"
-                                font.pixelSize: 10
+                                font.pixelSize: window.smallFontSize
                                 font.bold: true
-                                Layout.preferredWidth: 86
+                                Layout.preferredWidth: Math.max(86, window.smallFontSize * 8)
                             }
 
                             TextField {
@@ -386,7 +388,7 @@ Window {
                                 placeholderText: modelData.placeholder
                                 placeholderTextColor: "#6B6D78"
                                 color: "#E8E8EC"
-                                font.pixelSize: 12
+                                font.pixelSize: window.fontSize
                                 verticalAlignment: TextInput.AlignVCenter
                                 selectByMouse: true
                                 background: Item {}
@@ -398,8 +400,8 @@ Window {
 
                             Button {
                                 text: "Browse"
-                                Layout.preferredWidth: 66
-                                Layout.preferredHeight: 24
+                                Layout.preferredWidth: Math.max(66, window.smallFontSize * 6)
+                                Layout.preferredHeight: Math.max(24, window.smallFontSize + 12)
 
                                 HoverHandler {
                                     cursorShape: Qt.PointingHandCursor
@@ -408,7 +410,7 @@ Window {
                                 contentItem: Text {
                                     text: parent.text
                                     color: "#E8E8EA"
-                                    font.pixelSize: 11
+                                    font.pixelSize: window.smallFontSize
                                     font.bold: true
                                     horizontalAlignment: Text.AlignHCenter
                                     verticalAlignment: Text.AlignVCenter
@@ -440,7 +442,7 @@ Window {
 
                 Button {
                     text: "Diff Results (" + extractor.diffModel.count + ")"
-                    Layout.preferredHeight: 28
+                    Layout.preferredHeight: Math.max(28, window.fontSize + 14)
                     onClicked: window.activeTab = 0
 
                     HoverHandler {
@@ -450,7 +452,7 @@ Window {
                     contentItem: Text {
                         text: parent.text
                         color: window.activeTab === 0 ? "#FFFFFF" : "#9D9EA8"
-                        font.pixelSize: 12
+                        font.pixelSize: window.fontSize
                         font.bold: true
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
@@ -468,7 +470,7 @@ Window {
 
                 Button {
                     text: "Patch Info (info.ini)"
-                    Layout.preferredHeight: 28
+                    Layout.preferredHeight: Math.max(28, window.fontSize + 14)
                     onClicked: window.activeTab = 1
 
                     HoverHandler {
@@ -478,7 +480,7 @@ Window {
                     contentItem: Text {
                         text: parent.text
                         color: window.activeTab === 1 ? "#FFFFFF" : "#9D9EA8"
-                        font.pixelSize: 12
+                        font.pixelSize: window.fontSize
                         font.bold: true
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
@@ -497,7 +499,7 @@ Window {
                 Item { Layout.fillWidth: true }
 
                 Rectangle {
-                    Layout.preferredHeight: 24
+                    Layout.preferredHeight: Math.max(24, window.smallFontSize + 12)
                     implicitWidth: statusLabel.implicitWidth + 20
                     radius: 12
                     color: "#245C7CFA"
@@ -509,14 +511,14 @@ Window {
                         anchors.centerIn: parent
                         text: extractor.statusText
                         color: "#9CC2FF"
-                        font.pixelSize: 11
+                        font.pixelSize: window.smallFontSize
                     }
                 }
 
                 Button {
                     text: "Re-scan"
                     enabled: !extractor.extracting
-                    Layout.preferredHeight: 24
+                    Layout.preferredHeight: Math.max(24, window.smallFontSize + 12)
                     onClicked: extractor.startScan()
 
                     HoverHandler {
@@ -526,7 +528,7 @@ Window {
                     contentItem: Text {
                         text: parent.text
                         color: parent.enabled ? "#D8DAE4" : "#666872"
-                        font.pixelSize: 11
+                        font.pixelSize: window.smallFontSize
                         font.bold: true
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
@@ -572,7 +574,7 @@ Window {
                         Text {
                             text: "HAVOK FILE"
                             color: "#82848E"
-                            font.pixelSize: 11
+                            font.pixelSize: window.smallFontSize
                             font.bold: true
                             Layout.fillWidth: true
                         }
@@ -580,10 +582,10 @@ Window {
                         Text {
                             text: "DELTA RESULT"
                             color: "#82848E"
-                            font.pixelSize: 11
+                            font.pixelSize: window.smallFontSize
                             font.bold: true
                             horizontalAlignment: Text.AlignRight
-                            Layout.preferredWidth: 150
+                            Layout.preferredWidth: Math.max(150, window.fontSize * 12)
                         }
                     }
 
@@ -609,7 +611,7 @@ Window {
                         delegate: Rectangle {
                             id: fileRow
                             width: diffListView.width - 10
-                            height: 36
+                            height: Math.max(36, window.fontSize + 22)
                             radius: 7
                             opacity: rowHover.containsMouse ? 1.0 : 0.85
                             border.color: rowHover.containsMouse ? "#30FFFFFF" : "#10FFFFFF"
@@ -651,15 +653,15 @@ Window {
                                 Text {
                                     text: model.relativePath
                                     color: "#F0F0F4"
-                                    font.pixelSize: 12
+                                    font.pixelSize: window.fontSize
                                     elide: Text.ElideMiddle
                                     Layout.fillWidth: true
                                 }
 
                                 Text {
-                                    Layout.preferredWidth: 150
+                                    Layout.preferredWidth: Math.max(150, window.fontSize * 12)
                                     horizontalAlignment: Text.AlignRight
-                                    font.pixelSize: 12
+                                    font.pixelSize: window.fontSize
                                     font.italic: model.loading
                                     color: model.errorMessage !== ""
                                            ? "#F6A5A5"
@@ -677,7 +679,7 @@ Window {
                             anchors.centerIn: parent
                             visible: extractor.diffModel.count === 0
                             color: "#777985"
-                            font.pixelSize: 12
+                            font.pixelSize: window.fontSize
                             text: extractor.scanning
                                   ? "Running async DeltaSerializer..."
                                   : "Select Original Dir (.nemx) and Modified Dir (.hkx) to scan for diffs."
@@ -698,15 +700,15 @@ Window {
                         Layout.fillWidth: true
                         spacing: 4
 
-                        Text { text: "MOD NAME"; color: "#9395A0"; font.pixelSize: 11; font.bold: true }
+                        Text { text: "MOD NAME"; color: "#9395A0"; font.pixelSize: window.smallFontSize; font.bold: true }
                         TextField {
                             Layout.fillWidth: true
-                            Layout.preferredHeight: 32
+                            Layout.preferredHeight: Math.max(32, window.fontSize + 18)
                             text: extractor.modName
                             placeholderText: "Display name in Nemesis"
                             placeholderTextColor: "#636570"
                             color: "#F2F2F5"
-                            font.pixelSize: 12
+                            font.pixelSize: window.fontSize
                             selectByMouse: true
                             onTextEdited: extractor.modName = text
                             background: Rectangle {
@@ -721,15 +723,15 @@ Window {
                         Layout.fillWidth: true
                         spacing: 4
 
-                        Text { text: "MOD CODE"; color: "#9395A0"; font.pixelSize: 11; font.bold: true }
+                        Text { text: "MOD CODE"; color: "#9395A0"; font.pixelSize: window.smallFontSize; font.bold: true }
                         TextField {
                             Layout.fillWidth: true
-                            Layout.preferredHeight: 32
+                            Layout.preferredHeight: Math.max(32, window.fontSize + 18)
                             text: extractor.modCode
                             placeholderText: "Unique folder/mod code (e.g. mco_addon)"
                             placeholderTextColor: "#636570"
                             color: "#F2F2F5"
-                            font.pixelSize: 12
+                            font.pixelSize: window.fontSize
                             selectByMouse: true
                             onTextEdited: extractor.modCode = text
                             background: Rectangle {
@@ -744,15 +746,15 @@ Window {
                         Layout.fillWidth: true
                         spacing: 4
 
-                        Text { text: "AUTHOR"; color: "#9395A0"; font.pixelSize: 11; font.bold: true }
+                        Text { text: "AUTHOR"; color: "#9395A0"; font.pixelSize: window.smallFontSize; font.bold: true }
                         TextField {
                             Layout.fillWidth: true
-                            Layout.preferredHeight: 32
+                            Layout.preferredHeight: Math.max(32, window.fontSize + 18)
                             text: extractor.author
                             placeholderText: "Mod author"
                             placeholderTextColor: "#636570"
                             color: "#F2F2F5"
-                            font.pixelSize: 12
+                            font.pixelSize: window.fontSize
                             selectByMouse: true
                             onTextEdited: extractor.author = text
                             background: Rectangle {
@@ -767,15 +769,15 @@ Window {
                         Layout.fillWidth: true
                         spacing: 4
 
-                        Text { text: "AUTO-REF FILE"; color: "#9395A0"; font.pixelSize: 11; font.bold: true }
+                        Text { text: "AUTO-REF FILE"; color: "#9395A0"; font.pixelSize: window.smallFontSize; font.bold: true }
                         TextField {
                             Layout.fillWidth: true
-                            Layout.preferredHeight: 32
+                            Layout.preferredHeight: Math.max(32, window.fontSize + 18)
                             text: extractor.autoRef
                             placeholderText: "Optional plugin (e.g. MyMod.esp)"
                             placeholderTextColor: "#636570"
                             color: "#F2F2F5"
-                            font.pixelSize: 12
+                            font.pixelSize: window.fontSize
                             selectByMouse: true
                             onTextEdited: extractor.autoRef = text
                             background: Rectangle {
@@ -791,15 +793,15 @@ Window {
                         Layout.columnSpan: 2
                         spacing: 4
 
-                        Text { text: "SITE / MOD PAGE URL"; color: "#9395A0"; font.pixelSize: 11; font.bold: true }
+                        Text { text: "SITE / MOD PAGE URL"; color: "#9395A0"; font.pixelSize: window.smallFontSize; font.bold: true }
                         TextField {
                             Layout.fillWidth: true
-                            Layout.preferredHeight: 32
+                            Layout.preferredHeight: Math.max(32, window.fontSize + 18)
                             text: extractor.site
                             placeholderText: "https://www.nexusmods.com/..."
                             placeholderTextColor: "#636570"
                             color: "#F2F2F5"
-                            font.pixelSize: 12
+                            font.pixelSize: window.fontSize
                             selectByMouse: true
                             onTextEdited: extractor.site = text
                             background: Rectangle {
@@ -902,7 +904,7 @@ Window {
                         wrapMode: TextEdit.Wrap
                         selectByMouse: true
                         color: "#C8CAD4"
-                        font.pixelSize: 12
+                        font.pixelSize: window.fontSize
                         background: Item {}
                         text: "Ready. Pick Original Dir (Data with .nemx) and Modified Dir (.hkx)."
                     }

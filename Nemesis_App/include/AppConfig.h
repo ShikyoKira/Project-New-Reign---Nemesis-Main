@@ -23,6 +23,7 @@ public:
     Q_INVOKABLE int getModNameWidth() const;
     Q_INVOKABLE int getAuthorWidth() const;
     Q_INVOKABLE int getPriorityWidth() const;
+    Q_INVOKABLE int getFontSize() const;
     Q_INVOKABLE bool isDevMode() const;
 
     Q_INVOKABLE const QVariantList& getModListData() const;
@@ -43,6 +44,7 @@ private:
     int ModNameWidth;
     int AuthorWidth;
     int PriorityWidth;
+    int FontSize = 14;
     bool DevMode = false;
     QVariantList ModListData;
 

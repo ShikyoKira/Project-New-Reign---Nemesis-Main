@@ -4,9 +4,11 @@
 #include <filesystem>
 #include <fstream>
 
+#include <QCoreApplication>
 #include <QDir>
 #include <QFileDialog>
 #include <QMetaObject>
+#include <QSettings>
 #include <QTime>
 
 #include "Enums/HavokVersion.h"
@@ -72,6 +74,18 @@ PatchExtractorController::PatchExtractorController(QObject* parent)
     : QObject{parent}
 {
     worker_pool.setMaxThreadCount(std::max(1, QThread::idealThreadCount()));
+
+    const QString ini_path = QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("nemesis.ini"));
+    QSettings settings(ini_path, QSettings::IniFormat);
+
+    if (!settings.contains(QStringLiteral("FontSize")))
+    {
+        settings.setValue(QStringLiteral("FontSize"), QString::number(font_size));
+    }
+    else
+    {
+        font_size = std::clamp(settings.value(QStringLiteral("FontSize"), font_size).toInt(), 8, 48);
+    }
 }
 
 PatchExtractorController::~PatchExtractorController()
@@ -235,6 +249,11 @@ double PatchExtractorController::extractProgress() const
 QString PatchExtractorController::statusText() const
 {
     return status_text;
+}
+
+int PatchExtractorController::fontSize() const
+{
+    return font_size;
 }
 
 PatchExtractorModel* PatchExtractorController::diffModel()

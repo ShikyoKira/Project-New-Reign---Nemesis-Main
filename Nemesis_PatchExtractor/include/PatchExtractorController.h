@@ -28,6 +28,7 @@ class PatchExtractorController : public QObject
     Q_PROPERTY(int completedScanned READ completedScanned NOTIFY scanProgressChanged)
     Q_PROPERTY(double extractProgress READ extractProgress NOTIFY extractProgressChanged)
     Q_PROPERTY(QString statusText READ statusText NOTIFY statusTextChanged)
+    Q_PROPERTY(int fontSize READ fontSize CONSTANT)
     Q_PROPERTY(PatchExtractorModel* diffModel READ diffModel CONSTANT)
 
 public:
@@ -64,6 +65,7 @@ public:
     int completedScanned() const;
     double extractProgress() const;
     QString statusText() const;
+    int fontSize() const;
     PatchExtractorModel* diffModel();
 
     Q_INVOKABLE QString browseDirectory(const QString& title, const QString& initial_dir);
@@ -115,6 +117,7 @@ private:
     int total_scanned        = 0;
     int completed_scanned    = 0;
     double extract_progress  = 0.0;
+    int font_size            = 14;
     QString status_text      = QStringLiteral("Select Original (Data) and Modified directories");
 
     std::atomic<uint64_t> scan_generation{0};
