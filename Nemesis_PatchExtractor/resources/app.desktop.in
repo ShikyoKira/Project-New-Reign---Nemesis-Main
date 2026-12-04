@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Nemesis Patch Extractor
+Comment=Extract Nemesis Extended XML (.nemx) patches by diffing modified .hkx Havok files against base .nemx files
+Exec=NemesisPatchExtractor
+Icon=icon
+Categories=Utility;Development;
+Terminal=false
