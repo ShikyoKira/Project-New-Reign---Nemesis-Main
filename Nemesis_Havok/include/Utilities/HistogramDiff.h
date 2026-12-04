@@ -31,7 +31,7 @@ namespace nemesis
     {
         size_t OrigStart = 0;
         size_t OrigCount = 0;
-        std::vector<T> ModItems;
+        Vec<T> ModItems;
     };
 
     // Histogram Diff (Patience-style lowest-frequency anchoring + LIS)
@@ -42,13 +42,13 @@ namespace nemesis
         static constexpr size_t MAX_CHAIN_LENGTH = 64;
 
         template <typename T>
-        static void MyersRange(const std::vector<T>& a,
+        static void MyersRange(const Vec<T>& a,
                                size_t a0,
                                size_t a1,
-                               const std::vector<T>& b,
+                               const Vec<T>& b,
                                size_t b0,
                                size_t b1,
-                               std::vector<DiffEdit<T>>& out)
+                               Vec<DiffEdit<T>>& out)
         {
             const size_t n = a1 - a0;
             const size_t m = b1 - b0;
@@ -76,8 +76,8 @@ namespace nemesis
             const int max_d  = N + M;
             const int offset = max_d;
 
-            std::vector<int> v(2 * max_d + 1, 0);
-            std::vector<std::vector<int>> trace;
+            Vec<int> v(2 * max_d + 1, 0);
+            Vec<Vec<int>> trace;
 
             int final_d = 0;
             bool found  = false;
@@ -126,7 +126,7 @@ namespace nemesis
                 }
             }
 
-            std::vector<DiffEdit<T>> rev_edits;
+            Vec<DiffEdit<T>> rev_edits;
             int x = N;
             int y = M;
 
@@ -194,13 +194,13 @@ namespace nemesis
         }
 
         template <typename T>
-        static void DiffRange(const std::vector<T>& a,
+        static void DiffRange(const Vec<T>& a,
                               size_t a0,
                               size_t a1,
-                              const std::vector<T>& b,
+                              const Vec<T>& b,
                               size_t b0,
                               size_t b1,
-                              std::vector<DiffEdit<T>>& out)
+                              Vec<DiffEdit<T>>& out)
         {
             // Strip common prefix
             while (a0 < a1 && b0 < b1 && a[a0] == b[b0])
@@ -237,7 +237,7 @@ namespace nemesis
             else
             {
                 // Build frequency histogram of elements in A[a0..a1)
-                std::unordered_map<T, std::vector<size_t>> a_positions;
+                UMap<T, Vec<size_t>> a_positions;
                 a_positions.reserve(a1 - a0);
 
                 for (size_t i = a0; i < a1; ++i)
@@ -352,19 +352,19 @@ namespace nemesis
 
     public:
         template <typename T>
-        static std::vector<DiffEdit<T>> ComputeEdits(const std::vector<T>& orig, const std::vector<T>& mod)
+        static Vec<DiffEdit<T>> ComputeEdits(const Vec<T>& orig, const Vec<T>& mod)
         {
-            std::vector<DiffEdit<T>> edits;
+            Vec<DiffEdit<T>> edits;
             edits.reserve(std::max(orig.size(), mod.size()));
             DiffRange(orig, 0, orig.size(), mod, 0, mod.size(), edits);
             return edits;
         }
 
         template <typename T>
-        static std::vector<DiffHunk<T>> ComputeHunks(const std::vector<T>& orig, const std::vector<T>& mod)
+        static Vec<DiffHunk<T>> ComputeHunks(const Vec<T>& orig, const Vec<T>& mod)
         {
             auto edits = ComputeEdits(orig, mod);
-            std::vector<DiffHunk<T>> hunks;
+            Vec<DiffHunk<T>> hunks;
 
             size_t i = 0;
 
