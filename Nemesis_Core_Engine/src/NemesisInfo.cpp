@@ -253,11 +253,7 @@ int NemesisInfo::Setup(int argc, path_char* argv[], VecStr& mods)
     {
     }
 
-    if (!instance->is_json_output)
-    {
-        std::cout << "\n" << std::endl;
-    }
-
+    std::cout << "\n" << std::endl;
     return 1;
 }
 

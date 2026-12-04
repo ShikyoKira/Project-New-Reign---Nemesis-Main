@@ -116,12 +116,16 @@ void nemesis::CacheManager::SaveFile(const std::filesystem::path& filepath)
             ofs.write(key.data(), key_len);
             ofs.write(reinterpret_cast<const char*>(&data_len), sizeof(data_len));
 
-            if (data_len > 0) ofs.write(entry.Data.data(), data_len);
+            if (data_len <= 0) return;
+
+            ofs.write(entry.Data.data(), data_len);
         };
 
         for (const auto& [key, entry] : default_entries)
         {
             write_entry(key, *entry);
+
+
             if (!ofs) break;
         }
 
@@ -134,6 +138,7 @@ void nemesis::CacheManager::SaveFile(const std::filesystem::path& filepath)
             if (total_modded_bytes > 0 && total_modded_bytes + data_len > kMaxCacheBytes) break;
 
             write_entry(key, *entry);
+
             if (!ofs) break;
 
             total_modded_bytes += data_len;
@@ -186,10 +191,7 @@ void nemesis::CacheManager::LoadFile(const std::filesystem::path& filepath)
     ifs.read(magic, sizeof(magic));
     ifs.read(reinterpret_cast<char*>(&version), sizeof(version));
 
-    if (!ifs || std::memcmp(magic, kCacheMagic, sizeof(kCacheMagic)) != 0 || version != kCacheVersion)
-    {
-        return;
-    }
+    if (!ifs || std::memcmp(magic, kCacheMagic, sizeof(kCacheMagic)) != 0 || version != kCacheVersion) return;
 
     while (ifs.peek() != EOF)
     {
@@ -203,19 +205,24 @@ void nemesis::CacheManager::LoadFile(const std::filesystem::path& filepath)
         ifs.read(reinterpret_cast<char*>(&is_default_flag), sizeof(is_default_flag));
         ifs.read(reinterpret_cast<char*>(&crc32), sizeof(crc32));
         ifs.read(reinterpret_cast<char*>(&key_len), sizeof(key_len));
+
         if (!ifs || key_len == 0 || key_len > kMaxKeyLength) break;
 
         std::string key(key_len, '\0');
         ifs.read(key.data(), key_len);
+
         if (!ifs) break;
 
         ifs.read(reinterpret_cast<char*>(&data_len), sizeof(data_len));
+
         if (!ifs || data_len > kMaxEntryLength) break;
 
         std::string data(data_len, '\0');
+
         if (data_len > 0)
         {
             ifs.read(data.data(), data_len);
+
             if (!ifs) break;
         }
 
