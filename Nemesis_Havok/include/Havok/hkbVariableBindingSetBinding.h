@@ -32,8 +32,8 @@ namespace nemesis
         nemesis::hkRefPtr<nemesis::HavokObject> m_memberClass;
         int m_offsetInObjectPlusOne{};
         int m_offsetInArrayPlusOne{};
-        nemesis::hkVariableId m_rootVariableIndex;
-        nemesis::hkVariableId m_variableIndex;
+        int m_rootVariableIndex;
+        int m_variableIndex;
         char m_bitIndex{};
         nemesis::hkEnum<BindingType, char> m_bindingType = {
             {"BINDING_TYPE_VARIABLE", 0},
