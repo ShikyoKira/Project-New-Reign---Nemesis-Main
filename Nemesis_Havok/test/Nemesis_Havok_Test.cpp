@@ -1,4 +1,6 @@
 #include <cassert>
+#include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <sstream>
 #include <stdexcept>
@@ -12,12 +14,15 @@
 #include "Havok/hkbBehaviorGraphData.h"
 
 #include "Serialize/DeltaSerializer.h"
+#include "Serialize/NemxDeserializer.h"
+#include "Serialize/NemxSerializer.h"
 #include "Serialize/PackfileDeserializer.h"
 #include "Serialize/PackfileSerializer.h"
 #include "Serialize/XmlDeserializer.h"
 #include "Serialize/XmlSerializer.h"
 
 #include "Utilities/HistogramDiff.h"
+#include "Utilities/OnScopeEnds.h"
 
 namespace
 {
@@ -376,6 +381,28 @@ namespace
         return des.Deserialize();
     }
 
+    nemesis::hkPackfile LoadFromNemx(const std::string& nemx)
+    {
+        nemesis::NemxDeserializer des;
+        des.LoadXml(nemx);
+        return des.Deserialize();
+    }
+
+    template <typename Func>
+    bool ThrowsRuntimeError(Func&& fn)
+    {
+        try
+        {
+            fn();
+        }
+        catch (const std::exception&)
+        {
+            return true;
+        }
+
+        return false;
+    }
+
     void TestHistogramDiff()
     {
         std::vector<std::string> a = {"a", "b", "c", "d"};
@@ -523,6 +550,669 @@ namespace
         std::string out = xml_ser.RawData();
         CHECK(out.find("CyclicSelector") != std::string::npos);
     }
+
+    const std::string kBehaviorWithEventsXml = R"(<?xml version="1.0" encoding="ascii"?>
+<hkpackfile classversion="8" contentsversion="hk_2010.2.0-r1" toplevelobject="#0084">
+
+	<hksection name="__data__">
+
+		<hkobject name="#0085" class="hkbBehaviorGraphStringData" signature="0xc713064e">
+			<hkparam name="eventNames" numelements="2">
+				<hkcstring>attackStart</hkcstring>
+				<hkcstring>attackStop</hkcstring>
+			</hkparam>
+			<hkparam name="attributeNames" numelements="0">
+			</hkparam>
+			<hkparam name="variableNames" numelements="1">
+				<hkcstring>iState</hkcstring>
+			</hkparam>
+			<hkparam name="characterPropertyNames" numelements="1">
+				<hkcstring>bAllowTwist</hkcstring>
+			</hkparam>
+		</hkobject>
+
+		<hkobject name="#0086" class="hkbVariableValueSet" signature="0x27812d8d">
+			<hkparam name="wordVariableValues" numelements="1">
+				<hkobject>
+					<hkparam name="value">0</hkparam>
+				</hkobject>
+			</hkparam>
+			<hkparam name="quadVariableValues" numelements="0">
+			</hkparam>
+			<hkparam name="variantVariableValues" numelements="0">
+			</hkparam>
+		</hkobject>
+
+		<hkobject name="#0087" class="hkbBehaviorGraphData" signature="0x95aca5d">
+			<hkparam name="attributeDefaults" numelements="0">
+			</hkparam>
+			<hkparam name="variableInfos" numelements="1">
+				<hkobject>
+					<hkparam name="role">
+						<hkobject>
+							<hkparam name="role">ROLE_DEFAULT</hkparam>
+							<hkparam name="flags">0</hkparam>
+						</hkobject>
+					</hkparam>
+					<hkparam name="type">VARIABLE_TYPE_INT32</hkparam>
+				</hkobject>
+			</hkparam>
+			<hkparam name="characterPropertyInfos" numelements="1">
+				<hkobject>
+					<hkparam name="role">
+						<hkobject>
+							<hkparam name="role">ROLE_DEFAULT</hkparam>
+							<hkparam name="flags">0</hkparam>
+						</hkobject>
+					</hkparam>
+					<hkparam name="type">VARIABLE_TYPE_BOOL</hkparam>
+				</hkobject>
+			</hkparam>
+			<hkparam name="eventInfos" numelements="2">
+				<hkobject>
+					<hkparam name="flags">0</hkparam>
+				</hkobject>
+				<hkobject>
+					<hkparam name="flags">0</hkparam>
+				</hkobject>
+			</hkparam>
+			<hkparam name="wordMinVariableValues" numelements="0">
+			</hkparam>
+			<hkparam name="wordMaxVariableValues" numelements="0">
+			</hkparam>
+			<hkparam name="variableInitialValues">#0086</hkparam>
+			<hkparam name="stringData">#0085</hkparam>
+		</hkobject>
+
+		<hkobject name="#0088" class="hkbVariableBindingSet" signature="0x338ad4ff">
+			<hkparam name="bindings" numelements="2">
+				<hkobject>
+					<hkparam name="memberPath">selectedGeneratorIndex</hkparam>
+					<hkparam name="variableIndex">0</hkparam>
+					<hkparam name="bitIndex">-1</hkparam>
+					<hkparam name="bindingType">BINDING_TYPE_VARIABLE</hkparam>
+				</hkobject>
+				<hkobject>
+					<hkparam name="memberPath">enable</hkparam>
+					<hkparam name="variableIndex">0</hkparam>
+					<hkparam name="bitIndex">-1</hkparam>
+					<hkparam name="bindingType">BINDING_TYPE_CHARACTER_PROPERTY</hkparam>
+				</hkobject>
+			</hkparam>
+			<hkparam name="indexOfBindingToEnable">1</hkparam>
+		</hkobject>
+
+		<hkobject name="#0089" class="hkbManualSelectorGenerator" signature="0xd932fab8">
+			<hkparam name="variableBindingSet">#0088</hkparam>
+			<hkparam name="userData">0</hkparam>
+			<hkparam name="name">RootSelector</hkparam>
+			<hkparam name="generators" numelements="0">
+			</hkparam>
+			<hkparam name="selectedGeneratorIndex">0</hkparam>
+			<hkparam name="currentGeneratorIndex">0</hkparam>
+		</hkobject>
+
+		<hkobject name="#0091" class="hkbEventDrivenModifier" signature="0x7ed3f44e">
+			<hkparam name="variableBindingSet">null</hkparam>
+			<hkparam name="userData">0</hkparam>
+			<hkparam name="name">EventMod</hkparam>
+			<hkparam name="enable">true</hkparam>
+			<hkparam name="modifier">null</hkparam>
+			<hkparam name="activateEventId">0</hkparam>
+			<hkparam name="deactivateEventId">-1</hkparam>
+			<hkparam name="activeByDefault">false</hkparam>
+		</hkobject>
+
+		<hkobject name="#0092" class="hkbModifierGenerator" signature="0x1f81fae6">
+			<hkparam name="variableBindingSet">null</hkparam>
+			<hkparam name="userData">0</hkparam>
+			<hkparam name="name">RootModGen</hkparam>
+			<hkparam name="modifier">#0091</hkparam>
+			<hkparam name="generator">#0089</hkparam>
+		</hkobject>
+
+		<hkobject name="#0090" class="hkbBehaviorGraph" signature="0xb1218f86">
+			<hkparam name="variableBindingSet">null</hkparam>
+			<hkparam name="userData">0</hkparam>
+			<hkparam name="name">TestBehavior.hkb</hkparam>
+			<hkparam name="variableMode">VARIABLE_MODE_DISCARD_WHEN_INACTIVE</hkparam>
+			<hkparam name="rootGenerator">#0092</hkparam>
+			<hkparam name="data">#0087</hkparam>
+		</hkobject>
+
+		<hkobject name="#0084" class="hkRootLevelContainer" signature="0x2772c11e">
+			<hkparam name="namedVariants" numelements="1">
+				<hkobject>
+					<hkparam name="name">hkbBehaviorGraph</hkparam>
+					<hkparam name="className">hkbBehaviorGraph</hkparam>
+					<hkparam name="variant">#0090</hkparam>
+				</hkobject>
+			</hkparam>
+		</hkobject>
+
+	</hksection>
+
+</hkpackfile>
+)";
+
+    void TestXmlVsNemxSerializer()
+    {
+        auto pf_events = LoadFromXml(kBehaviorWithEventsXml);
+        auto pf_mod    = LoadFromXml(kModBehaviorXml);
+
+        // XmlSerializer must be strictly integer-only (never emit $@ macros)
+        nemesis::XmlSerializer xml_ser(nemesis::HavokVersion::HK_2010_2_0);
+        xml_ser.Serialize(pf_events);
+        std::string xml_events_out = xml_ser.RawData();
+        CHECK(xml_events_out.find("$@") == std::string::npos);
+        CHECK(xml_events_out.find("<hkparam name=\"variableIndex\">0</hkparam>") != std::string::npos);
+        CHECK(xml_events_out.find("<hkparam name=\"activateEventId\">0</hkparam>") != std::string::npos);
+        CHECK(xml_events_out.find("<hkparam name=\"deactivateEventId\">-1</hkparam>") != std::string::npos);
+
+        xml_ser.Serialize(pf_mod);
+        CHECK(xml_ser.RawData().find("$@") == std::string::npos);
+
+        // NemxSerializer defaults to macros for id >= 0 and keeps -1 as -1
+        nemesis::NemxSerializer nemx_ser(nemesis::HavokVersion::HK_2010_2_0);
+        nemx_ser.Serialize(pf_events);
+        std::string nemx_out = nemx_ser.RawData();
+        CHECK(nemx_out.find("<hkparam name=\"variableIndex\">$@VariableID[iState]$</hkparam>")
+              != std::string::npos);
+        CHECK(nemx_out.find("<hkparam name=\"variableIndex\">$@PropertyID[bAllowTwist]$</hkparam>")
+              != std::string::npos);
+        CHECK(nemx_out.find("<hkparam name=\"activateEventId\">$@EventID[attackStart]$</hkparam>")
+              != std::string::npos);
+        CHECK(nemx_out.find("<hkparam name=\"deactivateEventId\">-1</hkparam>") != std::string::npos);
+
+        // NemxSerializer can also emit raw integers when EmitMacros == false
+        nemx_ser.SetEmitMacros(false);
+        nemx_ser.Serialize(pf_events);
+        CHECK(nemx_ser.RawData().find("$@") == std::string::npos);
+        CHECK(nemx_ser.RawData().find("<hkparam name=\"activateEventId\">0</hkparam>") != std::string::npos);
+
+        // Duplicate name in StringData must fall back to raw integer while unique names still emit macros
+        std::string dup_xml = kBehaviorWithEventsXml;
+        dup_xml.replace(dup_xml.find("<hkparam name=\"eventNames\" numelements=\"2\">"),
+                        std::string("<hkparam name=\"eventNames\" numelements=\"2\">\n"
+                                    "\t\t\t\t<hkcstring>attackStart</hkcstring>\n"
+                                    "\t\t\t\t<hkcstring>attackStop</hkcstring>")
+                            .size(),
+                        "<hkparam name=\"eventNames\" numelements=\"3\">\n"
+                        "\t\t\t\t<hkcstring>dupEvent</hkcstring>\n"
+                        "\t\t\t\t<hkcstring>dupEvent</hkcstring>\n"
+                        "\t\t\t\t<hkcstring>uniqueEvent</hkcstring>");
+        dup_xml.replace(dup_xml.find("<hkparam name=\"eventInfos\" numelements=\"2\">"),
+                        std::string("<hkparam name=\"eventInfos\" numelements=\"2\">").size(),
+                        "<hkparam name=\"eventInfos\" numelements=\"3\">\n"
+                        "\t\t\t\t<hkobject>\n"
+                        "\t\t\t\t\t<hkparam name=\"flags\">0</hkparam>\n"
+                        "\t\t\t\t</hkobject>");
+        dup_xml.replace(dup_xml.find("<hkparam name=\"deactivateEventId\">-1</hkparam>"),
+                        std::string("<hkparam name=\"deactivateEventId\">-1</hkparam>").size(),
+                        "<hkparam name=\"deactivateEventId\">2</hkparam>");
+
+        auto pf_dup = LoadFromXml(dup_xml);
+        nemx_ser.SetEmitMacros(true);
+        nemx_ser.Serialize(pf_dup);
+        std::string dup_nemx = nemx_ser.RawData();
+        CHECK(dup_nemx.find("<hkparam name=\"activateEventId\">0</hkparam>") != std::string::npos);
+        CHECK(dup_nemx.find("<hkparam name=\"deactivateEventId\">$@EventID[uniqueEvent]$</hkparam>")
+              != std::string::npos);
+    }
+
+    void TestNemxDeserializerRoundTripAndErrors()
+    {
+        auto orig_pf = LoadFromXml(kBehaviorWithEventsXml);
+        nemesis::XmlSerializer orig_xml_ser(nemesis::HavokVersion::HK_2010_2_0);
+        orig_xml_ser.Serialize(orig_pf);
+        std::string orig_xml_text = orig_xml_ser.RawData();
+
+        // Serialize to NEMX -> reload with NemxDeserializer -> serialize back to XML -> compare
+        nemesis::NemxSerializer nemx_ser(nemesis::HavokVersion::HK_2010_2_0);
+        nemx_ser.Serialize(orig_pf);
+        std::string nemx_text = nemx_ser.RawData();
+
+        auto reloaded_from_nemx = LoadFromNemx(nemx_text);
+        nemesis::XmlSerializer rt_xml_ser(nemesis::HavokVersion::HK_2010_2_0);
+        rt_xml_ser.Serialize(reloaded_from_nemx);
+        CHECK(rt_xml_ser.RawData() == orig_xml_text);
+
+        nemesis::DeltaSerializer delta_check(nemesis::HavokVersion::HK_2010_2_0, "rt");
+        delta_check.Serialize(orig_pf, reloaded_from_nemx);
+        CHECK(delta_check.GetPatches().empty());
+
+        // NemxDeserializer must also support integer XML input
+        auto loaded_from_int_xml = LoadFromNemx(kBehaviorWithEventsXml);
+        rt_xml_ser.Serialize(loaded_from_int_xml);
+        CHECK(rt_xml_ser.RawData() == orig_xml_text);
+
+        // Strict XmlDeserializer must reject macro NEMX
+        CHECK(ThrowsRuntimeError([&nemx_text]() { LoadFromXml(nemx_text); }));
+
+        // Unknown macro must fail
+        std::string unknown_var_nemx = nemx_text;
+        unknown_var_nemx.replace(unknown_var_nemx.find("$@VariableID[iState]$"),
+                                 std::string("$@VariableID[iState]$").size(),
+                                 "$@VariableID[doesNotExist]$");
+        CHECK(ThrowsRuntimeError([&unknown_var_nemx]() { LoadFromNemx(unknown_var_nemx); }));
+
+        // Property macro on BINDING_TYPE_VARIABLE must fail
+        std::string mismatch_prop_on_var = nemx_text;
+        mismatch_prop_on_var.replace(mismatch_prop_on_var.find("$@VariableID[iState]$"),
+                                     std::string("$@VariableID[iState]$").size(),
+                                     "$@PropertyID[bAllowTwist]$");
+        CHECK(ThrowsRuntimeError([&mismatch_prop_on_var]() { LoadFromNemx(mismatch_prop_on_var); }));
+
+        // Variable macro on BINDING_TYPE_CHARACTER_PROPERTY must fail
+        std::string mismatch_var_on_prop = nemx_text;
+        mismatch_var_on_prop.replace(mismatch_var_on_prop.find("$@PropertyID[bAllowTwist]$"),
+                                     std::string("$@PropertyID[bAllowTwist]$").size(),
+                                     "$@VariableID[iState]$");
+        CHECK(ThrowsRuntimeError([&mismatch_var_on_prop]() { LoadFromNemx(mismatch_var_on_prop); }));
+
+        // Unrecognized macro kind must fail
+        std::string bad_kind_nemx = nemx_text;
+        bad_kind_nemx.replace(bad_kind_nemx.find("$@VariableID[iState]$"),
+                              std::string("$@VariableID[iState]$").size(),
+                              "$@UnknownID[iState]$");
+        CHECK(ThrowsRuntimeError([&bad_kind_nemx]() { LoadFromNemx(bad_kind_nemx); }));
+
+        // Unresolved macro without reachable hkbBehaviorGraphStringData must fail
+        const std::string orphan_macro_nemx = R"(<?xml version="1.0" encoding="ascii"?>
+<hkpackfile classversion="8" contentsversion="hk_2010.2.0-r1" toplevelobject="#0084">
+
+	<hksection name="__data__">
+
+		<hkobject name="#0091" class="hkbEventDrivenModifier" signature="0x7ed3f44e">
+			<hkparam name="variableBindingSet">null</hkparam>
+			<hkparam name="userData">0</hkparam>
+			<hkparam name="name">OrphanEventMod</hkparam>
+			<hkparam name="enable">true</hkparam>
+			<hkparam name="modifier">null</hkparam>
+			<hkparam name="activateEventId">$@EventID[attackStart]$</hkparam>
+			<hkparam name="deactivateEventId">-1</hkparam>
+			<hkparam name="activeByDefault">false</hkparam>
+		</hkobject>
+
+		<hkobject name="#0084" class="hkRootLevelContainer" signature="0x2772c11e">
+			<hkparam name="namedVariants" numelements="1">
+				<hkobject>
+					<hkparam name="name">Orphan</hkparam>
+					<hkparam name="className">hkbEventDrivenModifier</hkparam>
+					<hkparam name="variant">#0091</hkparam>
+				</hkobject>
+			</hkparam>
+		</hkobject>
+
+	</hksection>
+
+</hkpackfile>
+)";
+        CHECK(ThrowsRuntimeError([&orphan_macro_nemx]() { LoadFromNemx(orphan_macro_nemx); }));
+
+        // hkPackfile::LoadFile must load both .xml (integer) and .nemx (macro)
+        const std::filesystem::path temp_dir
+            = std::filesystem::temp_directory_path() / "nemesis_havok_nemx_loadfile_test";
+        std::filesystem::create_directories(temp_dir);
+        nemesis::OnScopeEnds cleanup([&temp_dir]() { std::filesystem::remove_all(temp_dir); });
+
+        const std::filesystem::path xml_path  = temp_dir / "test.xml";
+        const std::filesystem::path nemx_path = temp_dir / "test.nemx";
+
+        {
+            std::ofstream out(xml_path, std::ios::binary);
+            out << orig_xml_text;
+        }
+        {
+            std::ofstream out(nemx_path, std::ios::binary);
+            out << nemx_text;
+        }
+
+        auto pf_from_xml_file  = nemesis::hkPackfile::LoadFile(xml_path);
+        auto pf_from_nemx_file = nemesis::hkPackfile::LoadFile(nemx_path);
+
+        nemesis::DeltaSerializer file_delta(nemesis::HavokVersion::HK_2010_2_0, "lf");
+        file_delta.Serialize(pf_from_xml_file, pf_from_nemx_file);
+        CHECK(file_delta.GetPatches().empty());
+    }
+
+    void TestDeltaSerializerShiftedIndices()
+    {
+        auto orig = LoadFromXml(kBaseBehaviorXml);
+
+        std::string shifted_xml = kBaseBehaviorXml;
+        shifted_xml.replace(
+            shifted_xml.find("<hkparam name=\"variableNames\" numelements=\"1\">\n"
+                             "\t\t\t\t<hkcstring>iState</hkcstring>"),
+            std::string("<hkparam name=\"variableNames\" numelements=\"1\">\n"
+                        "\t\t\t\t<hkcstring>iState</hkcstring>")
+                .size(),
+            "<hkparam name=\"variableNames\" numelements=\"2\">\n"
+            "\t\t\t\t<hkcstring>iInsertedFirst</hkcstring>\n"
+            "\t\t\t\t<hkcstring>iState</hkcstring>");
+        shifted_xml.replace(
+            shifted_xml.find("<hkparam name=\"characterPropertyNames\" numelements=\"1\">\n"
+                             "\t\t\t\t<hkcstring>bAllowTwist</hkcstring>"),
+            std::string("<hkparam name=\"characterPropertyNames\" numelements=\"1\">\n"
+                        "\t\t\t\t<hkcstring>bAllowTwist</hkcstring>")
+                .size(),
+            "<hkparam name=\"characterPropertyNames\" numelements=\"2\">\n"
+            "\t\t\t\t<hkcstring>bInsertedFirst</hkcstring>\n"
+            "\t\t\t\t<hkcstring>bAllowTwist</hkcstring>");
+        shifted_xml.replace(
+            shifted_xml.find("<hkparam name=\"wordVariableValues\" numelements=\"1\">\n"
+                             "\t\t\t\t<hkobject>\n"
+                             "\t\t\t\t\t<hkparam name=\"value\">0</hkparam>\n"
+                             "\t\t\t\t</hkobject>"),
+            std::string("<hkparam name=\"wordVariableValues\" numelements=\"1\">\n"
+                        "\t\t\t\t<hkobject>\n"
+                        "\t\t\t\t\t<hkparam name=\"value\">0</hkparam>\n"
+                        "\t\t\t\t</hkobject>")
+                .size(),
+            "<hkparam name=\"wordVariableValues\" numelements=\"2\">\n"
+            "\t\t\t\t<hkobject>\n"
+            "\t\t\t\t\t<hkparam name=\"value\">0</hkparam>\n"
+            "\t\t\t\t</hkobject>\n"
+            "\t\t\t\t<hkobject>\n"
+            "\t\t\t\t\t<hkparam name=\"value\">0</hkparam>\n"
+            "\t\t\t\t</hkobject>");
+        shifted_xml.replace(
+            shifted_xml.find("<hkparam name=\"variableInfos\" numelements=\"1\">"),
+            std::string("<hkparam name=\"variableInfos\" numelements=\"1\">").size(),
+            "<hkparam name=\"variableInfos\" numelements=\"2\">\n"
+            "\t\t\t\t<hkobject>\n"
+            "\t\t\t\t\t<hkparam name=\"role\">\n"
+            "\t\t\t\t\t\t<hkobject>\n"
+            "\t\t\t\t\t\t\t<hkparam name=\"role\">ROLE_DEFAULT</hkparam>\n"
+            "\t\t\t\t\t\t\t<hkparam name=\"flags\">0</hkparam>\n"
+            "\t\t\t\t\t\t</hkobject>\n"
+            "\t\t\t\t\t</hkparam>\n"
+            "\t\t\t\t\t<hkparam name=\"type\">VARIABLE_TYPE_INT32</hkparam>\n"
+            "\t\t\t\t</hkobject>");
+        shifted_xml.replace(
+            shifted_xml.find("<hkparam name=\"characterPropertyInfos\" numelements=\"1\">"),
+            std::string("<hkparam name=\"characterPropertyInfos\" numelements=\"1\">").size(),
+            "<hkparam name=\"characterPropertyInfos\" numelements=\"2\">\n"
+            "\t\t\t\t<hkobject>\n"
+            "\t\t\t\t\t<hkparam name=\"role\">\n"
+            "\t\t\t\t\t\t<hkobject>\n"
+            "\t\t\t\t\t\t\t<hkparam name=\"role\">ROLE_DEFAULT</hkparam>\n"
+            "\t\t\t\t\t\t\t<hkparam name=\"flags\">0</hkparam>\n"
+            "\t\t\t\t\t\t</hkobject>\n"
+            "\t\t\t\t\t</hkparam>\n"
+            "\t\t\t\t\t<hkparam name=\"type\">VARIABLE_TYPE_BOOL</hkparam>\n"
+            "\t\t\t\t</hkobject>");
+
+        // Shift #0088's variableIndex entries from 0 -> 1 so they still point to iState & bAllowTwist
+        size_t pos_var = shifted_xml.find("<hkparam name=\"variableIndex\">0</hkparam>");
+        shifted_xml.replace(pos_var,
+                            std::string("<hkparam name=\"variableIndex\">0</hkparam>").size(),
+                            "<hkparam name=\"variableIndex\">1</hkparam>");
+        size_t pos_prop = shifted_xml.find("<hkparam name=\"variableIndex\">0</hkparam>", pos_var + 1);
+        shifted_xml.replace(pos_prop,
+                            std::string("<hkparam name=\"variableIndex\">0</hkparam>").size(),
+                            "<hkparam name=\"variableIndex\">1</hkparam>");
+
+        auto shifted_mod = LoadFromXml(shifted_xml);
+        nemesis::DeltaSerializer delta(nemesis::HavokVersion::HK_2010_2_0, "shiftmod");
+        delta.Serialize(orig, shifted_mod);
+
+        bool saw_binding_patch = false;
+
+        for (const auto& p : delta.GetPatches())
+        {
+            if (p.NodeId == "#0088") saw_binding_patch = true;
+        }
+
+        CHECK(!saw_binding_patch);
+    }
+
+    void TestBehaviorGraphCycleValidation()
+    {
+        const std::string cyclic_nemx = R"(<?xml version="1.0" encoding="ascii"?>
+<hkpackfile classversion="8" contentsversion="hk_2010.2.0-r1" toplevelobject="#0084">
+
+	<hksection name="__data__">
+
+		<hkobject name="#0085" class="hkbBehaviorGraphStringData" signature="0xc713064e">
+			<hkparam name="eventNames" numelements="0">
+			</hkparam>
+			<hkparam name="attributeNames" numelements="0">
+			</hkparam>
+			<hkparam name="variableNames" numelements="1">
+				<hkcstring>iState</hkcstring>
+			</hkparam>
+			<hkparam name="characterPropertyNames" numelements="1">
+				<hkcstring>bAllowTwist</hkcstring>
+			</hkparam>
+		</hkobject>
+
+		<hkobject name="#0086" class="hkbVariableValueSet" signature="0x27812d8d">
+			<hkparam name="wordVariableValues" numelements="1">
+				<hkobject>
+					<hkparam name="value">0</hkparam>
+				</hkobject>
+			</hkparam>
+			<hkparam name="quadVariableValues" numelements="0">
+			</hkparam>
+			<hkparam name="variantVariableValues" numelements="0">
+			</hkparam>
+		</hkobject>
+
+		<hkobject name="#0087" class="hkbBehaviorGraphData" signature="0x95aca5d">
+			<hkparam name="attributeDefaults" numelements="0">
+			</hkparam>
+			<hkparam name="variableInfos" numelements="1">
+				<hkobject>
+					<hkparam name="role">
+						<hkobject>
+							<hkparam name="role">ROLE_DEFAULT</hkparam>
+							<hkparam name="flags">0</hkparam>
+						</hkobject>
+					</hkparam>
+					<hkparam name="type">VARIABLE_TYPE_INT32</hkparam>
+				</hkobject>
+			</hkparam>
+			<hkparam name="characterPropertyInfos" numelements="1">
+				<hkobject>
+					<hkparam name="role">
+						<hkobject>
+							<hkparam name="role">ROLE_DEFAULT</hkparam>
+							<hkparam name="flags">0</hkparam>
+						</hkobject>
+					</hkparam>
+					<hkparam name="type">VARIABLE_TYPE_BOOL</hkparam>
+				</hkobject>
+			</hkparam>
+			<hkparam name="eventInfos" numelements="0">
+			</hkparam>
+			<hkparam name="wordMinVariableValues" numelements="0">
+			</hkparam>
+			<hkparam name="wordMaxVariableValues" numelements="0">
+			</hkparam>
+			<hkparam name="variableInitialValues">#0086</hkparam>
+			<hkparam name="stringData">#0085</hkparam>
+		</hkobject>
+
+		<hkobject name="#0088" class="hkbVariableBindingSet" signature="0x338ad4ff">
+			<hkparam name="bindings" numelements="2">
+				<hkobject>
+					<hkparam name="memberPath">selectedGeneratorIndex</hkparam>
+					<hkparam name="variableIndex">$@VariableID[iState]$</hkparam>
+					<hkparam name="bitIndex">-1</hkparam>
+					<hkparam name="bindingType">BINDING_TYPE_VARIABLE</hkparam>
+				</hkobject>
+				<hkobject>
+					<hkparam name="memberPath">enable</hkparam>
+					<hkparam name="variableIndex">$@PropertyID[bAllowTwist]$</hkparam>
+					<hkparam name="bitIndex">-1</hkparam>
+					<hkparam name="bindingType">BINDING_TYPE_CHARACTER_PROPERTY</hkparam>
+				</hkobject>
+			</hkparam>
+			<hkparam name="indexOfBindingToEnable">1</hkparam>
+		</hkobject>
+
+		<hkobject name="#0089" class="hkbManualSelectorGenerator" signature="0xd932fab8">
+			<hkparam name="variableBindingSet">#0088</hkparam>
+			<hkparam name="userData">0</hkparam>
+			<hkparam name="name">CyclicMacroSelector</hkparam>
+			<hkparam name="generators" numelements="1">
+				#0089
+			</hkparam>
+			<hkparam name="selectedGeneratorIndex">0</hkparam>
+			<hkparam name="currentGeneratorIndex">0</hkparam>
+		</hkobject>
+
+		<hkobject name="#0090" class="hkbBehaviorGraph" signature="0xb1218f86">
+			<hkparam name="variableBindingSet">null</hkparam>
+			<hkparam name="userData">0</hkparam>
+			<hkparam name="name">CyclicMacroBehavior.hkb</hkparam>
+			<hkparam name="variableMode">VARIABLE_MODE_DISCARD_WHEN_INACTIVE</hkparam>
+			<hkparam name="rootGenerator">#0089</hkparam>
+			<hkparam name="data">#0087</hkparam>
+		</hkobject>
+
+		<hkobject name="#0084" class="hkRootLevelContainer" signature="0x2772c11e">
+			<hkparam name="namedVariants" numelements="1">
+				<hkobject>
+					<hkparam name="name">hkbBehaviorGraph</hkparam>
+					<hkparam name="className">hkbBehaviorGraph</hkparam>
+					<hkparam name="variant">#0090</hkparam>
+				</hkobject>
+			</hkparam>
+		</hkobject>
+
+	</hksection>
+
+</hkpackfile>
+)";
+
+        auto pf = LoadFromNemx(cyclic_nemx);
+        nemesis::XmlSerializer xml_ser(nemesis::HavokVersion::HK_2010_2_0);
+        xml_ser.Serialize(pf);
+        std::string out = xml_ser.RawData();
+        CHECK(out.find("CyclicMacroSelector") != std::string::npos);
+        CHECK(out.find("<hkparam name=\"variableIndex\">0</hkparam>") != std::string::npos);
+    }
+
+    void TestOmittedRootVariableIndexWithEmptyTable()
+    {
+        const std::string empty_props_xml = R"(<?xml version="1.0" encoding="ascii"?>
+<hkpackfile classversion="8" contentsversion="hk_2010.2.0-r1" toplevelobject="#0084">
+
+	<hksection name="__data__">
+
+		<hkobject name="#0085" class="hkbBehaviorGraphStringData" signature="0xc713064e">
+			<hkparam name="eventNames" numelements="0">
+			</hkparam>
+			<hkparam name="attributeNames" numelements="0">
+			</hkparam>
+			<hkparam name="variableNames" numelements="1">
+				<hkcstring>iState</hkcstring>
+			</hkparam>
+			<hkparam name="characterPropertyNames" numelements="0">
+			</hkparam>
+		</hkobject>
+
+		<hkobject name="#0086" class="hkbVariableValueSet" signature="0x27812d8d">
+			<hkparam name="wordVariableValues" numelements="1">
+				<hkobject>
+					<hkparam name="value">0</hkparam>
+				</hkobject>
+			</hkparam>
+			<hkparam name="quadVariableValues" numelements="0">
+			</hkparam>
+			<hkparam name="variantVariableValues" numelements="0">
+			</hkparam>
+		</hkobject>
+
+		<hkobject name="#0087" class="hkbBehaviorGraphData" signature="0x95aca5d">
+			<hkparam name="attributeDefaults" numelements="0">
+			</hkparam>
+			<hkparam name="variableInfos" numelements="1">
+				<hkobject>
+					<hkparam name="role">
+						<hkobject>
+							<hkparam name="role">ROLE_DEFAULT</hkparam>
+							<hkparam name="flags">0</hkparam>
+						</hkobject>
+					</hkparam>
+					<hkparam name="type">VARIABLE_TYPE_INT32</hkparam>
+				</hkobject>
+			</hkparam>
+			<hkparam name="characterPropertyInfos" numelements="0">
+			</hkparam>
+			<hkparam name="eventInfos" numelements="0">
+			</hkparam>
+			<hkparam name="wordMinVariableValues" numelements="0">
+			</hkparam>
+			<hkparam name="wordMaxVariableValues" numelements="0">
+			</hkparam>
+			<hkparam name="variableInitialValues">#0086</hkparam>
+			<hkparam name="stringData">#0085</hkparam>
+		</hkobject>
+
+		<hkobject name="#0088" class="hkbVariableBindingSet" signature="0x338ad4ff">
+			<hkparam name="bindings" numelements="1">
+				<hkobject>
+					<hkparam name="memberPath">enable</hkparam>
+					<hkparam name="variableIndex">-1</hkparam>
+					<hkparam name="bitIndex">-1</hkparam>
+					<hkparam name="bindingType">BINDING_TYPE_CHARACTER_PROPERTY</hkparam>
+				</hkobject>
+			</hkparam>
+			<hkparam name="indexOfBindingToEnable">0</hkparam>
+		</hkobject>
+
+		<hkobject name="#0089" class="hkbManualSelectorGenerator" signature="0xd932fab8">
+			<hkparam name="variableBindingSet">#0088</hkparam>
+			<hkparam name="userData">0</hkparam>
+			<hkparam name="name">EmptyPropsSelector</hkparam>
+			<hkparam name="generators" numelements="0">
+			</hkparam>
+			<hkparam name="selectedGeneratorIndex">0</hkparam>
+			<hkparam name="currentGeneratorIndex">0</hkparam>
+		</hkobject>
+
+		<hkobject name="#0090" class="hkbBehaviorGraph" signature="0xb1218f86">
+			<hkparam name="variableBindingSet">null</hkparam>
+			<hkparam name="userData">0</hkparam>
+			<hkparam name="name">EmptyPropsBehavior.hkb</hkparam>
+			<hkparam name="variableMode">VARIABLE_MODE_DISCARD_WHEN_INACTIVE</hkparam>
+			<hkparam name="rootGenerator">#0089</hkparam>
+			<hkparam name="data">#0087</hkparam>
+		</hkobject>
+
+		<hkobject name="#0084" class="hkRootLevelContainer" signature="0x2772c11e">
+			<hkparam name="namedVariants" numelements="1">
+				<hkobject>
+					<hkparam name="name">hkbBehaviorGraph</hkparam>
+					<hkparam name="className">hkbBehaviorGraph</hkparam>
+					<hkparam name="variant">#0090</hkparam>
+				</hkobject>
+			</hkparam>
+		</hkobject>
+
+	</hksection>
+
+</hkpackfile>
+)";
+
+        // Omitted rootVariableIndex defaults to -1 and must not fail when characterPropertyNames is empty
+        auto pf_xml  = LoadFromXml(empty_props_xml);
+        auto pf_nemx = LoadFromNemx(empty_props_xml);
+        nemesis::DeltaSerializer delta(nemesis::HavokVersion::HK_2010_2_0, "ep");
+        delta.Serialize(pf_xml, pf_nemx);
+        CHECK(delta.GetPatches().empty());
+
+        // Explicit out-of-bounds integer variableIndex=0 on empty characterPropertyNames must still fail
+        std::string oob_xml = empty_props_xml;
+        oob_xml.replace(oob_xml.find("<hkparam name=\"variableIndex\">-1</hkparam>"),
+                        std::string("<hkparam name=\"variableIndex\">-1</hkparam>").size(),
+                        "<hkparam name=\"variableIndex\">0</hkparam>");
+        CHECK(ThrowsRuntimeError([&oob_xml]() { LoadFromXml(oob_xml); }));
+        CHECK(ThrowsRuntimeError([&oob_xml]() { LoadFromNemx(oob_xml); }));
+    }
 }
 
 int main()
@@ -533,6 +1223,11 @@ int main()
         TestXmlAndBinaryRoundTrip();
         TestDeltaSerializerAndSymbolicIds();
         TestXmlSerializerCycleSafety();
+        TestXmlVsNemxSerializer();
+        TestNemxDeserializerRoundTripAndErrors();
+        TestDeltaSerializerShiftedIndices();
+        TestBehaviorGraphCycleValidation();
+        TestOmittedRootVariableIndexWithEmptyTable();
     }
     catch (const std::exception& ex)
     {

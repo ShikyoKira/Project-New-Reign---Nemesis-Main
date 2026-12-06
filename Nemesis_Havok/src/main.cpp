@@ -11,6 +11,7 @@
 #include "Serialize/PackfileDeserializer.h"
 #include "Serialize/PackfileSerializer.h"
 
+#include "Serialize/NemxSerializer.h"
 #include "Serialize/XmlDeserializer.h"
 #include "Serialize/XmlSerializer.h"
 
@@ -45,7 +46,7 @@ void print_help(const std::string& program_name)
               << "     " << std::filesystem::path(program_name).filename()
               << " -t:<output_type> -v:<version> <path_1> <path_2> [<path_3> <mod_code>]\n\n"
               << "Arguments:\n"
-              << "     <output_type>   Output format: win32, amd64, xml, ps3, ps4, xb360, xpatch\n"
+              << "     <output_type>   Output format: win32, amd64, xml, nemx, ps3, ps4, xb360, xpatch\n"
               << "     <version>       One of the supported versions\n"
               << "     <path_1>        Path of the input file (or vanilla directory for batch xpatch)\n"
               << "     <path_2>        Path of the output file OR input file 2 (or mod directory for batch xpatch)\n"
@@ -54,6 +55,8 @@ void print_help(const std::string& program_name)
               << "Example:\n"
               << "     " << std::filesystem::path(program_name).filename()
               << " -t:win32 -v:hk_2010.2.0-r1 input.xml output.hkx\n\n"
+              << "     " << std::filesystem::path(program_name).filename()
+              << " -t:nemx -v:hk_2010.2.0-r1 input.hkx output.nemx\n\n"
               << "     " << std::filesystem::path(program_name).filename()
               << " -t:xpatch -v:hk_2010.2.0-r1 skeleton_A.hkx skeleton_B.xml output_dir abcde\n\n"
               << "     " << std::filesystem::path(program_name).filename()
@@ -64,7 +67,8 @@ void print_help(const std::string& program_name)
 
 bool is_valid_output_type(const std::string& type)
 {
-    return PlatformMap.find(type) != PlatformMap.end() || type == "xml" || type == "xpatch";
+    return PlatformMap.find(type) != PlatformMap.end() || type == "xml" || type == "nemx"
+           || type == "xpatch";
 }
 
 std::string to_lower(std::string str)
@@ -126,7 +130,7 @@ int main(int argc, char* argv[])
         if (output_type.empty() || !is_valid_output_type(output_type))
         {
             throw std::runtime_error(
-                "Invalid output type. Only win32, amd64, ps3, ps4, xb360, xml and xpatch are supported");
+                "Invalid output type. Only win32, amd64, ps3, ps4, xb360, xml, nemx and xpatch are supported");
         }
 
         nemesis::HavokVersion hk_ver;
@@ -144,6 +148,17 @@ int main(int argc, char* argv[])
                     nemesis::XmlSerializer xml_ser(hk_ver);
                     xml_ser.Serialize(packfile);
                     xml_ser.Save(path_b);
+                });
+        }
+        else if (output_type == "nemx")
+        {
+            benchmark(
+                [path_a, path_b, hk_ver]()
+                {
+                    auto packfile = nemesis::hkPackfile::LoadFile(path_a);
+                    nemesis::NemxSerializer nemx_ser(hk_ver);
+                    nemx_ser.Serialize(packfile);
+                    nemx_ser.Save(path_b);
                 });
         }
         else if (output_type == "xpatch")
@@ -190,21 +205,31 @@ int main(int argc, char* argv[])
                         const auto& mod_file = entry.path();
                         std::string ext      = to_lower(nemesis::to_utf8_string(mod_file.extension()));
 
-                        if (ext != ".hkx" && ext != ".xml") continue;
+                        if (ext != ".hkx" && ext != ".xml" && ext != ".nemx") continue;
 
                         auto rel       = std::filesystem::relative(mod_file, path_b);
                         auto orig_file = path_a / rel;
 
                         if (!std::filesystem::exists(orig_file))
                         {
-                            auto alt_file = orig_file;
-                            alt_file.replace_extension(ext == ".hkx" ? ".xml" : ".hkx");
+                            bool found = false;
 
-                            if (std::filesystem::exists(alt_file))
+                            for (const char* candidate_ext : {".hkx", ".xml", ".nemx"})
                             {
-                                orig_file = std::move(alt_file);
+                                if (ext == candidate_ext) continue;
+
+                                auto alt_file = orig_file;
+                                alt_file.replace_extension(candidate_ext);
+
+                                if (std::filesystem::exists(alt_file))
+                                {
+                                    orig_file = std::move(alt_file);
+                                    found     = true;
+                                    break;
+                                }
                             }
-                            else
+
+                            if (!found)
                             {
                                 std::cout << "[SKIP] No matching original file for \""
                                           << nemesis::to_utf8_string(rel) << "\"" << std::endl;

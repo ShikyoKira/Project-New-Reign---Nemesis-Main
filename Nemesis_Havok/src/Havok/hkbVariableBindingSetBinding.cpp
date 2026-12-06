@@ -28,10 +28,10 @@ void nemesis::hkbVariableBindingSetBinding::SerializeTo(nemesis::Serializer& ser
         nemesis::hkCharacterPropertyId root_prop_id;
         nemesis::hkCharacterPropertyId prop_id;
         root_prop_id = m_rootVariableIndex;
-        prop_id = m_variableIndex;
+        prop_id      = m_variableIndex;
         serializer.WriteSerializeIgnoredValue("rootVariableIndex",
                                               root_prop_id); // offset: 16/24 size: 4/4 align: 4/4
-        serializer.WriteValue("variableIndex", prop_id); // offset: 20/28 size: 4/4 align: 4/4
+        serializer.WriteValue("variableIndex", prop_id);     // offset: 20/28 size: 4/4 align: 4/4
     }
     else
     {
@@ -40,7 +40,7 @@ void nemesis::hkbVariableBindingSetBinding::SerializeTo(nemesis::Serializer& ser
         root_var_id = m_rootVariableIndex;
         var_id      = m_variableIndex;
         serializer.WriteSerializeIgnoredValue("rootVariableIndex",
-                                              root_var_id);      // offset: 16/24 size: 4/4 align: 4/4
+                                              root_var_id); // offset: 16/24 size: 4/4 align: 4/4
         serializer.WriteValue("variableIndex", var_id);     // offset: 20/28 size: 4/4 align: 4/4
     }
 
@@ -71,4 +71,19 @@ void nemesis::hkbVariableBindingSetBinding::DeserializeFrom(nemesis::Deserialize
     deserializer.ReadValue("flags", m_flags);                         // offset: 28/36 size: 1/1 align: 1/1
     deserializer.Skip(3);                                             // offset: 29/37 size: 3/3
     // class size: 32/40 align: 4/8
+}
+
+int nemesis::hkbVariableBindingSetBinding::GetRootVariableIndex() const
+{
+    return m_rootVariableIndex;
+}
+
+int nemesis::hkbVariableBindingSetBinding::GetVariableIndex() const
+{
+    return m_variableIndex;
+}
+
+char nemesis::hkbVariableBindingSetBinding::GetBindingType() const
+{
+    return m_bindingType.val();
 }

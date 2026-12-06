@@ -74,6 +74,8 @@ namespace nemesis
         }
 
     public:
+        virtual ~Serializer() = default;
+
         virtual void WriteFileHeader() = 0;
 
         virtual void Serialize(const nemesis::hkPackfile& packfile) = 0;

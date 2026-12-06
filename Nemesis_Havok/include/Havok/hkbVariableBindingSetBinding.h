@@ -32,8 +32,8 @@ namespace nemesis
         nemesis::hkRefPtr<nemesis::HavokObject> m_memberClass;
         int m_offsetInObjectPlusOne{};
         int m_offsetInArrayPlusOne{};
-        int m_rootVariableIndex;
-        int m_variableIndex;
+        int m_rootVariableIndex = -1;
+        int m_variableIndex     = -1;
         char m_bitIndex{};
         nemesis::hkEnum<BindingType, char> m_bindingType = {
             {"BINDING_TYPE_VARIABLE", 0},
@@ -73,6 +73,10 @@ namespace nemesis
 
         void SerializeTo(nemesis::Serializer& serializer) const override;
         void DeserializeFrom(nemesis::Deserializer& deserializer) override;
+
+        int GetRootVariableIndex() const;
+        int GetVariableIndex() const;
+        char GetBindingType() const;
     };
 
     constexpr nemesis::hkClass nemesis::hkbVariableBindingSetBinding::Class;

@@ -22,7 +22,6 @@ namespace nemesis
         USet<const nemesis::HavokObject*> VisitedObjects;
 
         nemesis::hkPackfileHeader Header;
-        const nemesis::hkbBehaviorGraphStringData* CurrentStringData = nullptr;
 
         UPtr<Deq<std::function<void()>>> LocalQueue = std::make_unique<Deq<std::function<void()>>>();
         nemesis::VectorizedMap<const nemesis::HavokObject*, std::function<void()>> NodeQueue;
@@ -31,7 +30,6 @@ namespace nemesis
 
         std::function<std::string(const nemesis::HavokObject*)> CustomIdResolver;
         Vec<Pair<const nemesis::HavokObject*, std::string>>* NodeXmlCapture = nullptr;
-        const nemesis::hkbBehaviorGraphStringData* VanillaStringData        = nullptr;
 
         Vec<const nemesis::HavokObject*> PendingIdObjects;
         UMap<const nemesis::HavokObject*, size_t> PendingIdIndexMap;
@@ -97,7 +95,6 @@ namespace nemesis
         std::string GetId(const nemesis::HavokObject* hkx_ptr);
 
         void WriteXmlDeclaration();
-        void WriteHkxParam(const std::string& name, const std::string& val, bool encode_xml = true);
 
         void WriteSerializeIgnoredXml(const std::string& name);
         void WriteXmlElement(const std::string& name);
@@ -314,6 +311,11 @@ namespace nemesis
             WriteHkxParam(name, str);
         }
 
+    protected:
+        const nemesis::hkbBehaviorGraphStringData* CurrentStringData = nullptr;
+
+        void WriteHkxParam(const std::string& name, const std::string& val, bool encode_xml = true);
+
     public:
         XmlSerializer(nemesis::HavokVersion version);
 
@@ -326,8 +328,7 @@ namespace nemesis
         Vec<Pair<const nemesis::HavokObject*, std::string>>
         SerializeToNodeMap(const nemesis::hkPackfile& packfile,
                            const std::function<std::string(const nemesis::HavokObject*)>& id_resolver
-                           = nullptr,
-                           const nemesis::hkbBehaviorGraphStringData* vanilla_string_data = nullptr);
+                           = nullptr);
 
         const UMap<const nemesis::HavokObject*, std::string>& GetObjectIdMap() const noexcept;
 

@@ -29,6 +29,11 @@ namespace nemesis
             bool Closing     = false;
         };
 
+        nemesis::hkPackfile* PackfilePtr    = nullptr;
+        nemesis::hkRootLevelContainer* Root = nullptr;
+        std::string TopLevelObject;
+
+    protected:
         struct StreamBlock
         {
             std::string Text;
@@ -38,20 +43,20 @@ namespace nemesis
             StreamBlock(const std::string& text, const std::string& stream_text);
         };
 
-        nemesis::hkPackfile* PackfilePtr    = nullptr;
-        nemesis::hkRootLevelContainer* Root = nullptr;
-        std::string TopLevelObject;
-        size_t CurrentLine = 1;
+        size_t CurrentLine          = 1;
+        bool ReadingVariableBinding = false;
 
         UPtr<nemesis::XmlDeserializer::XmlElementData> CurrentElement;
         UPtr<nemesis::XmlDeserializer::StreamBlock> CurrentBlock;
 
-        Vec<Pair<std::string, const nemesis::hkbBehaviorGraph*>> BehaviorGraphList;  
+        UPtr<Vec<std::function<void(const nemesis::hkbBehaviorGraphStringData&)>>> LocalValidation;
+
+    private:
+        Vec<Pair<std::string, const nemesis::hkbBehaviorGraph*>> BehaviorGraphList;
         UMap<std::string, nemesis::HavokObject*> HkxObjectMap;
         Vec<std::function<void()>> GlobalQueue;
 
         UPtr<VecStr> LocalReferences;
-        UPtr<Vec<std::function<void(const nemesis::hkbBehaviorGraphStringData&)>>> LocalValidation;
         UMap<std::string, std::move_only_function<void(const nemesis::hkbBehaviorGraphStringData&)>>
             ReferenceValidation;
         USetStr ValidatedReference;
@@ -114,9 +119,12 @@ namespace nemesis
         }
 
         static nemesis::VectorizedMap<std::string, std::string> GetXmlAttributes(const std::string& xml_node);
+
+    protected:
         static std::string TrimXmlString(const std::string& xml_str);
         static std::string DecodeXmlValue(const std::string& val);
 
+    private:
         UPtr<nemesis::XmlDeserializer::XmlElementData> CreateXmlTag();
         UPtr<nemesis::XmlDeserializer::XmlElementData> CreateXmlTag(const std::string& name);
         nemesis::XmlDeserializer::XmlElementData& OpenXmlTag(const std::string& name);
@@ -128,6 +136,7 @@ namespace nemesis
 
         void ReadXmlDeclaration();
 
+    protected:
         template <typename T>
         bool TryReadHkxParam(const std::string& name, T& val, bool decode_xml = true)
         {
@@ -160,6 +169,9 @@ namespace nemesis
             return true;
         }
 
+        virtual void ValidateStringData();
+
+    private:
         template <typename T>
         T& ReadContainer(const std::string& name, T& container)
         {
@@ -188,7 +200,6 @@ namespace nemesis
         }
 
         void ParseHkxObjectMap();
-        void ValidateStringData();
         void RunGlobalQueue();
 
         static std::string GetDemangledTypeName(const char* mangled_name)
@@ -219,6 +230,7 @@ namespace nemesis
             return GetDemangledTypeName(typeid(T).name());
         }
 
+    protected:
         template <typename T, std::enable_if_t<std::is_fundamental_v<T>, int> = 0>
         T& ReadValue(nemesis::XmlDeserializer::StreamBlock& stream_block, T& val)
         {
@@ -231,7 +243,6 @@ namespace nemesis
                                      + ", Line: " + std::to_string(CurrentLine) + ")");
         }
 
-    protected:
         bool CanAssert() const noexcept override;
 
     public:

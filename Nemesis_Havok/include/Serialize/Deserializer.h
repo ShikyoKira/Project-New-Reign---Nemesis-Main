@@ -78,6 +78,8 @@ namespace nemesis
         virtual bool CanAssert() const = 0;
 
     public:
+        virtual ~Deserializer() = default;
+
         virtual nemesis::hkPackfile Deserialize()                          = 0;
         virtual void Deserialize(nemesis::hkPackfileSection& section_data) = 0;
         virtual void Deserialize(nemesis::hkRootLevelContainer& root)      = 0;

@@ -7,7 +7,7 @@
 #include <stdexcept>
 
 #include "Serialize/DeltaSerializer.h"
-#include "Serialize/XmlSerializer.h"
+#include "Serialize/NemxSerializer.h"
 
 #include "Havok/hkDataSection.h"
 #include "Havok/hkPackfile.h"
@@ -1534,7 +1534,7 @@ void nemesis::DeltaSerializer::Serialize(const nemesis::hkPackfile& original,
 
     auto mod_to_orig = MatchGraphs(orig_graph, mod_graph);
 
-    nemesis::XmlSerializer orig_xml_ser(Version);
+    nemesis::NemxSerializer orig_xml_ser(Version);
     const auto& orig_xml_ids = original.GetXmlNodeIds();
     std::function<std::string(const nemesis::HavokObject*)> orig_id_resolver;
 
@@ -1581,15 +1581,14 @@ void nemesis::DeltaSerializer::Serialize(const nemesis::hkPackfile& original,
         mod_target_ids[mod_ptr] = "#" + ModCode + "~" + std::to_string(new_node_counter++);
     }
 
-    nemesis::XmlSerializer mod_xml_ser(Version);
+    nemesis::NemxSerializer mod_xml_ser(Version);
     auto mod_xml_nodes = mod_xml_ser.SerializeToNodeMap(
         modified,
         [&mod_target_ids](const nemesis::HavokObject* ptr) -> std::string
         {
             auto it = mod_target_ids.find(ptr);
             return (it != mod_target_ids.end()) ? it->second : "";
-        },
-        orig_graph.StringData);
+        });
 
     for (const auto& [mod_ptr, mod_xml] : mod_xml_nodes)
     {

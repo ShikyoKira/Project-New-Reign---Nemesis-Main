@@ -1,5 +1,6 @@
 #include "Serialize/XmlSerializer.h"
 
+#include "Havok/hkbBehaviorGraph.h"
 #include "Havok/hkbBehaviorGraphData.h"
 #include "Havok/hkbBehaviorGraphStringData.h"
 #include "Havok/hkClassTypeInfo.h"
@@ -419,20 +420,17 @@ void nemesis::XmlSerializer::Serialize(const nemesis::hkRootLevelContainer& root
 
 Vec<Pair<const nemesis::HavokObject*, std::string>> nemesis::XmlSerializer::SerializeToNodeMap(
     const nemesis::hkPackfile& packfile,
-    const std::function<std::string(const nemesis::HavokObject*)>& id_resolver,
-    const nemesis::hkbBehaviorGraphStringData* vanilla_string_data)
+    const std::function<std::string(const nemesis::HavokObject*)>& id_resolver)
 {
     Vec<Pair<const nemesis::HavokObject*, std::string>> captured;
-    CustomIdResolver  = id_resolver;
-    NodeXmlCapture    = &captured;
-    VanillaStringData = vanilla_string_data;
+    CustomIdResolver = id_resolver;
+    NodeXmlCapture   = &captured;
 
     nemesis::OnScopeEnds cleanup(
         [this]()
         {
-            CustomIdResolver  = nullptr;
-            NodeXmlCapture    = nullptr;
-            VanillaStringData = nullptr;
+            CustomIdResolver = nullptr;
+            NodeXmlCapture   = nullptr;
         });
 
     Serialize(packfile);
@@ -573,18 +571,6 @@ void nemesis::XmlSerializer::WriteValue(const std::string& name, const nemesis::
         throw std::runtime_error("Event id out of bounds (" + std::to_string(id) + ")");
     }
 
-    if (VanillaStringData && id >= 0)
-    {
-        const std::string& ev_name = CurrentStringData->GetEventNames()[id].GetValue();
-        int vanilla_size           = VanillaStringData->GetEventNames().GetSize();
-
-        if (id >= vanilla_size || VanillaStringData->GetEventNames()[id].GetValue() != ev_name)
-        {
-            WriteHkxParam(name, "$@EventID[" + ev_name + "]$", false);
-            return;
-        }
-    }
-
     WriteValue(name, id);
 }
 
@@ -603,18 +589,6 @@ void nemesis::XmlSerializer::WriteValue(const std::string& name, const nemesis::
     if (id < -1 || size <= id)
     {
         throw std::runtime_error("Attribute id out of bounds (" + std::to_string(id) + ")");
-    }
-
-    if (VanillaStringData && id >= 0)
-    {
-        const std::string& attr_name = CurrentStringData->GetAttributeNames()[id].GetValue();
-        int vanilla_size             = VanillaStringData->GetAttributeNames().GetSize();
-
-        if (id >= vanilla_size || VanillaStringData->GetAttributeNames()[id].GetValue() != attr_name)
-        {
-            WriteHkxParam(name, "$@AttributeID[" + attr_name + "]$", false);
-            return;
-        }
     }
 
     WriteValue(name, id);
@@ -637,18 +611,6 @@ void nemesis::XmlSerializer::WriteValue(const std::string& name, const nemesis::
         throw std::runtime_error("Variable id out of bounds (" + std::to_string(id) + ")");
     }
 
-    if (VanillaStringData && id >= 0)
-    {
-        const std::string& var_name = CurrentStringData->GetVariableNames()[id].GetValue();
-        int vanilla_size            = VanillaStringData->GetVariableNames().GetSize();
-
-        if (id >= vanilla_size || VanillaStringData->GetVariableNames()[id].GetValue() != var_name)
-        {
-            WriteHkxParam(name, "$@VariableID[" + var_name + "]$", false);
-            return;
-        }
-    }
-
     WriteValue(name, id);
 }
 
@@ -668,18 +630,6 @@ void nemesis::XmlSerializer::WriteValue(const std::string& name,
     if (id < -1 || size <= id)
     {
         throw std::runtime_error("Character property id out of bounds (" + std::to_string(id) + ")");
-    }
-
-    if (VanillaStringData && id >= 0)
-    {
-        const std::string& prop_name = CurrentStringData->GetCharacterPropertyNames()[id].GetValue();
-        int vanilla_size             = VanillaStringData->GetCharacterPropertyNames().GetSize();
-
-        if (id >= vanilla_size || VanillaStringData->GetCharacterPropertyNames()[id].GetValue() != prop_name)
-        {
-            WriteHkxParam(name, "$@PropertyID[" + prop_name + "]$", false);
-            return;
-        }
     }
 
     WriteValue(name, id);
@@ -813,10 +763,17 @@ void nemesis::XmlSerializer::WriteObject(const std::string& name, const nemesis:
                                        Output = &node_buf;
 
                                        auto& hkx_obj = ref_obj.GetReference();
-                                       auto* bhv_graph_data
-                                           = dynamic_cast<const nemesis::hkbBehaviorGraphData*>(&hkx_obj);
 
-                                       if (bhv_graph_data)
+                                       if (auto* bhv_graph
+                                           = dynamic_cast<const nemesis::hkbBehaviorGraph*>(&hkx_obj))
+                                       {
+                                           if (auto* data = bhv_graph->GetData())
+                                           {
+                                               CurrentStringData = data->GetStringData();
+                                           }
+                                       }
+                                       else if (auto* bhv_graph_data
+                                                = dynamic_cast<const nemesis::hkbBehaviorGraphData*>(&hkx_obj))
                                        {
                                            CurrentStringData = bhv_graph_data->GetStringData();
                                        }
@@ -893,10 +850,16 @@ void nemesis::XmlSerializer::WriteObject(const std::string& name,
                                        nemesis::OnScopeEnds restore([old_output, this]() { Output = old_output; });
                                        Output = &node_buf;
 
-                                       auto* bhv_graph_data
-                                           = dynamic_cast<const nemesis::hkbBehaviorGraphData*>(hkx_ptr);
-
-                                       if (bhv_graph_data)
+                                       if (auto* bhv_graph
+                                           = dynamic_cast<const nemesis::hkbBehaviorGraph*>(hkx_ptr))
+                                       {
+                                           if (auto* data = bhv_graph->GetData())
+                                           {
+                                               CurrentStringData = data->GetStringData();
+                                           }
+                                       }
+                                       else if (auto* bhv_graph_data
+                                                = dynamic_cast<const nemesis::hkbBehaviorGraphData*>(hkx_ptr))
                                        {
                                            CurrentStringData = bhv_graph_data->GetStringData();
                                        }

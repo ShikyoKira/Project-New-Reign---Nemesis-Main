@@ -2,8 +2,8 @@
 
 #include "Havok/CoreHavokObjects.h"
 
+#include "Serialize/NemxDeserializer.h"
 #include "Serialize/PackfileDeserializer.h"
-#include "Serialize/XmlDeserializer.h"
 
 #include "Utilities/Algorithm.h"
 
@@ -183,7 +183,7 @@ nemesis::hkPackfile nemesis::hkPackfile::LoadFile(const std::filesystem::path& p
         return pf_desr.Deserialize();
     }
 
-    nemesis::XmlDeserializer xml_desr;
-    xml_desr.LoadFile(path);
-    return xml_desr.Deserialize();
+    nemesis::NemxDeserializer nemx_desr;
+    nemx_desr.LoadFile(path);
+    return nemx_desr.Deserialize();
 }

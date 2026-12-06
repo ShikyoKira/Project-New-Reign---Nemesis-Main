@@ -509,8 +509,32 @@ void nemesis::XmlDeserializer::ReadXmlDeclaration()
     throw std::runtime_error("Unsupported xml encoding: only ascii is supported");
 }
 
+void nemesis::XmlDeserializer::ValidateStringData()
+{
+    for (auto& bhv_graph : BehaviorGraphList)
+    {
+        auto* data = bhv_graph.second->GetData();
+
+        if (!data) continue;
+
+        auto* string_data = data->GetStringData();
+
+        if (!string_data) continue;
+
+        auto itr = ReferenceValidation.find(bhv_graph.first);
+
+        if (itr == ReferenceValidation.end()) continue;
+
+        if (!ValidatedReference.insert(bhv_graph.first).second) continue;
+
+        itr->second(*string_data);
+    }
+}
+
 void nemesis::XmlDeserializer::ParseHkxObjectMap()
 {
+    BehaviorGraphList.clear();
+    GlobalQueue.clear();
     HkxObjectMap.clear();
     ReferenceValidation.clear();
     ValidatedReference.clear();
@@ -593,12 +617,9 @@ void nemesis::XmlDeserializer::ParseHkxObjectMap()
 
                                                 if (itr == ReferenceValidation.end()) continue;
 
-                                                auto itr_vad = ValidatedReference.find(ref);
-
-                                                if (itr_vad != ValidatedReference.end()) continue;
+                                                if (!ValidatedReference.insert(ref).second) continue;
 
                                                 itr->second(string_data);
-                                                ValidatedReference.insert(ref);
                                             }
                                         }});
         }
@@ -621,26 +642,6 @@ void nemesis::XmlDeserializer::ParseHkxObjectMap()
 
         Stream->putback('/');
         Stream->putback('<');
-    }
-}
-
-void nemesis::XmlDeserializer::ValidateStringData()
-{
-    for (auto& bhv_graph : BehaviorGraphList)
-    {
-        auto* data = bhv_graph.second->GetData();
-
-        if (!data) continue;
-
-        auto* string_data = data->GetStringData();
-
-        if (!string_data) continue;
-
-        auto itr = ReferenceValidation.find(bhv_graph.first);
-
-        if (itr == ReferenceValidation.end()) continue;
-
-        itr->second(*string_data);
     }
 }
 
@@ -677,6 +678,8 @@ nemesis::hkPackfile nemesis::XmlDeserializer::Deserialize()
 {
     if (!Stream) throw std::runtime_error("Empty stream. No xml is loaded");
 
+    CurrentLine            = 1;
+    ReadingVariableBinding = false;
     nemesis::hkPackfile packfile;
     PackfilePtr = &packfile;
     ReadXmlDeclaration();
@@ -813,7 +816,11 @@ int& nemesis::XmlDeserializer::ReadValue(const std::string& name, int& val)
         return ReadValue(*CurrentBlock, val);
     }
 
-    if (!TryReadHkxParam(name, val)) return val = 0;
+    if (!TryReadHkxParam(name, val))
+    {
+        return val
+               = (ReadingVariableBinding && (name == "rootVariableIndex" || name == "variableIndex")) ? -1 : 0;
+    }
 
     return val;
 }
@@ -1730,7 +1737,66 @@ nemesis::HavokObject& nemesis::XmlDeserializer::ReadObject(const std::string& na
 
     OpenXmlTag("hkobject");
     CurrentElement = nullptr;
-    hk_obj.DeserializeFrom(*this);
+
+    auto* var_bsb = dynamic_cast<nemesis::hkbVariableBindingSetBinding*>(&hk_obj);
+
+    if (var_bsb)
+    {
+        bool prev_reading      = ReadingVariableBinding;
+        ReadingVariableBinding = true;
+        nemesis::OnScopeEnds restore_reading([prev_reading, this]()
+                                             { ReadingVariableBinding = prev_reading; });
+        hk_obj.DeserializeFrom(*this);
+    }
+    else
+    {
+        hk_obj.DeserializeFrom(*this);
+    }
+
+    if (var_bsb)
+    {
+        int root_val = var_bsb->GetRootVariableIndex();
+        int val = var_bsb->GetVariableIndex();
+
+        if (var_bsb->GetBindingType() == 1)
+        {
+            LocalValidation->emplace_back(
+                [root_val, val](const nemesis::hkbBehaviorGraphStringData& string_data)
+                {
+                    int size = string_data.GetCharacterPropertyNames().GetSize();
+
+                    if (-1 > root_val || root_val >= size)
+                    {
+                        throw std::runtime_error("Character property id out of bounds ("
+                                                 + std::to_string(root_val)
+                                                 + ")");
+                    }
+
+                    if (-1 <= val && val < size) return;
+
+                    throw std::runtime_error("Character property id out of bounds (" + std::to_string(val)
+                                             + ")");
+                });
+        }
+        else
+        {
+            LocalValidation->emplace_back(
+                [root_val, val](const nemesis::hkbBehaviorGraphStringData& string_data)
+                {
+                    int size = string_data.GetVariableNames().GetSize();
+
+                    if (-1 > root_val || root_val >= size)
+                    {
+                        throw std::runtime_error("Variable id out of bounds ("
+                                                 + std::to_string(root_val) + ")");
+                    }
+
+                    if (-1 <= val && val < size) return;
+
+                    throw std::runtime_error("Variable id out of bounds (" + std::to_string(val) + ")");
+                });
+        }
+    }
 
     CloseXmlTag("hkobject");
     CurrentElement = nullptr;

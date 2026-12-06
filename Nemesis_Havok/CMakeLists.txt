@@ -22,6 +22,8 @@ set(Serialize_HeaderFiles
     "include/Serialize/Deserializer.h"
     "include/Serialize/Deserializer.hpp"
     "include/Serialize/Fixup.h"
+    "include/Serialize/NemxDeserializer.h"
+    "include/Serialize/NemxSerializer.h"
     "include/Serialize/PackfileDeserializer.h"
     "include/Serialize/PackfileSerializer.h"
     "include/Serialize/Serializer.h"
@@ -735,6 +737,8 @@ source_group("Source Files\\Enum" FILES ${Enum_SourceFiles})
 set(Serialize_SourceFiles
     "src/Serialize/DeltaSerializer.cpp"
     "src/Serialize/Deserializer.cpp"
+    "src/Serialize/NemxDeserializer.cpp"
+    "src/Serialize/NemxSerializer.cpp"
     "src/Serialize/PackfileDeserializer.cpp"
     "src/Serialize/PackfileSerializer.cpp"
     "src/Serialize/Serializer.cpp"
