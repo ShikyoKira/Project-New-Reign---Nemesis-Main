@@ -9,16 +9,7 @@ namespace nemesis
     struct NemxSerializer : nemesis::XmlSerializer
     {
     private:
-        enum BindingType
-        {
-            NONE,
-            VARRIABLE,
-            CHARACTER_PROPERTY
-        };
-
-        bool EmitMacros                = true;
-        BindingType CurrentBindingType = nemesis::NemxSerializer::NONE;
-
+        bool EmitMacros                                             = true;
         const nemesis::hkbBehaviorGraphStringData* CachedStringData = nullptr;
 
         UMap<std::string, size_t> EventNameCounts;
@@ -53,7 +44,5 @@ namespace nemesis
         void WriteValue(const std::string& name, const nemesis::hkAttributeId& attr_id) override;
         void WriteValue(const std::string& name, const nemesis::hkVariableId& var_id) override;
         void WriteValue(const std::string& name, const nemesis::hkCharacterPropertyId& prop_id) override;
-
-        void WriteObject(const std::string& name, const nemesis::HavokObject& hk_obj) override;
     };
 }
