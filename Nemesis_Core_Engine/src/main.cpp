@@ -78,7 +78,45 @@ std::string get_memorable_hash(const std::string& data)
     return checksum;
 }
 
-void run_python_scripts(const std::filesystem::path& dir_path)
+void change_python_config_settings(std::function<PyStatus()> change_settings)
+{
+    PyStatus status = change_settings();
+
+    if (!PyStatus_Exception(status)) return;
+
+    std::string err_msg = status.err_msg ? status.err_msg : "Unknown Python configuration error";
+    throw std::runtime_error("Failed to initialize Python environment: " + err_msg);
+}
+
+void init_python_environment(const std::filesystem::path& libs_dir)
+{
+    Logger::Log(LITERAL_PATH("Setting up python environment: ") + PATH_TO_STRING(libs_dir));
+
+    std::wstring dir_path  = libs_dir.wstring();
+    std::wstring site_path = (libs_dir / LITERAL_PATH("lib") / LITERAL_PATH("site-packages")).wstring();
+    PyConfig config;
+    PyConfig_InitPythonConfig(&config);
+    nemesis::OnScopeEnds on_ends([&config]() { PyConfig_Clear(&config); });
+
+    config.write_bytecode = 0;
+
+#ifdef _WIN32
+    change_python_config_settings([&config, &dir_path]()
+                                  { return PyConfig_SetString(&config, &config.home, dir_path.c_str()); });
+#else
+    change_python_config_settings(
+        [&config, &libs_dir]()
+        { return PyConfig_SetBytesString(&config, &config.home, libs_dir.string().c_str()); });
+#endif
+
+    change_python_config_settings(
+        [&config, &site_path]()
+        { return PyWideStringList_Append(&config.module_search_paths, site_path.c_str()); });
+
+    change_python_config_settings([&config]() { return Py_InitializeFromConfig(&config); });
+}
+
+void run_python_scripts(const std::filesystem::path& libs_dir, const std::filesystem::path& dir_path)
 {
     Logger::Log(LITERAL_PATH("Scanning for Python Scripts: ") + PATH_TO_STRING(dir_path));
 
@@ -96,23 +134,24 @@ void run_python_scripts(const std::filesystem::path& dir_path)
 
         try
         {
-            FILE* py_file;
+            FILE* py_file = nullptr;
 #if _WIN32
             _wfopen_s(&py_file, path.wstring().c_str(), L"r");
 #else
             py_file = fopen(path.string().c_str(), "r");
 #endif
 
-            if (!py_file) return;
+            if (!py_file) continue;
+
+            nemesis::OnScopeEnds close_file([py_file]() { fclose(py_file); });
 
             auto filename_s = nemesis::to_utf8_string(path.filename());
             Logger::Log("Executing Python Script: " + filename_s, true);
 
-            Py_Initialize();
-            PyRun_SimpleFile(py_file, filename_s.c_str());
-            Py_Finalize();
+            init_python_environment(libs_dir);
+            nemesis::OnScopeEnds finalize_py([]() { Py_Finalize(); });
 
-            fclose(py_file);
+            PyRun_SimpleFile(py_file, filename_s.c_str());
 
             Logger::Log(LITERAL_PATH("Executed Python Script: ") + PATH_TO_STRING(path.filename()));
         }
@@ -122,45 +161,6 @@ void run_python_scripts(const std::filesystem::path& dir_path)
                                      + ", Message: " + ex.what() + ")");
         }
     }
-}
-
-void change_python_config_settings(std::function<PyStatus()> change_settings)
-{
-    PyStatus status = change_settings();
-
-    if (!PyStatus_Exception(status)) return;
-
-    Py_ExitStatusException(status);
-}
-
-void setup_python_config(const std::filesystem::path& libs_dir)
-{
-    Logger::Log(LITERAL_PATH("Setting up python environment: ") + PATH_TO_STRING(libs_dir));
-
-    std::wstring dir_path  = libs_dir.wstring();
-    std::wstring site_path = (libs_dir / LITERAL_PATH("lib") / LITERAL_PATH("site-packages")).wstring();
-    PyConfig config;
-    nemesis::OnScopeEnds on_ends([&config]() { PyConfig_Clear(&config); });
-
-    config.write_bytecode = 0;
-    PyConfig_InitPythonConfig(&config);
-
-#ifdef _WIN32
-    change_python_config_settings([&config, &dir_path]()
-                                  { return PyConfig_SetString(&config, &config.home, dir_path.c_str()); });
-#else
-    change_python_config_settings(
-        [&config, &libs_dir]()
-        { return PyConfig_SetBytesString(&config, &config.home, libs_dir.string().c_str()); });
-#endif
-
-    change_python_config_settings(
-        [&config, &site_path]()
-        { return PyWideStringList_Append(&config.module_search_paths, site_path.c_str()); });
-
-    change_python_config_settings([&config]() { return Py_InitializeFromConfig(&config); });
-
-    Py_Finalize();
 }
 
 #if _WIN32
@@ -269,10 +269,9 @@ int main(int argc, char* argv[])
                 });
         }
 
-        std::filesystem::path exe_dir  = NemesisInfo::ExeDirectory();
-        std::filesystem::path data_dir = NemesisInfo::DataPath();
-
-        setup_python_config(exe_dir / LITERAL_PATH("scripts"));
+        std::filesystem::path exe_dir     = NemesisInfo::ExeDirectory();
+        std::filesystem::path data_dir    = NemesisInfo::DataPath();
+        std::filesystem::path scripts_dir = exe_dir / LITERAL_PATH("scripts");
 
         nemesis::ProgressMeter progress_meter(
             120,
@@ -300,7 +299,7 @@ int main(int argc, char* argv[])
 
         nemesis::EngineContext context;
 
-        run_python_scripts(exe_dir / LITERAL_PATH("scripts") / LITERAL_PATH("start"));
+        run_python_scripts(scripts_dir, scripts_dir / LITERAL_PATH("start"));
 
         progress_meter.ProgressUp(10);
         emit_blank_line();
@@ -336,7 +335,7 @@ int main(int argc, char* argv[])
 
         emit_blank_line();
 
-        run_python_scripts(exe_dir / LITERAL_PATH("scripts") / LITERAL_PATH("end"));
+        run_python_scripts(scripts_dir, scripts_dir / LITERAL_PATH("end"));
 
         emit_blank_line();
 
