@@ -160,6 +160,7 @@ Window {
                             target: topRightCorner
                             property: "opacity"
                             to: theme.blurOpacity
+                            duration: 250
                         }
 
                         PropertyAnimation {
