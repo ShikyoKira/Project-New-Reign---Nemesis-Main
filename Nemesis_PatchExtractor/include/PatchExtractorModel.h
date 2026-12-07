@@ -54,7 +54,8 @@ public:
     uint64_t addLoadingEntry(const QString& relative_path,
                              const std::filesystem::path& orig_path,
                              const std::filesystem::path& mod_path,
-                             const std::filesystem::path& rel_fs_path);
+                             const std::filesystem::path& rel_fs_path,
+                             bool initial_checked = true);
     bool completeEntry(uint64_t id,
                        std::shared_ptr<nemesis::DeltaSerializer> delta,
                        const std::string& mod_code,
@@ -62,11 +63,13 @@ public:
                        int modified_count);
     void failEntry(uint64_t id, const QString& error_message);
 
+    const std::vector<PatchFileEntry>& allEntries() const;
     std::vector<PatchFileEntry> checkedEntries() const;
     bool hasAnyLoading() const;
 
 signals:
     void countChanged();
+    void checkedStateChanged(const QString& relative_path, bool checked);
 
 private:
     int findRowById(uint64_t id) const;

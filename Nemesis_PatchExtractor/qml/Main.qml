@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
+import QtQuick.Shapes
 import QtQuick.Window
 
 Window {
@@ -15,6 +16,22 @@ Window {
     minimumHeight: 620
     minimumWidth: 660
 
+    property bool windowInitialized: false
+    property bool animationStarted: false
+
+    onWidthChanged: {
+        if (windowInitialized) extractor.windowWidth = width;
+    }
+    onHeightChanged: {
+        if (windowInitialized) extractor.windowHeight = height;
+    }
+    onFrameSwapped: {
+        if (!animationStarted && windowInitialized) {
+            animationStarted = true;
+            loader.state = "START";
+        }
+    }
+
     Item {
         id: theme
 
@@ -26,7 +43,7 @@ Window {
 
     property int edges: 0
     property int edgeOffset: 20
-    property int heightOffset: 680
+    property int heightOffset: height
     property int activeTab: 0
     readonly property int fontSize: extractor.fontSize
     readonly property int smallFontSize: Math.max(8, fontSize - 1)
@@ -111,53 +128,63 @@ Window {
             Transition {
                 from: "PENDING"
                 to: "START"
-
-                SequentialAnimation {
-                    NumberAnimation {
-                        target: logo
-                        properties: "opacity, height"
-                        duration: 300
+                
+                ParallelAnimation {
+                    ScriptAction {
+                        script: {
+                            if (extractor.originalDir !== "" && extractor.modifiedDir !== "") {
+                                extractor.startScan();
+                            }
+                        }
                     }
 
-                    PauseAnimation {
-                        duration: 100
-                    }
-
-                    ParallelAnimation {
+                    SequentialAnimation {
                         NumberAnimation {
                             target: logo
-                            property: "anchors.horizontalCenterOffset"
+                            properties: "opacity, height"
                             duration: 300
                         }
 
+                        PauseAnimation {
+                            duration: 100
+                        }
+
+                        ParallelAnimation {
+                            NumberAnimation {
+                                target: logo
+                                property: "anchors.horizontalCenterOffset"
+                                duration: 300
+                            }
+
+                            PropertyAnimation {
+                                target: logo_text
+                                property: "anchors.leftMargin"
+                                to: 15
+                                duration: 300
+                            }
+                        }
+
                         PropertyAnimation {
-                            target: logo_text
-                            property: "anchors.leftMargin"
-                            to: 15
+                            target: window
+                            property: "heightOffset"
+                            to: 0
                             duration: 300
                         }
-                    }
 
-                    PropertyAnimation {
-                        target: window
-                        property: "heightOffset"
-                        to: 0
-                        duration: 300
-                    }
+                        ParallelAnimation {
+                            PropertyAnimation {
+                                target: topRightCorner
+                                property: "opacity"
+                                to: theme.blurOpacity
+                                duration: 250
+                            }
 
-                    ParallelAnimation {
-                        PropertyAnimation {
-                            target: topRightCorner
-                            property: "opacity"
-                            to: theme.blurOpacity
-                            duration: 250
-                        }
-
-                        PropertyAnimation {
-                            target: contentZone
-                            property: "opacity"
-                            to: 1
-                            duration: 250
+                            PropertyAnimation {
+                                target: contentZone
+                                property: "opacity"
+                                to: 1
+                                duration: 250
+                            }
                         }
                     }
                 }
@@ -166,9 +193,10 @@ Window {
     }
 
     Component.onCompleted: {
-        Qt.callLater(function() {
-            loader.state = "START";
-        });
+        width = extractor.windowWidth;
+        height = extractor.windowHeight;
+        windowInitialized = true;
+        heightOffset = Math.max(minimumHeight, height);
     }
 
     MouseArea {
@@ -177,22 +205,30 @@ Window {
         hoverEnabled: true
         z: 0
 
-        onPositionChanged: {
+        function updateEdges(mx, my) {
             edges = 0;
 
-            if (mouseX < edgeOffset) {
+            if (mx < edgeOffset) {
                 edges |= Qt.LeftEdge;
-            } else if (mouseX > width - edgeOffset) {
+            } else if (mx > width - edgeOffset) {
                 edges |= Qt.RightEdge;
             }
 
-            if (mouseY < edgeOffset) {
+            if (my < edgeOffset) {
                 edges |= Qt.TopEdge;
-            } else if (mouseY > height - edgeOffset) {
+            } else if (my > height - edgeOffset) {
                 edges |= Qt.BottomEdge;
             }
+        }
 
-            if (edges & Qt.LeftEdge || edges & Qt.RightEdge) {
+        onPositionChanged: function(mouse) {
+            updateEdges(mouse.x, mouse.y);
+
+            if ((edges & Qt.LeftEdge && edges & Qt.TopEdge) || (edges & Qt.RightEdge && edges & Qt.BottomEdge)) {
+                cursorShape = Qt.SizeFDiagCursor;
+            } else if ((edges & Qt.RightEdge && edges & Qt.TopEdge) || (edges & Qt.LeftEdge && edges & Qt.BottomEdge)) {
+                cursorShape = Qt.SizeBDiagCursor;
+            } else if (edges & Qt.LeftEdge || edges & Qt.RightEdge) {
                 cursorShape = Qt.SizeHorCursor;
             } else if (edges & Qt.TopEdge || edges & Qt.BottomEdge) {
                 cursorShape = Qt.SizeVerCursor;
@@ -201,7 +237,9 @@ Window {
             }
         }
 
-        onPressed: {
+        onPressed: function(mouse) {
+            updateEdges(mouse.x, mouse.y);
+
             if (edges !== 0) {
                 window.startSystemResize(edges);
             }
@@ -325,13 +363,13 @@ Window {
 
         anchors {
             top: loader.bottom
-            left: windowBackground.left
-            right: windowBackground.right
-            bottom: windowBackground.bottom
+            left: parent.left
+            right: parent.right
+            bottom: parent.bottom
             topMargin: 8
-            leftMargin: 18
-            rightMargin: 18
-            bottomMargin: 16
+            leftMargin: 25.5
+            rightMargin: 25.5
+            bottomMargin: 23.5
         }
 
         z: 1
@@ -355,11 +393,13 @@ Window {
 
                     delegate: Rectangle {
                         required property var modelData
+                        readonly property bool pathValid: extractor[modelData.prop] === ""
+                            || extractor.isValidDirectoryPath(extractor[modelData.prop], modelData.prop === "outputDir")
 
                         Layout.fillWidth: true
                         height: Math.max(34, window.fontSize + 20)
                         radius: 8
-                        border.color: "#18FFFFFF"
+                        border.color: pathValid ? "#18FFFFFF" : "#CCF6A5A5"
                         border.width: 1
 
                         gradient: Gradient {
@@ -383,6 +423,7 @@ Window {
 
                             TextField {
                                 Layout.fillWidth: true
+                                Layout.minimumWidth: 60
                                 Layout.fillHeight: true
                                 text: extractor[modelData.prop]
                                 placeholderText: modelData.placeholder
@@ -391,11 +432,67 @@ Window {
                                 font.pixelSize: window.fontSize
                                 verticalAlignment: TextInput.AlignVCenter
                                 selectByMouse: true
+                                validator: RegularExpressionValidator {
+                                    regularExpression: modelData.prop === "outputDir"
+                                                       ? /^[^*?"|]*$/
+                                                       : /^[^*?"<>|]*$/
+                                }
                                 background: Item {}
 
                                 onEditingFinished: {
                                     extractor[modelData.prop] = text;
                                 }
+                            }
+
+                            Rectangle {
+                                id: clearOutputChip
+                                visible: modelData.prop === "outputDir"
+                                Layout.preferredHeight: Math.max(24, window.smallFontSize + 12)
+                                Layout.preferredWidth: clearChipRow.implicitWidth + 16
+                                radius: height / 2
+                                opacity: extractor.extracting ? 0.5 : 1.0
+                                color: extractor.clearOutputDir
+                                       ? (clearChipMouse.containsMouse ? "#38F6A5A5" : "#24F6A5A5")
+                                       : (clearChipMouse.containsMouse ? "#1EFFFFFF" : "#0EFFFFFF")
+                                border.color: extractor.clearOutputDir
+                                              ? "#73F6A5A5"
+                                              : (clearChipMouse.containsMouse ? "#45FFFFFF" : "#26FFFFFF")
+                                border.width: 1
+
+                                Row {
+                                    id: clearChipRow
+                                    anchors.centerIn: parent
+                                    spacing: 5
+
+                                    Rectangle {
+                                        width: 7
+                                        height: 7
+                                        radius: 3.5
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        color: extractor.clearOutputDir ? "#F6A5A5" : "#55FFFFFF"
+                                    }
+
+                                    Text {
+                                        text: "Clear first"
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        color: extractor.clearOutputDir ? "#F6B8B8" : "#9D9EA8"
+                                        font.pixelSize: window.smallFontSize
+                                        font.bold: true
+                                    }
+                                }
+
+                                MouseArea {
+                                    id: clearChipMouse
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    enabled: !extractor.extracting
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: extractor.clearOutputDir = !extractor.clearOutputDir
+                                }
+
+                                ToolTip.visible: clearChipMouse.containsMouse
+                                ToolTip.delay: 400
+                                ToolTip.text: "Clear output directory before extraction"
                             }
 
                             Button {
@@ -496,19 +593,34 @@ Window {
                     }
                 }
 
-                Item { Layout.fillWidth: true }
+                Item {
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                }
 
                 Rectangle {
                     Layout.preferredHeight: Math.max(24, window.smallFontSize + 12)
-                    implicitWidth: statusLabel.implicitWidth + 20
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    Layout.preferredWidth: statusLabel.implicitWidth + 20
+                    Layout.maximumWidth: statusLabel.implicitWidth + 20
                     radius: 12
                     color: "#245C7CFA"
                     border.color: "#4D5C7CFA"
                     border.width: 1
+                    clip: true
 
                     Text {
                         id: statusLabel
-                        anchors.centerIn: parent
+                        anchors {
+                            verticalCenter: parent.verticalCenter
+                            left: parent.left
+                            right: parent.right
+                            leftMargin: 10
+                            rightMargin: 10
+                        }
+                        horizontalAlignment: Text.AlignHCenter
+                        elide: Text.ElideRight
                         text: extractor.statusText
                         color: "#9CC2FF"
                         font.pixelSize: window.smallFontSize
@@ -658,25 +770,79 @@ Window {
                                     Layout.fillWidth: true
                                 }
 
-                                Text {
+                                Item {
                                     Layout.preferredWidth: Math.max(150, window.fontSize * 12)
-                                    horizontalAlignment: Text.AlignRight
-                                    font.pixelSize: window.fontSize
-                                    font.italic: model.loading
-                                    color: model.errorMessage !== ""
-                                           ? "#F6A5A5"
-                                           : (model.loading ? "#9BA0B4" : "#90E2AE")
-                                    text: model.errorMessage !== ""
-                                          ? "Error"
-                                          : (model.loading
-                                             ? "Loading..."
-                                             : ("+" + model.newCount + " new · " + model.modifiedCount + " mod"))
+                                    Layout.fillHeight: true
+
+                                    Shape {
+                                        id: loadingSpinner
+                                        visible: model.loading
+                                        width: 18
+                                        height: 18
+                                        anchors.right: parent.right
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        antialiasing: true
+                                        layer.enabled: true
+                                        layer.samples: 4
+
+                                        ShapePath {
+                                            fillColor: "transparent"
+                                            strokeColor: "#28FFFFFF"
+                                            strokeWidth: 2
+                                            PathAngleArc {
+                                                centerX: 9
+                                                centerY: 9
+                                                radiusX: 7
+                                                radiusY: 7
+                                                startAngle: 0
+                                                sweepAngle: 360
+                                            }
+                                        }
+
+                                        ShapePath {
+                                            fillColor: "transparent"
+                                            strokeColor: "#9CC2FF"
+                                            strokeWidth: 2
+                                            capStyle: ShapePath.RoundCap
+                                            PathAngleArc {
+                                                centerX: 9
+                                                centerY: 9
+                                                radiusX: 7
+                                                radiusY: 7
+                                                startAngle: -90
+                                                sweepAngle: 250
+                                            }
+                                        }
+
+                                        RotationAnimation on rotation {
+                                            from: 0
+                                            to: 360
+                                            duration: 900
+                                            loops: Animation.Infinite
+                                            running: loadingSpinner.visible
+                                        }
+                                    }
+
+                                    Text {
+                                        visible: !model.loading
+                                        anchors.fill: parent
+                                        horizontalAlignment: Text.AlignRight
+                                        verticalAlignment: Text.AlignVCenter
+                                        font.pixelSize: window.fontSize
+                                        color: model.errorMessage !== "" ? "#F6A5A5" : "#90E2AE"
+                                        text: model.errorMessage !== ""
+                                              ? "Error"
+                                              : ("+" + model.newCount + " new · " + model.modifiedCount + " mod")
+                                    }
                                 }
                             }
                         }
 
                         Text {
                             anchors.centerIn: parent
+                            width: parent.width - 24
+                            horizontalAlignment: Text.AlignHCenter
+                            wrapMode: Text.WordWrap
                             visible: extractor.diffModel.count === 0
                             color: "#777985"
                             font.pixelSize: window.fontSize
@@ -728,16 +894,19 @@ Window {
                             Layout.fillWidth: true
                             Layout.preferredHeight: Math.max(32, window.fontSize + 18)
                             text: extractor.modCode
-                            placeholderText: "Unique folder/mod code (e.g. mco_addon)"
+                            placeholderText: "Alphanumeric mod code (min 4 chars, e.g. mcoa)"
                             placeholderTextColor: "#636570"
                             color: "#F2F2F5"
                             font.pixelSize: window.fontSize
                             selectByMouse: true
+                            validator: RegularExpressionValidator { regularExpression: /^[A-Za-z0-9]*$/ }
                             onTextEdited: extractor.modCode = text
                             background: Rectangle {
                                 radius: 7
                                 color: "#1C1C20"
-                                border.color: parent.activeFocus ? "#6BFFFFFF" : "#20FFFFFF"
+                                border.color: extractor.modCode.length > 0 && extractor.modCode.length < 4
+                                              ? "#CCF6A5A5"
+                                              : (parent.activeFocus ? "#6BFFFFFF" : "#20FFFFFF")
                             }
                         }
                     }

@@ -7,6 +7,9 @@
 #include <QCoreApplication>
 #include <QDir>
 #include <QFileDialog>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QMetaObject>
 #include <QSettings>
 #include <QTime>
@@ -55,18 +58,170 @@ namespace
         return nemesis::HavokVersion::HK_2010_2_0;
     }
 
+    bool isAsciiAlnum(QChar ch)
+    {
+        const ushort u = ch.unicode();
+        return (u >= '0' && u <= '9') || (u >= 'A' && u <= 'Z') || (u >= 'a' && u <= 'z');
+    }
+
+    QString sanitizeModCode(const QString& value)
+    {
+        QString out;
+        out.reserve(value.size());
+
+        for (QChar ch : value)
+        {
+            if (isAsciiAlnum(ch)) out.append(ch);
+        }
+
+        return out;
+    }
+
     bool isValidModCode(const QString& code)
     {
-        if (code.isEmpty()) return false;
-
-        static const QString forbidden = QStringLiteral("/\\:*?\"<>|");
+        if (code.size() < 4) return false;
 
         for (QChar ch : code)
         {
-            if (forbidden.contains(ch) || ch.isSpace()) return false;
+            if (!isAsciiAlnum(ch)) return false;
         }
 
-        return code != QLatin1String(".") && code != QLatin1String("..");
+        return true;
+    }
+
+    bool isWindowsReservedName(const QString& segment)
+    {
+        const int dot_idx = segment.indexOf(QLatin1Char('.'));
+        const QString base
+            = (dot_idx >= 0 ? segment.left(dot_idx) : segment).toUpper();
+
+        if (base == QLatin1String("CON") || base == QLatin1String("PRN") || base == QLatin1String("AUX")
+            || base == QLatin1String("NUL"))
+        {
+            return true;
+        }
+
+        if ((base.startsWith(QLatin1String("COM")) || base.startsWith(QLatin1String("LPT")))
+            && base.size() == 4 && base[3] >= QLatin1Char('1') && base[3] <= QLatin1Char('9'))
+        {
+            return true;
+        }
+
+        return false;
+    }
+
+    bool validateDirectoryPath(const QString& raw_path,
+                               bool allow_mod_code_placeholder,
+                               QString* error_out = nullptr)
+    {
+        const QString trimmed = raw_path.trimmed();
+
+        if (trimmed.isEmpty())
+        {
+            if (error_out) *error_out = QStringLiteral("Path cannot be empty.");
+            return false;
+        }
+
+        QString normalized = trimmed;
+        normalized.replace(QLatin1Char('\\'), QLatin1Char('/'));
+
+        QString rest = normalized;
+
+#ifdef _WIN32
+        if (rest.startsWith(QLatin1String("//")))
+        {
+            rest = rest.mid(2);
+        }
+        else if (rest.size() >= 2 && rest[1] == QLatin1Char(':'))
+        {
+            const ushort drv = rest[0].unicode();
+
+            if (!((drv >= 'A' && drv <= 'Z') || (drv >= 'a' && drv <= 'z')))
+            {
+                if (error_out) *error_out = QStringLiteral("Invalid drive letter.");
+                return false;
+            }
+
+            const QString drive_root = rest.left(2) + QLatin1Char('/');
+
+            if (!QDir(drive_root).exists())
+            {
+                if (error_out) *error_out = QStringLiteral("Drive '%1' does not exist.").arg(rest.left(2));
+                return false;
+            }
+
+            rest = rest.mid(2);
+        }
+
+        static const QString invalid_chars = QStringLiteral("*?\"<>|:");
+        const QStringList segments         = rest.split(QLatin1Char('/'), Qt::SkipEmptyParts);
+
+        for (int i = 0; i < segments.size(); ++i)
+        {
+            const QString& seg = segments[i];
+            const bool is_last = (i == segments.size() - 1);
+
+            if (allow_mod_code_placeholder && is_last
+                && seg.compare(QLatin1String("<mod_code>"), Qt::CaseInsensitive) == 0)
+            {
+                continue;
+            }
+
+            for (QChar ch : seg)
+            {
+                if (ch.unicode() < 0x20 || invalid_chars.contains(ch))
+                {
+                    if (error_out)
+                    {
+                        *error_out = QStringLiteral("Path contains invalid character '%1'.").arg(ch);
+                    }
+                    return false;
+                }
+            }
+
+            if (seg != QLatin1String(".") && seg != QLatin1String("..")
+                && (seg.endsWith(QLatin1Char(' ')) || seg.endsWith(QLatin1Char('.'))))
+            {
+                if (error_out)
+                {
+                    *error_out = QStringLiteral("Path segment '%1' cannot end with a space or dot.").arg(seg);
+                }
+                return false;
+            }
+
+            if (isWindowsReservedName(seg))
+            {
+                if (error_out)
+                {
+                    *error_out = QStringLiteral("Path segment '%1' is a reserved Windows name.").arg(seg);
+                }
+                return false;
+            }
+        }
+#else
+        for (QChar ch : rest)
+        {
+            if (ch.unicode() < 0x20)
+            {
+                if (error_out) *error_out = QStringLiteral("Path contains invalid control character.");
+                return false;
+            }
+        }
+
+        if (!allow_mod_code_placeholder && rest.contains(QLatin1String("<mod_code>"), Qt::CaseInsensitive))
+        {
+            if (error_out) *error_out = QStringLiteral("Path still contains '<mod_code>' placeholder.");
+            return false;
+        }
+#endif
+
+        return true;
+    }
+
+    QString readIniString(const QSettings& settings, const QString& key)
+    {
+        const QVariant val = settings.value(key);
+        return val.typeId() == QMetaType::QByteArray ? QString::fromUtf8(val.toByteArray()) : val.toString();
     }
 }
 
@@ -75,17 +230,14 @@ PatchExtractorController::PatchExtractorController(QObject* parent)
 {
     worker_pool.setMaxThreadCount(std::max(1, QThread::idealThreadCount()));
 
-    const QString ini_path = QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("nemesis.ini"));
-    QSettings settings(ini_path, QSettings::IniFormat);
+    ini_file_path = QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("nemesis.ini"));
+    loadSettings();
 
-    if (!settings.contains(QStringLiteral("FontSize")))
-    {
-        settings.setValue(QStringLiteral("FontSize"), QString::number(font_size));
-    }
-    else
-    {
-        font_size = std::clamp(settings.value(QStringLiteral("FontSize"), font_size).toInt(), 8, 48);
-    }
+    connect(&diff_model,
+            &PatchExtractorModel::checkedStateChanged,
+            this,
+            [this](const QString& relative_path, bool checked)
+            { saved_checked_states[relative_path] = checked; });
 }
 
 PatchExtractorController::~PatchExtractorController()
@@ -94,6 +246,135 @@ PatchExtractorController::~PatchExtractorController()
     scan_generation.fetch_add(1);
     worker_pool.clear();
     worker_pool.waitForDone();
+    saveSettings();
+}
+
+void PatchExtractorController::loadSettings()
+{
+    QSettings settings(ini_file_path, QSettings::IniFormat);
+
+    const int general_font_size = std::clamp(settings.value(QStringLiteral("FontSize"), font_size).toInt(), 8, 48);
+
+    settings.beginGroup(QStringLiteral("PatchExtractor"));
+
+    const QString orig = readIniString(settings, QStringLiteral("OriginalDirectory")).trimmed();
+    const QString mod  = readIniString(settings, QStringLiteral("ModifiedDirectory")).trimmed();
+    const QString out  = readIniString(settings, QStringLiteral("OutputDirectory")).trimmed();
+
+    original_dir = orig.isEmpty() ? QString() : QDir::cleanPath(orig);
+    modified_dir = mod.isEmpty() ? QString() : QDir::cleanPath(mod);
+
+    mod_name     = readIniString(settings, QStringLiteral("ModName"));
+    mod_code     = sanitizeModCode(readIniString(settings, QStringLiteral("ModCode")));
+    mod_author   = readIniString(settings, QStringLiteral("Author"));
+    mod_site     = readIniString(settings, QStringLiteral("Site"));
+    mod_auto_ref = readIniString(settings, QStringLiteral("AutoRef"));
+
+    if (!out.isEmpty())
+    {
+        output_base_dir       = stripModCodeSuffix(out);
+        output_dir_customized = !output_base_dir.isEmpty();
+    }
+
+    syncOutputDir();
+
+    if (settings.contains(QStringLiteral("FontSize")))
+    {
+        font_size = std::clamp(settings.value(QStringLiteral("FontSize"), general_font_size).toInt(), 8, 48);
+    }
+    else
+    {
+        font_size = general_font_size;
+    }
+
+    window_width     = std::max(660, settings.value(QStringLiteral("Width"), window_width).toInt());
+    window_height    = std::max(620, settings.value(QStringLiteral("Height"), window_height).toInt());
+    clear_output_dir = settings.value(QStringLiteral("ClearOutputDir"), false).toBool();
+
+    const QByteArray base64    = settings.value(QStringLiteral("ListData")).toByteArray();
+    const QByteArray json_data = QByteArray::fromBase64(base64);
+    const QJsonDocument doc    = QJsonDocument::fromJson(json_data);
+
+    saved_checked_states.clear();
+
+    if (doc.isArray())
+    {
+        const QJsonArray arr = doc.array();
+
+        for (const QJsonValue& item : arr)
+        {
+            if (!item.isObject()) continue;
+
+            const QJsonObject obj = item.toObject();
+            const QString path    = obj.value(QStringLiteral("path")).toString();
+
+            if (path.isEmpty()) continue;
+
+            saved_checked_states.insert(path, obj.value(QStringLiteral("checked")).toBool(true));
+        }
+    }
+
+    settings.endGroup();
+}
+
+void PatchExtractorController::saveSettings()
+{
+    if (ini_file_path.isEmpty()) return;
+
+    QSettings settings(ini_file_path, QSettings::IniFormat);
+    settings.beginGroup(QStringLiteral("PatchExtractor"));
+
+    settings.setValue(QStringLiteral("OriginalDirectory"), original_dir);
+    settings.setValue(QStringLiteral("ModifiedDirectory"), modified_dir);
+    settings.setValue(QStringLiteral("OutputDirectory"), output_dir);
+    settings.setValue(QStringLiteral("ClearOutputDir"), clear_output_dir ? QStringLiteral("true") : QStringLiteral("false"));
+    settings.setValue(QStringLiteral("FontSize"), QString::number(font_size));
+    settings.setValue(QStringLiteral("Width"), QString::number(window_width));
+    settings.setValue(QStringLiteral("Height"), QString::number(window_height));
+    settings.setValue(QStringLiteral("ModName"), mod_name);
+    settings.setValue(QStringLiteral("ModCode"), mod_code);
+    settings.setValue(QStringLiteral("Author"), mod_author);
+    settings.setValue(QStringLiteral("Site"), mod_site);
+    settings.setValue(QStringLiteral("AutoRef"), mod_auto_ref);
+
+    QJsonArray list_data;
+    const auto& current_entries = diff_model.allEntries();
+
+    if (!current_entries.empty())
+    {
+        for (const auto& entry : current_entries)
+        {
+            if (!entry.error_message.isEmpty()) continue;
+
+            QJsonObject obj;
+            obj.insert(QStringLiteral("path"), entry.relative_path);
+            obj.insert(QStringLiteral("checked"), entry.checked);
+            list_data.append(obj);
+        }
+    }
+    else
+    {
+        for (auto it = saved_checked_states.cbegin(); it != saved_checked_states.cend(); ++it)
+        {
+            QJsonObject obj;
+            obj.insert(QStringLiteral("path"), it.key());
+            obj.insert(QStringLiteral("checked"), it.value());
+            list_data.append(obj);
+        }
+    }
+
+    if (list_data.isEmpty())
+    {
+        settings.setValue(QStringLiteral("ListData"), QString());
+    }
+    else
+    {
+        const QByteArray json_bytes = QJsonDocument(list_data).toJson();
+        settings.setValue(QStringLiteral("ListData"), QString::fromUtf8(json_bytes.toBase64()));
+    }
+
+    settings.endGroup();
+    settings.sync();
 }
 
 QString PatchExtractorController::originalDir() const
@@ -109,7 +390,18 @@ void PatchExtractorController::setOriginalDir(const QString& dir)
 
     original_dir = cleaned;
     emit originalDirChanged();
-    syncDefaultOutputDir();
+    syncOutputDir();
+
+    if (!original_dir.isEmpty())
+    {
+        QString err;
+
+        if (!validateDirectoryPath(original_dir, false, &err))
+        {
+            appendLog(QStringLiteral("Error: Invalid Original Directory — %1").arg(err));
+            return;
+        }
+    }
 
     if (!original_dir.isEmpty() && !modified_dir.isEmpty())
     {
@@ -131,6 +423,17 @@ void PatchExtractorController::setModifiedDir(const QString& dir)
     modified_dir = cleaned;
     emit modifiedDirChanged();
 
+    if (!modified_dir.isEmpty())
+    {
+        QString err;
+
+        if (!validateDirectoryPath(modified_dir, false, &err))
+        {
+            appendLog(QStringLiteral("Error: Invalid Modified Directory — %1").arg(err));
+            return;
+        }
+    }
+
     if (!original_dir.isEmpty() && !modified_dir.isEmpty())
     {
         startScan();
@@ -144,13 +447,39 @@ QString PatchExtractorController::outputDir() const
 
 void PatchExtractorController::setOutputDir(const QString& dir)
 {
-    const QString cleaned = QDir::cleanPath(dir.trimmed());
+    const QString trimmed = dir.trimmed();
 
-    if (output_dir == cleaned) return;
+    if (trimmed.isEmpty())
+    {
+        output_base_dir.clear();
+        output_dir_customized = false;
+        syncOutputDir();
+        return;
+    }
 
-    output_dir            = cleaned;
-    output_dir_customized = !cleaned.isEmpty();
-    emit outputDirChanged();
+    output_base_dir       = stripModCodeSuffix(trimmed);
+    output_dir_customized = !output_base_dir.isEmpty();
+    syncOutputDir();
+
+    QString err;
+
+    if (!output_dir.isEmpty() && !validateDirectoryPath(output_dir, true, &err))
+    {
+        appendLog(QStringLiteral("Error: Invalid Output Directory — %1").arg(err));
+    }
+}
+
+bool PatchExtractorController::clearOutputDir() const
+{
+    return clear_output_dir;
+}
+
+void PatchExtractorController::setClearOutputDir(bool value)
+{
+    if (clear_output_dir == value) return;
+
+    clear_output_dir = value;
+    emit clearOutputDirChanged();
 }
 
 QString PatchExtractorController::modName() const
@@ -173,13 +502,13 @@ QString PatchExtractorController::modCode() const
 
 void PatchExtractorController::setModCode(const QString& value)
 {
-    const QString trimmed = value.trimmed();
+    const QString sanitized = sanitizeModCode(value);
 
-    if (mod_code == trimmed) return;
+    if (mod_code == sanitized) return;
 
-    mod_code = trimmed;
+    mod_code = sanitized;
     emit modCodeChanged();
-    syncDefaultOutputDir();
+    syncOutputDir();
 }
 
 QString PatchExtractorController::author() const
@@ -256,6 +585,36 @@ int PatchExtractorController::fontSize() const
     return font_size;
 }
 
+int PatchExtractorController::windowWidth() const
+{
+    return window_width;
+}
+
+void PatchExtractorController::setWindowWidth(int width)
+{
+    const int clamped = std::max(660, width);
+
+    if (window_width == clamped) return;
+
+    window_width = clamped;
+    emit windowSizeChanged();
+}
+
+int PatchExtractorController::windowHeight() const
+{
+    return window_height;
+}
+
+void PatchExtractorController::setWindowHeight(int height)
+{
+    const int clamped = std::max(620, height);
+
+    if (window_height == clamped) return;
+
+    window_height = clamped;
+    emit windowSizeChanged();
+}
+
 PatchExtractorModel* PatchExtractorController::diffModel()
 {
     return &diff_model;
@@ -263,8 +622,20 @@ PatchExtractorModel* PatchExtractorController::diffModel()
 
 QString PatchExtractorController::browseDirectory(const QString& title, const QString& initial_dir)
 {
-    const QString start_dir = !initial_dir.isEmpty() && QDir(initial_dir).exists()
-                                  ? initial_dir
+    QString candidate = initial_dir;
+
+    if (!candidate.isEmpty() && !QDir(candidate).exists())
+    {
+        const QString stripped = stripModCodeSuffix(candidate);
+
+        if (!stripped.isEmpty() && QDir(stripped).exists())
+        {
+            candidate = stripped;
+        }
+    }
+
+    const QString start_dir = !candidate.isEmpty() && QDir(candidate).exists()
+                                  ? candidate
                                   : (!original_dir.isEmpty() ? original_dir : QDir::homePath());
     const QString selected
         = QFileDialog::getExistingDirectory(nullptr, title, start_dir, QFileDialog::ShowDirsOnly);
@@ -272,17 +643,60 @@ QString PatchExtractorController::browseDirectory(const QString& title, const QS
     return selected.isEmpty() ? QString() : QDir::cleanPath(selected);
 }
 
-void PatchExtractorController::syncDefaultOutputDir()
+bool PatchExtractorController::isValidDirectoryPath(const QString& path,
+                                                    bool allow_mod_code_placeholder) const
 {
-    if (output_dir_customized || original_dir.isEmpty()) return;
+    return validateDirectoryPath(path, allow_mod_code_placeholder);
+}
+
+QString PatchExtractorController::stripModCodeSuffix(const QString& dir) const
+{
+    QString cleaned = QDir::cleanPath(dir.trimmed());
+
+    if (cleaned.isEmpty()) return {};
+
+    const QString placeholder = QStringLiteral("/<mod_code>");
+
+    if (cleaned.endsWith(placeholder, Qt::CaseInsensitive))
+    {
+        cleaned.chop(placeholder.size());
+        return QDir::cleanPath(cleaned);
+    }
+
+    if (!mod_code.isEmpty())
+    {
+        const QString suffix = QStringLiteral("/") + mod_code;
+
+        if (cleaned.endsWith(suffix, Qt::CaseInsensitive))
+        {
+            cleaned.chop(suffix.size());
+            return QDir::cleanPath(cleaned);
+        }
+    }
+
+    return cleaned;
+}
+
+QString PatchExtractorController::resolvedOutputDir() const
+{
+    if (output_base_dir.isEmpty()) return {};
 
     const QString folder_name = mod_code.isEmpty() ? QStringLiteral("<mod_code>") : mod_code;
-    const QString suggested
-        = QDir::cleanPath(original_dir + QStringLiteral("/nemesis_engine/mods/") + folder_name);
+    return QDir::cleanPath(output_base_dir + QStringLiteral("/") + folder_name);
+}
 
-    if (output_dir != suggested)
+void PatchExtractorController::syncOutputDir()
+{
+    if (!output_dir_customized && !original_dir.isEmpty())
     {
-        output_dir = suggested;
+        output_base_dir = QDir::cleanPath(original_dir + QStringLiteral("/nemesis_engine/mods"));
+    }
+
+    const QString updated = resolvedOutputDir();
+
+    if (output_dir != updated)
+    {
+        output_dir = updated;
         emit outputDirChanged();
     }
 }
@@ -411,7 +825,9 @@ void PatchExtractorController::startScan()
         }
 
         const QString display_rel = toDisplayRelPath(rel);
-        const uint64_t id         = diff_model.addLoadingEntry(display_rel, orig_file, mod_file, rel);
+        const bool initial_checked = saved_checked_states.value(display_rel, true);
+        const uint64_t id
+            = diff_model.addLoadingEntry(display_rel, orig_file, mod_file, rel, initial_checked);
         pairs.push_back({id, display_rel, std::move(orig_file), std::move(mod_file)});
     }
 
@@ -541,15 +957,17 @@ void PatchExtractorController::extractPatches()
 
     if (!isValidModCode(mod_code))
     {
-        appendLog(QStringLiteral("Error: Enter a valid Mod Code (no spaces or path characters) in Patch Info before extracting."));
-        emit extractionFinished(false, QStringLiteral("Invalid or empty Mod Code."));
+        appendLog(QStringLiteral("Error: Enter a valid alphanumeric Mod Code (minimum 4 characters) in Patch Info before extracting."));
+        emit extractionFinished(false, QStringLiteral("Mod Code must be at least 4 alphanumeric characters."));
         return;
     }
 
-    if (output_dir.isEmpty() || output_dir.contains(QStringLiteral("<mod_code>")))
+    QString path_err;
+
+    if (!validateDirectoryPath(output_dir, false, &path_err))
     {
-        appendLog(QStringLiteral("Error: Select a valid Output Directory."));
-        emit extractionFinished(false, QStringLiteral("Invalid Output Directory."));
+        appendLog(QStringLiteral("Error: Invalid Output Directory — %1").arg(path_err));
+        emit extractionFinished(false, QStringLiteral("Invalid Output Directory: %1").arg(path_err));
         return;
     }
 
@@ -566,23 +984,71 @@ void PatchExtractorController::extractPatches()
     setExtractProgress(0.0);
     setStatusText(QStringLiteral("Extracting %1 patch set(s)...").arg(selected.size()));
 
-    const std::filesystem::path out_root = toFsPath(output_dir);
-    const std::string target_mod_code    = mod_code.toUtf8().toStdString();
-    const std::string info_name          = mod_name.isEmpty() ? target_mod_code : mod_name.toUtf8().toStdString();
-    const std::string info_author        = mod_author.toUtf8().toStdString();
-    const std::string info_site          = mod_site.toUtf8().toStdString();
-    const std::string info_auto          = mod_auto_ref.toUtf8().toStdString();
+    const std::filesystem::path out_root  = toFsPath(output_dir);
+    const std::filesystem::path orig_root = toFsPath(original_dir);
+    const std::filesystem::path mod_root  = toFsPath(modified_dir);
+    const bool should_clear_output        = clear_output_dir;
+    const std::string target_mod_code     = mod_code.toUtf8().toStdString();
+    const std::string info_name           = mod_name.isEmpty() ? target_mod_code : mod_name.toUtf8().toStdString();
+    const std::string info_author         = mod_author.toUtf8().toStdString();
+    const std::string info_site           = mod_site.toUtf8().toStdString();
+    const std::string info_auto           = mod_auto_ref.toUtf8().toStdString();
+
+    if (should_clear_output)
+    {
+        std::error_code ec;
+        const auto canon_out  = std::filesystem::weakly_canonical(out_root, ec);
+        const auto canon_orig = std::filesystem::weakly_canonical(orig_root, ec);
+        const auto canon_mod  = std::filesystem::weakly_canonical(mod_root, ec);
+
+        if (canon_out.empty() || canon_out == canon_out.root_path() || canon_out == canon_orig
+            || canon_out == canon_mod)
+        {
+            setExtracting(false);
+            setStatusText(QStringLiteral("Extraction blocked"));
+            appendLog(QStringLiteral("Error: Refusing to clear Output Directory because it is a root path or matches Original/Modified Dir."));
+            emit extractionFinished(false, QStringLiteral("Unsafe Output Directory for clearing."));
+            return;
+        }
+    }
 
     appendLog(QStringLiteral("Extracting %1 Havok file(s) to %2...").arg(selected.size()).arg(output_dir));
 
     worker_pool.start(
-        [this, selected = std::move(selected), out_root, target_mod_code, info_name, info_author, info_site, info_auto]()
+        [this,
+         selected = std::move(selected),
+         out_root,
+         should_clear_output,
+         target_mod_code,
+         info_name,
+         info_author,
+         info_site,
+         info_auto]()
         {
             if (shutting_down.load()) return;
 
             try
             {
-                std::filesystem::create_directories(out_root);
+                if (should_clear_output && std::filesystem::exists(out_root))
+                {
+                    for (const auto& item : std::filesystem::directory_iterator(out_root))
+                    {
+                        std::filesystem::remove_all(item.path());
+                    }
+
+                    QMetaObject::invokeMethod(
+                        this,
+                        [this]() { appendLog(QStringLiteral("Cleared existing files in Output Directory.")); },
+                        Qt::QueuedConnection);
+                }
+
+                std::error_code dir_ec;
+                std::filesystem::create_directories(out_root, dir_ec);
+
+                if (dir_ec)
+                {
+                    throw std::runtime_error("Failed to create output directory: " + dir_ec.message());
+                }
 
                 const size_t total = selected.size();
                 size_t written_patches = 0;
@@ -605,6 +1071,13 @@ void PatchExtractorController::extractPatches()
 
                     const std::filesystem::path target_subdir
                         = out_root / entry.rel_fs_path.parent_path() / entry.rel_fs_path.stem();
+                    std::filesystem::create_directories(target_subdir, dir_ec);
+
+                    if (dir_ec)
+                    {
+                        throw std::runtime_error("Failed to create patch directory: " + dir_ec.message());
+                    }
+
                     delta->Save(target_subdir);
                     written_patches += delta->GetPatches().size();
 

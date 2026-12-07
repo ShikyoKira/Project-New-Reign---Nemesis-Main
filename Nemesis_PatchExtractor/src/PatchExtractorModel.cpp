@@ -63,6 +63,7 @@ void PatchExtractorModel::setChecked(int row, bool checked)
     entry.checked  = checked;
     QModelIndex ix = index(row);
     emit dataChanged(ix, ix, {CheckedRole});
+    emit checkedStateChanged(entry.relative_path, checked);
 }
 
 void PatchExtractorModel::clear()
@@ -78,7 +79,8 @@ void PatchExtractorModel::clear()
 uint64_t PatchExtractorModel::addLoadingEntry(const QString& relative_path,
                                               const std::filesystem::path& orig_path,
                                               const std::filesystem::path& mod_path,
-                                              const std::filesystem::path& rel_fs_path)
+                                              const std::filesystem::path& rel_fs_path,
+                                              bool initial_checked)
 {
     const int row = static_cast<int>(entries.size());
     beginInsertRows(QModelIndex(), row, row);
@@ -89,7 +91,7 @@ uint64_t PatchExtractorModel::addLoadingEntry(const QString& relative_path,
     entry.orig_path     = orig_path;
     entry.mod_path      = mod_path;
     entry.rel_fs_path   = rel_fs_path;
-    entry.checked       = true;
+    entry.checked       = initial_checked;
     entry.loading       = true;
     entries.push_back(std::move(entry));
 
@@ -143,6 +145,11 @@ void PatchExtractorModel::failEntry(uint64_t id, const QString& error_message)
 
     QModelIndex ix = index(row);
     emit dataChanged(ix, ix, {LoadingRole, CheckedRole, ErrorMessageRole});
+}
+
+const std::vector<PatchFileEntry>& PatchExtractorModel::allEntries() const
+{
+    return entries;
 }
 
 std::vector<PatchFileEntry> PatchExtractorModel::checkedEntries() const
