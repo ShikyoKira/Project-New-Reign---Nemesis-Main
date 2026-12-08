@@ -24,7 +24,7 @@ std::string nemesis::VariableIdStatement::GetValue(nemesis::CompileState& state)
     std::string component = GetComponentValue(state);
     std::string out;
 
-    if (state.TryGetVariableID(component, out)) return out;
+    if (state.TryGetVariableID(component, out)) return "$@VariableID[" + component + "]$";
 
     throw nemesis::StatementException("Invalid Value: Variable id not found (Name: " + component
                                       + ", Line: " + std::to_string(LineNum)

@@ -13,8 +13,9 @@
 #include "Logger.h"
 #include "NemesisInfo.h"
 
+#include "Serialize/NemxDeserializer.h"
 #include "Serialize/PackfileSerializer.h"
-#include "Serialize/XmlDeserializer.h"
+#include "Serialize/XmlSerializer.h"
 
 #include "Havok/hkPackfile.h"
 
@@ -156,6 +157,8 @@ std::future<void> nemesis::HkxFile::CompileToHkx(const std::string& hash,
     std::error_code rm_ec;
     std::filesystem::remove(hkx_path, rm_ec);
 
+    bool output_xml = NemesisInfo::IsXmlOutput();
+
     return std::async(
         [hash,
          hkx_path,
@@ -163,23 +166,23 @@ std::future<void> nemesis::HkxFile::CompileToHkx(const std::string& hash,
          platform,
          version,
          include_xml,
+         output_xml,
          &state,
          modded_lines,
          callback,
          is_default_cache]()
         {
-            std::filesystem::path xml_path = hkx_path;
-            xml_path.replace_extension(".xml");
-
-            if (include_xml)
+            if (include_xml && !output_xml)
             {
-                std::ofstream file(xml_path);
+                std::filesystem::path nemx_path = hkx_path;
+                nemx_path.replace_extension(".nemx");
+                std::ofstream file(nemx_path);
 
                 if (!file.is_open())
                 {
                     std::error_code ec(errno, std::system_category());
                     throw nemesis::NObjectException("Failed to open file: \""
-                                                    + nemesis::to_utf8_string(xml_path)
+                                                    + nemesis::to_utf8_string(nemx_path)
                                                     + "\"\nMessage: " + ec.message());
                 }
 
@@ -191,9 +194,18 @@ std::future<void> nemesis::HkxFile::CompileToHkx(const std::string& hash,
 
             try
             {
-                nemesis::XmlDeserializer des;
+                nemesis::NemxDeserializer des;
                 des.LoadXml(contents);
                 auto packfile = des.Deserialize();
+
+                if (include_xml && output_xml)
+                {
+                    std::filesystem::path xml_path = hkx_path;
+                    xml_path.replace_extension(".xml");
+                    nemesis::XmlSerializer xml_ser(version);
+                    xml_ser.Serialize(packfile);
+                    xml_ser.Save(xml_path);
+                }
 
                 ser.Serialize(packfile);
                 ser.Save(hkx_path);

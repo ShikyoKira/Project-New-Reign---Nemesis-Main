@@ -789,9 +789,46 @@ const std::string& nemesis::CompileState::GetAttributeID(const std::string& name
     throw std::runtime_error("Attribute id not found (Name: " + name + ")");
 }
 
+bool nemesis::CompileState::TryGetAttributeName(const std::string& id, std::string& out) const
+{
+    auto itr = AttributeNameMap.find(id);
+
+    if (itr != AttributeNameMap.end())
+    {
+        out = itr->second;
+        return true;
+    }
+
+    return false;
+}
+
+const std::string& nemesis::CompileState::GetAttributeName(const std::string& id) const
+{
+    auto itr = AttributeNameMap.find(id);
+
+    if (itr != AttributeNameMap.end()) return itr->second;
+
+    throw std::runtime_error("Attribute name not found (Id: " + id + ")");
+}
+
 const std::string& nemesis::CompileState::AddAttributeName(const std::string& name)
 {
-    return AttributeMap[name] = std::to_string(AttributeMap.size());
+    std::string id            = std::to_string(AttributeMap.size());
+    AttributeNameMap[id]      = name;
+    return AttributeMap[name] = id;
+}
+
+bool nemesis::CompileState::TryGetPropertyID(const std::string& name, std::string& out) const
+{
+    auto itr = PropertyMap.find(name);
+
+    if (itr != PropertyMap.end())
+    {
+        out = itr->second;
+        return true;
+    }
+
+    return false;
 }
 
 const std::string& nemesis::CompileState::GetPropertyID(const std::string& name) const
@@ -800,12 +837,36 @@ const std::string& nemesis::CompileState::GetPropertyID(const std::string& name)
 
     if (itr != PropertyMap.end()) return itr->second;
 
-    throw std::runtime_error("Property id not found (name: " + name + ")");
+    throw std::runtime_error("Property id not found (Name: " + name + ")");
+}
+
+bool nemesis::CompileState::TryGetPropertyName(const std::string& id, std::string& out) const
+{
+    auto itr = PropertyNameMap.find(id);
+
+    if (itr != PropertyNameMap.end())
+    {
+        out = itr->second;
+        return true;
+    }
+
+    return false;
+}
+
+const std::string& nemesis::CompileState::GetPropertyName(const std::string& id) const
+{
+    auto itr = PropertyNameMap.find(id);
+
+    if (itr != PropertyNameMap.end()) return itr->second;
+
+    throw std::runtime_error("Property name not found (Id: " + id + ")");
 }
 
 const std::string& nemesis::CompileState::AddPropertyName(const std::string& name)
 {
-    return PropertyMap[name] = std::to_string(PropertyMap.size());
+    std::string id           = std::to_string(PropertyMap.size());
+    PropertyNameMap[id]      = name;
+    return PropertyMap[name] = id;
 }
 
 bool nemesis::CompileState::TryGetAnimationOrder(const std::string& name, size_t& value) const

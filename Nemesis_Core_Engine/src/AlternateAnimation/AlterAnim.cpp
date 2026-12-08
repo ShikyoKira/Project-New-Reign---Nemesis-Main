@@ -62,9 +62,8 @@ VecStr nemesis::AlterAnim::CompileAsXml(
     lines.emplace_back("\t\t\t<hkparam name=\"bindings\" numelements=\"1\">");
     lines.emplace_back("\t\t\t\t<hkobject>");
     lines.emplace_back("\t\t\t\t\t<hkparam name=\"memberPath\">selectedGeneratorIndex</hkparam>");
-    lines.emplace_back("\t\t\t\t\t<hkparam name=\"variableIndex\">"
-                       + state.GetVariableID(Group.GetVariableName())
-                       + "</hkparam>");
+    lines.emplace_back("\t\t\t\t\t<hkparam name=\"variableIndex\">$@VariableID["
+                       + Group.GetVariableName() + "]$</hkparam>");
     lines.emplace_back("\t\t\t\t\t<hkparam name=\"bitIndex\">-1</hkparam>");
     lines.emplace_back("\t\t\t\t\t<hkparam name=\"bindingType\">BINDING_TYPE_VARIABLE</hkparam>");
     lines.emplace_back("\t\t\t\t</hkobject>");

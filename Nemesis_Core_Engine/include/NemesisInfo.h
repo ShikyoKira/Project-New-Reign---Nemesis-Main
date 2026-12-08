@@ -22,6 +22,7 @@ private:
     bool is_async           = true;
     bool is_preload         = false;
     bool is_debug           = false;
+    bool is_xml_output      = false;
     bool is_progress_active = false;
     bool is_json_output     = false;
     bool is_no_cache        = false;
@@ -55,6 +56,8 @@ public:
     static bool IsAsync();
     static bool IsPreload();
     static bool IsDebug();
+    static bool IsXmlOutput();
+    static bool IsXmlOutput(bool enabled);
     static bool IsProgressIndicatorActive();
     static bool IsJsonOutput();
     static bool IsJsonOutput(bool enabled);

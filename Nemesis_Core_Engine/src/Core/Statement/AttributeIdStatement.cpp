@@ -24,7 +24,7 @@ std::string nemesis::AttributeIdStatement::GetValue(nemesis::CompileState& state
     std::string component = GetComponentValue(state);
     std::string out;
 
-    if (state.TryGetAttributeID(component, out)) return out;
+    if (state.TryGetAttributeID(component, out)) return "$@AttributeID[" + component + "]$";
 
     throw nemesis::StatementException("Invalid Value: Attribute id not found (Name: " + component
                                       + ", Line: " + std::to_string(LineNum)

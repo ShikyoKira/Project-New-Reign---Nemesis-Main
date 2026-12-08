@@ -185,7 +185,7 @@ bool nemesis::HkxNode::TryInjectEventNames(DeqNstr& lines,
 
         std::string id = match.str(1);
 
-        if (id == "-1") continue;
+        if (id == "-1" || id.starts_with("$@EventID")) continue;
 
         std::string name;
 
@@ -209,6 +209,7 @@ bool nemesis::HkxNode::TryInjectVariableNames(DeqNstr& lines,
     if (ClassName != "hkbVariableBindingSet") return false;
 
     static const std::regex var_param_rgx("^.*<hkparam name=\"variableIndex\">([^<]+)</hkparam>.*$");
+    static const std::regex binding_type_rgx("^.*<hkparam name=\"bindingType\">([^<]+)</hkparam>.*$");
 
     for (size_t i = start_pos; i < lines.size(); ++i)
     {
@@ -224,13 +225,51 @@ bool nemesis::HkxNode::TryInjectVariableNames(DeqNstr& lines,
 
         if (id == "-1") continue;
 
+        bool is_property_binding = false;
+
+        for (size_t j = i + 1; j < lines.size(); ++j)
+        {
+            auto& next_line = lines[j];
+
+            if (next_line.find("</hkobject>") != NOT_FOUND) break;
+
+            if (next_line.find("<hkparam name=\"bindingType\">") == NOT_FOUND) continue;
+
+            std::smatch type_match;
+
+            if (std::regex_match(next_line.ToString(), type_match, binding_type_rgx))
+            {
+                is_property_binding = (type_match.str(1) == "BINDING_TYPE_CHARACTER_PROPERTY");
+            }
+
+            break;
+        }
+
         std::string name;
 
-        if (!state.TryGetVariableName(id, name))
+        if (is_property_binding)
         {
-            throw nemesis::NObjectException("Invalid Value: Variable name not found (Id: " + id
-                                            + ", Line: " + std::to_string(line.GetLineNumber()) + ", File: "
-                                            + nemesis::to_utf8_string(line.GetFilePath()) + ") ");
+            if (id.starts_with("$@PropertyID")) break;
+
+            if (!state.TryGetPropertyName(id, name))
+            {
+                throw nemesis::NObjectException("Invalid Value: Property name not found (Id: " + id
+                                                + ", Line: " + std::to_string(line.GetLineNumber())
+                                                + ", File: " + nemesis::to_utf8_string(line.GetFilePath())
+                                                + ") ");
+            }
+        }
+        else
+        {
+            if (id.starts_with("$@VariableID")) break;
+
+            if (!state.TryGetVariableName(id, name))
+            {
+                throw nemesis::NObjectException("Invalid Value: Variable name not found (Id: " + id
+                                                + ", Line: " + std::to_string(line.GetLineNumber())
+                                                + ", File: " + nemesis::to_utf8_string(line.GetFilePath())
+                                                + ") ");
+            }
         }
 
         line += "\t\t\t<!-- " + name + " -->";

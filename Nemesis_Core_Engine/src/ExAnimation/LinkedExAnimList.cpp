@@ -21,8 +21,8 @@ void nemesis::LinkedExAnimList::CompileAsXmlTo(
     lines.emplace_back("\t\t\t<hkparam name=\"bindings\" numelements=\"1\">");
     lines.emplace_back("\t\t\t\t<hkobject>");
     lines.emplace_back("\t\t\t\t\t<hkparam name=\"memberPath\">selectedGeneratorIndex</hkparam>");
-    lines.emplace_back("\t\t\t\t\t<hkparam name=\"variableIndex\">" + state.GetVariableID(Config->Variable)
-                       + "</hkparam>");
+    lines.emplace_back("\t\t\t\t\t<hkparam name=\"variableIndex\">$@VariableID[" + Config->Variable
+                       + "]$</hkparam>");
     lines.emplace_back("\t\t\t\t\t<hkparam name=\"bitIndex\">-1</hkparam>");
     lines.emplace_back("\t\t\t\t\t<hkparam name=\"bindingType\">BINDING_TYPE_VARIABLE</hkparam>");
     lines.emplace_back("\t\t\t\t</hkobject>");

@@ -20,5 +20,11 @@ nemesis::PropertyIdStatement::PropertyIdStatement(const std::string& expression,
 std::string nemesis::PropertyIdStatement::GetValue(nemesis::CompileState& state) const
 {
     std::string component = GetComponentValue(state);
-    return state.GetPropertyID(component);
+    std::string out;
+
+    if (state.TryGetPropertyID(component, out)) return "$@PropertyID[" + component + "]$";
+
+    throw nemesis::StatementException("Invalid Value: Property id not found (Name: " + component
+                                      + ", Line: " + std::to_string(LineNum)
+                                      + ", File: " + nemesis::to_utf8_string(FilePath) + ") ");
 }

@@ -57,7 +57,9 @@ namespace nemesis
         UMap<std::string, std::string> VariableMap;
         UMap<std::string, std::string> VariableNameMap;
         UMap<std::string, std::string> AttributeMap;
+        UMap<std::string, std::string> AttributeNameMap;
         UMap<std::string, std::string> PropertyMap;
+        UMap<std::string, std::string> PropertyNameMap;
         UMap<std::string, std::string> StateMap;
         UMap<std::string, size_t> AnimationOrderMap;
 
@@ -194,9 +196,14 @@ namespace nemesis
         
         bool TryGetAttributeID(const std::string& name, std::string& out) const;
         const std::string& GetAttributeID(const std::string& name) const;
+        bool TryGetAttributeName(const std::string& id, std::string& out) const;
+        const std::string& GetAttributeName(const std::string& id) const;
         const std::string& AddAttributeName(const std::string& name);
 
+        bool TryGetPropertyID(const std::string& name, std::string& out) const;
         const std::string& GetPropertyID(const std::string& name) const;
+        bool TryGetPropertyName(const std::string& id, std::string& out) const;
+        const std::string& GetPropertyName(const std::string& id) const;
         const std::string& AddPropertyName(const std::string& name);
 
         bool TryGetAnimationOrder(const std::string& name, size_t& value) const;

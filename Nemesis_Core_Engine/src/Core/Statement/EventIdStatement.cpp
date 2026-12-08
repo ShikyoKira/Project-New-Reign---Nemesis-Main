@@ -24,7 +24,7 @@ std::string nemesis::EventIdStatement::GetValue(nemesis::CompileState& state) co
     std::string component = GetComponentValue(state);
     std::string out;
 
-    if (state.TryGetEventID(component, out)) return out;
+    if (state.TryGetEventID(component, out)) return "$@EventID[" + component + "]$";
 
     throw nemesis::StatementException("Invalid Value: Event id not found (Name: " + component
                                       + ", Line: " + std::to_string(LineNum)

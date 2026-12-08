@@ -45,7 +45,8 @@ void NemesisInfo::PrintHelp(const std::filesystem::path& exe_path)
            "     -d      Skyrim data directory\n"
            "     -o      Output directory. Skyrim data directory is the default value (optional)\n"
            "     -pi     Output progress indicator (optional)\n"
-           "     -db     Toggle debug mode (optional)\n"
+           "     -db     Toggle debug mode; outputs .nemx alongside .hkx (optional)\n"
+           "     -xml    With -db, output resolved .xml instead of .nemx (optional)\n"
            "     -m      List of active mod codes. Must be the last. Priority order starts from lowest "
            "(left) "
            "to highest (right)\n"
@@ -124,6 +125,12 @@ int NemesisInfo::Setup(int argc, path_char* argv[], VecStr& mods)
         if (nemesis::iequals(arg, LITERAL_PATH("-db")))
         {
             instance->is_debug = true;
+            continue;
+        }
+
+        if (nemesis::iequals(arg, LITERAL_PATH("-xml")))
+        {
+            instance->is_xml_output = true;
             continue;
         }
 
@@ -356,6 +363,16 @@ bool NemesisInfo::IsPreload()
 bool NemesisInfo::IsDebug()
 {
     return instance->is_debug;
+}
+
+bool NemesisInfo::IsXmlOutput()
+{
+    return instance->is_xml_output;
+}
+
+bool NemesisInfo::IsXmlOutput(bool enabled)
+{
+    return instance->is_xml_output = enabled;
 }
 
 bool NemesisInfo::IsProgressIndicatorActive()
