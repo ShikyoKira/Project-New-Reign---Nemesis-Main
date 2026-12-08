@@ -7,7 +7,7 @@ import QtQuick.Window
 Window {
     id: window
     visible: true
-    title: "Nemesis Unlimited Behavior Engine"
+    title: "Nemesis Patch Extractor"
     flags: Qt.FramelessWindowHint | Qt.Window
     color: "transparent"
 
@@ -100,7 +100,7 @@ Window {
                     leftMargin: -800
                 }
 
-                source: "qrc:/resources/logo-text.png"
+                source: "qrc:/resources/logo-x-text.png"
                 fillMode: Image.PreserveAspectFit
                 opacity: 1
             }
@@ -393,13 +393,11 @@ Window {
 
                     delegate: Rectangle {
                         required property var modelData
-                        readonly property bool pathValid: extractor[modelData.prop] === ""
-                            || extractor.isValidDirectoryPath(extractor[modelData.prop], modelData.prop === "outputDir")
 
                         Layout.fillWidth: true
                         height: Math.max(34, window.fontSize + 20)
                         radius: 8
-                        border.color: pathValid ? "#18FFFFFF" : "#CCF6A5A5"
+                        border.color: "#18FFFFFF"
                         border.width: 1
 
                         gradient: Gradient {
@@ -432,18 +430,13 @@ Window {
                                 font.pixelSize: window.fontSize
                                 verticalAlignment: TextInput.AlignVCenter
                                 selectByMouse: true
-                                validator: RegularExpressionValidator {
-                                    regularExpression: modelData.prop === "outputDir"
-                                                       ? /^[^*?"|]*$/
-                                                       : /^[^*?"<>|]*$/
-                                }
                                 background: Item {}
 
                                 onEditingFinished: {
                                     extractor[modelData.prop] = text;
                                 }
                             }
-
+                            
                             Rectangle {
                                 id: clearOutputChip
                                 visible: modelData.prop === "outputDir"

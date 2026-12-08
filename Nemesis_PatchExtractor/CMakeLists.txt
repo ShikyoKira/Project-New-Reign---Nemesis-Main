@@ -33,8 +33,8 @@ set_source_files_properties(
     PROPERTIES QT_RESOURCE_ALIAS "resources/exit-button.png"
 )
 set_source_files_properties(
-    "${NEMESIS_APP_DIR}/resources/logo-text.png"
-    PROPERTIES QT_RESOURCE_ALIAS "resources/logo-text.png"
+    "${NEMESIS_APP_DIR}/resources/logo-x-text.png"
+    PROPERTIES QT_RESOURCE_ALIAS "resources/logo-x-text.png"
 )
 set_source_files_properties(
     "${NEMESIS_APP_DIR}/resources/logo.png"
@@ -56,7 +56,7 @@ qt_add_resources(${PROJECT_NAME} "PatchExtractorResources"
     PREFIX "/"
     FILES
         "${NEMESIS_APP_DIR}/resources/exit-button.png"
-        "${NEMESIS_APP_DIR}/resources/logo-text.png"
+        "${NEMESIS_APP_DIR}/resources/logo-x-text.png"
         "${NEMESIS_APP_DIR}/resources/logo.png"
         "${NEMESIS_APP_DIR}/resources/icon.png"
 )
@@ -75,6 +75,7 @@ qt_add_qml_module(${PROJECT_NAME}
 )
 
 set_target_properties(${PROJECT_NAME} PROPERTIES
+    OUTPUT_NAME "NemesisX"
     MACOSX_BUNDLE_BUNDLE_VERSION ${PROJECT_VERSION}
     MACOSX_BUNDLE_SHORT_VERSION_STRING ${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}
     MACOSX_BUNDLE_ICON "${NEMESIS_APP_DIR}/resources/icon.icns"
@@ -152,6 +153,4 @@ elseif(UNIX AND NOT APPLE)
     install(FILES "${CMAKE_CURRENT_BINARY_DIR}/resources/app.desktop"
         DESTINATION "${CMAKE_INSTALL_DATADIR}"
     )
-
-    set_target_properties(${PROJECT_NAME} PROPERTIES OUTPUT_NAME NemesisPatchExtractor)
 endif()
