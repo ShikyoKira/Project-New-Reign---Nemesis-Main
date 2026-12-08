@@ -7,40 +7,101 @@ Nemesis Unlimited Behavior Engine is an open-source, multithreaded Skyrim animat
 ## Features
 
 - **Extensible Animation Templates:** Create new animation classes/templates or modify existing ones using Nemesis Extended XML (`.nemx`) macros and expressions.
-- **Fast Multithreaded Compilation:** Compiles behavior, character, animation data, and animation set data files asynchronously in seconds.
-- **Built-in Havok Compiler & Patch Generator (`Nemesis_Havok`):** Directly compiles/decompiles Havok packfiles (`.hkx` ↔ `.xml`) across multiple platforms (`win32`, `amd64`, `ps3`, `ps4`, `xb360`) and Havok versions (`hk_660` through `hk_2014.1.0-r1`), and generates behavior patches (`-t:xpatch`) directly from original and modified `.hkx`/`.xml` files.
+- **Fast Multithreaded Compilation:** Compiles behavior, character, animation data, and animation set data files asynchronously in seconds with incremental caching.
+- **Built-in Havok Compiler & Patch Generator (`Nemesis_Havok`):** Directly compiles/decompiles Havok packfiles (`.hkx` ↔ `.xml` ↔ `.nemx`) across multiple platforms (`win32`, `amd64`, `ps3`, `ps4`, `xb360`) and Havok versions (`hk_660` through `hk_2014.1.0-r1`), and generates behavior patches (`-t:xpatch`) directly from original and modified `.hkx`/`.xml`/`.nemx` files.
+- **Standalone Patch Extractor GUI (`NemesisX`):** Qt 6 Quick / QML desktop tool for mod authors to compare original vs. modified behavior directories and asynchronously extract `.nemx` patches and `info.ini` metadata.
 - **ExAnimation / Alternate Animations & Custom Behaviors:** Full support for custom behaviors, Exclusive/Alternate Animations, and independent male/female animation counting.
-- **Python 3.12 Scripting:** Supports pre-run and post-run Python hooks (`scripts/start` and `scripts/end`).
-- **Behavior Priority & Diagnostics:** Mod priority ordering, staging output directory support, detailed error attribution (mod author / template author / engine), and CLI automation.
-- **Modern Qt 6 / QML UI (`Nemesis_App`):** Cross-platform desktop launcher with shader-backed UI components.
+- **Python 3.12 Scripting:** Supports pre-run and post-run Python hooks (`scripts/start` and `scripts/end`), initialized lazily only when scripts are present.
+- **Behavior Priority & Diagnostics:** Mod priority ordering, staging output directory support, structured NDJSON IPC (`-json`), detailed error attribution (mod author / template author / engine), and CLI automation.
+- **Modern Qt 6 / QML Launcher (`Nemesis`):** Cross-platform desktop launcher with shader-backed UI, backdrop blur, and background engine preloading.
+
+---
+
+## System Workflow
+
+```mermaid
+flowchart TD
+    subgraph Authoring["1. Mod Authoring and Base Setup"]
+        VanillaHKX["Vanilla .hkx Behavior Files"]
+        ModdedHKX["Modified .hkx / .xml / .nemx Files"]
+
+        VanillaHKX -->|"-t:nemx"| HavokBase["Nemesis_Havok"]
+        HavokBase --> BaseNemx["Base .nemx Behaviors\n(Data/meshes/...)"]
+
+        VanillaHKX --> Extractor["NemesisX (GUI) or\nNemesis_Havok (-t:xpatch)"]
+        ModdedHKX --> Extractor
+        Extractor --> ModPatches["Mod .nemx Patches + info.ini\n(mods/mod_code/)"]
+    end
+
+    subgraph Runtime["2. Behavior Generation (User Runtime)"]
+        Launcher["Nemesis (GUI Launcher)\nPreload + NDJSON IPC"]
+        CLI["Direct CLI Invocation"]
+        Assets["Runtime Assets\n(alternate_animations, behavior_templates, languages)"]
+        AnimReqs["FNIS / Nemesis Animation Lists\nand ExAnimations"]
+        PyStart["scripts/start/*.py (Optional)"]
+        PyEnd["scripts/end/*.py (Optional)"]
+
+        Launcher --> Engine["Nemesis_Engine"]
+        CLI --> Engine
+        BaseNemx --> Engine
+        ModPatches --> Engine
+        Assets --> Engine
+        AnimReqs --> Engine
+        PyStart -.->|"Lazy Python 3.12"| Engine
+
+        Engine --> Merge["Priority Patching and Template Expansion\n(Emits .nemx with $@EventID$, $@VariableID$, ...)"]
+        Merge --> Compile["Nemesis_Havok_Lib (NemxDeserializer)\nMacro Resolution + Binary Packfile Compiler"]
+        Compile -.->|"Lazy Python 3.12"| PyEnd
+    end
+
+    subgraph Output["3. Generated Output (Data/ or Staging -o)"]
+        OutHKX["Compiled .hkx Behaviors and Characters"]
+        OutDebug["Debug .nemx (-db) or .xml (-db -xml via XmlSerializer)"]
+        OutAnimData["animationdatasinglefile.txt and\nanimationsetdatasinglefile.txt"]
+        OutPex["Scripts/Nemesis_aa2.pex"]
+    end
+
+    Compile --> OutHKX
+    Merge -.->|"-db"| OutDebug
+    Compile -.->|"-db -xml"| OutDebug
+    Compile --> OutAnimData
+    Compile --> OutPex
+```
 
 ---
 
 ## Project Structure
 
-The repository is organized into three CMake subprojects:
+The repository is organized into four CMake subprojects plus shared runtime assets and tooling:
 
-| Subproject | Executable | Description |
+| Path | Output | Description |
 | :--- | :--- | :--- |
-| **`Nemesis_App`** | `Nemesis_App` | Qt 6 Quick / QML desktop frontend for managing mod load order, settings, and launching the engine. |
+| **`Nemesis_App`** | `Nemesis` (`Nemesis.exe`) | Qt 6 Quick / QML desktop frontend for managing mod load order, settings, and launching the engine. |
+| **`Nemesis_PatchExtractor`** | `NemesisX` (`NemesisX.exe`) | Qt 6 Quick / QML desktop app for async `DeltaSerializer` `.nemx` patch extraction and `info.ini` generation. |
 | **`Nemesis_Core_Engine`** | `Nemesis_Engine` | Core behavior patching and compilation engine. Processes `.nemx` patches, animation templates, FNIS/Nemesis animation requests, ExAnimations, `AnimationDataSingleFile`, and `AnimationSetDataSingleFile`. |
-| **`Nemesis_Havok`** | `Nemesis_Havok` | Standalone Havok packfile compiler/decompiler (`.hkx` ↔ `.xml`) and graph-based behavior patch generator (`-t:xpatch`). Also linked as `Nemesis_Havok_Lib` by `Nemesis_Core_Engine`. |
+| **`Nemesis_Havok`** | `Nemesis_Havok` | Standalone Havok packfile compiler/decompiler (`.hkx` ↔ `.xml` ↔ `.nemx`) and graph-based behavior patch generator (`-t:xpatch`). Also linked as `Nemesis::Havok` by `Nemesis_Core_Engine` and `Nemesis_PatchExtractor`. |
+| **`assets/nemesis_engine`** | Runtime assets | Canonical static assets (`alternate_animations/`, `behavior_templates/`, `languages/`) synced into test/release deployments. |
+| **`cmake/SyncTestEnv.cmake`** | `sync_test_env` target | Cross-platform CMake script to sync built executables, Qt runtime files, and canonical assets into a local test environment. |
 
 ---
 
 ## Usage
 
 ### For Users (GUI)
-1. Launch **Nemesis Unlimited Behavior Engine** (`Nemesis_App`).
+1. Launch **Nemesis Unlimited Behavior Engine** (`Nemesis` / `Nemesis.exe`).
 2. Check the behavior mods you want to enable and set their priority order.
 3. Click **Launch Nemesis Behavior Engine** to generate behavior files.
 4. Launch Skyrim.
 
 - Video guide: [YouTube Tutorial](https://www.youtube.com/watch?v=mug-KFBwJTo)
 
+### For Mod Authors (Patch Extraction)
+- **GUI:** Launch `NemesisX` (`NemesisX.exe`), select your **Original** and **Modified** behavior directories, enter your mod metadata (`Mod Code`, `Mod Name`, `Author`), choose an **Output Directory**, and click **Extract Patches**.
+- **CLI:** Use `Nemesis_Havok -t:xpatch` (see below).
+
 ### Core Engine CLI (`Nemesis_Engine`)
 ```bash
-Nemesis_Engine -p win32 -v hk_2010.2.0-r1 \
+Nemesis_Engine -p amd64 -v hk_2010.2.0-r1 \
   -d "C:/Path/To/Skyrim/Data" \
   -o "C:/Path/To/Staging/Output" \
   -m tkuc nemesis bcbi
@@ -54,20 +115,26 @@ Nemesis_Engine -p win32 -v hk_2010.2.0-r1 \
 | `-o <path>` | Optional staging output directory (defaults to `-d`) |
 | `-m <mods...>` | Active mod codes, lowest priority (left) to highest (right). Must be last. |
 | `-pi` | Output progress indicator |
-| `-db` | Enable debug mode |
+| `-json` | Emit structured NDJSON events on `stdout` for GUI/IPC consumers |
+| `-nc` | Disable cache loading/saving (`nemesis.cache`) |
+| `-db` | Enable debug mode (writes `.nemx` alongside `.hkx`) |
+| `-xml` | With `-db`, write resolved `.xml` instead of `.nemx` |
 | `-s` | Run synchronously (for debugging) |
 | `-pr` | Preload core assets and read mod codes from `stdin` |
 | `-h` | Show help |
 
 ### Havok Compiler & Patch Generator CLI (`Nemesis_Havok`)
 
-**Compile or decompile `.hkx` / `.xml`:**
+**Compile or decompile `.hkx` / `.xml` / `.nemx`:**
 ```bash
-# XML -> Havok binary (Skyrim LE: win32, Skyrim SE/AE: amd64)
-Nemesis_Havok -t:amd64 -v:hk_2010.2.0-r1 input.xml output.hkx
+# XML or NEMX -> Havok binary (Skyrim LE: win32, Skyrim SE/AE: amd64)
+Nemesis_Havok -t:amd64 -v:hk_2010.2.0-r1 input.nemx output.hkx
 
 # Havok binary -> XML
 Nemesis_Havok -t:xml -v:hk_2010.2.0-r1 input.hkx output.xml
+
+# Havok binary -> Nemesis Extended XML (.nemx with symbolic macros)
+Nemesis_Havok -t:nemx -v:hk_2010.2.0-r1 input.hkx output.nemx
 ```
 
 **Generate a Nemesis behavior patch (`-t:xpatch`):**
@@ -78,8 +145,8 @@ Nemesis_Havok -t:xpatch -v:hk_2010.2.0-r1 original.hkx modified.hkx output_dir <
 # Batch directory mode
 Nemesis_Havok -t:xpatch -v:hk_2010.2.0-r1 vanilla_meshes/ mod_meshes/ output_dir <mod_code>
 ```
-- Accepts `.hkx` or `.xml` for either input (mixed `.hkx` + `.xml` supported).
-- Uses structural graph matching and Histogram diffing to emit `Nemesis_Core_Engine`-compatible `.nemx` patch files (with `#<mod_code>~<index>` new node IDs and symbolic `$@EventID[...]$` / `$@VariableID[...]$` / `$@AttributeID[...]$` / `$@PropertyID[...]$` references) into `<output_dir>`.
+- Accepts `.hkx`, `.xml`, or `.nemx` for either input (mixed formats supported).
+- Uses structural graph matching and Histogram diffing to emit `Nemesis_Core_Engine`-compatible `.nemx` patch files (with `#<mod_code>~<index>` new node IDs and symbolic `$@EventID[...]$` / `$@VariableID[...]$` / `$@AttributeID[...]$` / `$@PropertyID[...]$` macros) into `<output_dir>`.
 
 ---
 
@@ -88,13 +155,13 @@ Nemesis_Havok -t:xpatch -v:hk_2010.2.0-r1 vanilla_meshes/ mod_meshes/ output_dir
 ### Requirements
 - **C++23 compiler:** Clang / `clang-cl` or GCC with C++23 support
 - **CMake** `>= 3.20` and **Ninja**
-- **Qt 6.9+** (`Quick`, `ShaderTools`, `Multimedia`, `Widgets`) — required for `Nemesis_App`
+- **Qt 6.9+** (`Quick`, `ShaderTools`, `Multimedia`, `Widgets`) — required for `Nemesis_App` and `Nemesis_PatchExtractor`
 - **OpenSSL** (managed via [`vcpkg.json`](./vcpkg.json))
-- **Python 3.12.11** — automatically fetched and built on Windows via `FetchContent` ([`Nemesis_Core_Engine/Python.cmake`](./Nemesis_Core_Engine/Python.cmake)); on Linux, install Python 3.12.11 development headers
+- **Python 3.12** — automatically resolved (system Python, prebuilt NuGet on Windows Release, or `FetchContent` CPython build via [`Nemesis_Core_Engine/Python.cmake`](./Nemesis_Core_Engine/Python.cmake)); on Linux, install Python 3.12 development headers
 
-### Build Steps (Windows / Visual Studio + Ninja)
+### Build Steps (Windows / Linux)
 ```bash
-# Configure (using clang-cl + vcpkg toolchain)
+# Configure (example on Windows with clang-cl + Ninja)
 cmake -B out/build/x64-Release -G Ninja \
   -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_CXX_COMPILER=clang-cl
@@ -102,9 +169,16 @@ cmake -B out/build/x64-Release -G Ninja \
 # Build all targets
 cmake --build out/build/x64-Release
 
-# Or build a single target (e.g. Nemesis_Havok or Nemesis_Engine)
+# Or build a specific target
 cmake --build out/build/x64-Release --target Nemesis_Havok
+
+# Run unit tests
+ctest --test-dir out/build/x64-Release --output-on-failure
+
+# Sync freshly built binaries, Qt runtime, and canonical assets to a local test environment
+cmake --build out/build/x64-Release --target sync_test_env
 ```
+> Override the target test folder at configure time with `-DNEMESIS_TEST_ENV_DIR=/path/to/test_env`.
 
 > **Note:** On Windows with the 32-bit host `clang-cl.exe`, limit parallel jobs (e.g., `-j 2`) if you encounter out-of-memory errors during large parallel builds.
 
