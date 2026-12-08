@@ -1,0 +1,21 @@
+		<hkobject name="#0053" class="hkbVariableValueSet" signature="0x27812d8d">
+<!-- GOTO ^5^ -->
+<!-- FOREACH ^so_1^ -->
+	<!-- FOREACH ^so_1[][AV*]^ -->
+		<!-- IF ^@OnlyOnce[Variable_Value_{so_1[][@AnimationEvent]}]^ -->
+				<hkobject>
+					<hkparam name="value">0</hkparam>
+				</hkobject>
+		<!-- ENDIF -->
+	<!-- CLOSE -->
+	<!-- FOREACH ^so_2^ -->
+		<!-- FOREACH ^so_2[][AV*]^ -->
+			<!-- IF ^@OnlyOnce[Variable_Value_{so_2[][@AnimationEvent]}]^ -->
+				<hkobject>
+					<hkparam name="value">0</hkparam>
+				</hkobject>
+			<!-- ENDIF -->
+		<!-- CLOSE -->
+	<!-- CLOSE -->
+<!-- CLOSE -->
+<!-- GOTOEND -->

@@ -1,0 +1,9 @@
+<!-- IF ^@MotionData || @RotationData^ -->
+Nemesis_Furniture_$@ID$
+$@AnimationOrder[meshes\actors\character\Characters\DefaultMale.hkx][Animations\{@AnimationFilePath}]$
+1
+0
+0
+0
+
+<!-- ENDIF -->

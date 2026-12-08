@@ -1,0 +1,67 @@
+		<hkobject name="#0085" class="hkbBehaviorGraphData" signature="0x95aca5d">
+<!-- GOTO ^607^ -->
+<!-- FOREACH ^fu_1^ -->
+	<!-- FOREACH ^fu_1[][AV*]^ -->
+		<!-- IF ^@OnlyOnce[Variable_Data_{fu_1[][AV*][][variable]}]^ -->
+				<hkobject>
+					<hkparam name="role">
+						<hkobject>
+							<hkparam name="role">ROLE_DEFAULT</hkparam>
+							<hkparam name="flags">0</hkparam>
+						</hkobject>
+					</hkparam>
+					<hkparam name="type">VARIABLE_TYPE_BOOL</hkparam>
+				</hkobject>
+		<!-- ENDIF -->
+	<!-- CLOSE -->
+	<!-- FOREACH ^fu_2^ -->
+		<!-- FOREACH ^fu_2[][AV*]^ -->
+			<!-- IF ^@OnlyOnce[Variable_Data_{fu_2[][AV*][][variable]}]^ -->
+				<hkobject>
+					<hkparam name="role">
+						<hkobject>
+							<hkparam name="role">ROLE_DEFAULT</hkparam>
+							<hkparam name="flags">0</hkparam>
+						</hkobject>
+					</hkparam>
+					<hkparam name="type">VARIABLE_TYPE_BOOL</hkparam>
+				</hkobject>
+			<!-- ENDIF -->
+		<!-- CLOSE -->
+	<!-- CLOSE -->
+<!-- CLOSE -->
+<!-- GOTO ^3422^ -->
+<!-- FOREACH ^fu_1^ -->
+	<!-- IF ^@OnlyOnce[Event_Data_{fu_1[][@AnimationEvent]}_DONE]^ -->
+				<hkobject>
+					<hkparam name="flags">0</hkparam>
+				</hkobject>
+	<!-- ENDIF -->
+	<!-- IF ^@OnlyOnce[Event_Data_{fu_1[][@AnimationEvent]}]^ -->
+				<hkobject>
+					<hkparam name="flags">0</hkparam>
+				</hkobject>
+	<!-- ENDIF -->
+	<!-- FOREACH ^fu_1[][T]^ -->
+		<!-- IF ^@OnlyOnce[Event_Data_{fu_1[][T][][event]}]^ -->
+				<hkobject>
+					<hkparam name="flags">0</hkparam>
+				</hkobject>
+		<!-- ENDIF -->
+	<!-- CLOSE -->
+	<!-- FOREACH ^fu_2^ -->
+		<!-- IF ^@OnlyOnce[Event_Data_{fu_2[][@AnimationEvent]}]^ -->
+				<hkobject>
+					<hkparam name="flags">0</hkparam>
+				</hkobject>
+		<!-- ENDIF -->
+		<!-- FOREACH ^fu_2[][T]^ -->
+			<!-- IF ^@OnlyOnce[Event_Data_{fu_2[][T][][event]}]^ -->
+				<hkobject>
+					<hkparam name="flags">0</hkparam>
+				</hkobject>
+			<!-- ENDIF -->
+		<!-- CLOSE -->
+	<!-- CLOSE -->
+<!-- CLOSE -->
+<!-- GOTOEND -->

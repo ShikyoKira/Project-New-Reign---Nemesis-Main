@@ -1,0 +1,41 @@
+		<hkobject name="#0083" class="hkbBehaviorGraphStringData" signature="0xc713064e">
+<!-- GOTO ^933^ -->
+<!-- FOREACH ^fuo_1^ -->
+	<!-- IF ^@OnlyOnce[Event_String_{fuo_1[][@AnimationEvent]}_DONE]^ -->
+				<hkcstring>$fuo_2[L][@AnimationEvent]$_DONE</hkcstring>
+	<!-- ENDIF -->
+	<!-- IF ^@OnlyOnce[Event_String_{fuo_1[][@AnimationEvent]}]^ -->
+				<hkcstring>$fuo_1[][@AnimationEvent]$</hkcstring>
+	<!-- ENDIF -->
+	<!-- FOREACH ^fuo_1[][T]^ -->
+		<!-- IF ^@OnlyOnce[Event_String_{fuo_1[][T][][event]}]^ -->
+				<hkcstring>$fuo_1[][T][][event]$</hkcstring>
+		<!-- ENDIF -->
+	<!-- CLOSE -->
+	<!-- FOREACH ^fuo_2^ -->
+		<!-- IF ^@OnlyOnce[Event_String_{fuo_2[][@AnimationEvent]}]^ -->
+				<hkcstring>$fuo_2[][@AnimationEvent]$</hkcstring>
+		<!-- ENDIF -->
+		<!-- FOREACH ^fuo_2[][T]^ -->
+			<!-- IF ^@OnlyOnce[Event_String_{fuo_2[][T][][event]}]^ -->
+				<hkcstring>$fuo_2[][T][][event]$</hkcstring>
+			<!-- ENDIF -->
+		<!-- CLOSE -->
+	<!-- CLOSE -->
+<!-- CLOSE -->
+<!-- GOTO ^1003^ -->
+<!-- FOREACH ^fuo_1^ -->
+	<!-- FOREACH ^fuo_1[][AV*]^ -->
+		<!-- IF ^@OnlyOnce[Variable_String_{fuo_1[][AV*][][variable]}]^ -->
+				<hkcstring>$fuo_1[][AV*][][variable]$</hkcstring>
+		<!-- ENDIF -->
+	<!-- CLOSE -->
+	<!-- FOREACH ^fuo_2^ -->
+		<!-- FOREACH ^fuo_2[][AV*]^ -->
+			<!-- IF ^@OnlyOnce[Variable_String_{fuo_2[][AV*][][variable]}]^ -->
+				<hkcstring>$fuo_2[][AV*][][variable]$</hkcstring>
+			<!-- ENDIF -->
+		<!-- CLOSE -->
+	<!-- CLOSE -->
+<!-- CLOSE -->
+<!-- GOTOEND -->

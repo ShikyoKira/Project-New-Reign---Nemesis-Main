@@ -1,0 +1,9 @@
+V3
+1
+Nemesis_Player_KillMove_$@ID$
+0
+0
+1
+$@Crc32[meshes\actors\character\animations\{@ListName}]$
+$@Crc32[{@AnimationBaseFilename}]$
+7891816

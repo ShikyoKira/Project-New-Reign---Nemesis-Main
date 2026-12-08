@@ -1,0 +1,44 @@
+		<hkobject name="#0052" class="hkbBehaviorGraphStringData" signature="0xc713064e">
+<!-- GOTO ^12^ -->
+<!-- FOREACH ^so_1^ -->
+	<!-- IF ^@OnlyOnce[Event_String_{so_1[][@AnimationEvent]}]^ -->
+				<hkcstring>$so_1[][@AnimationEvent]$</hkcstring>
+	<!-- ENDIF -->
+	<!-- IF ^@OnlyOnce[Event_String_{so_1[][@AnimationEvent]}_REENTER]^ -->
+				<hkcstring>$so_1[][@AnimationEvent]$_REENTER</hkcstring>
+	<!-- ENDIF -->
+	<!-- IF ^@OnlyOnce[Event_String_{so_2[L][@AnimationEvent]}_DONE]^ -->
+				<hkcstring>$so_2[L][@AnimationEvent]$_DONE</hkcstring>
+	<!-- ENDIF -->
+	<!-- FOREACH ^so_1[][T]^ -->
+		<!-- IF ^@OnlyOnce[Event_String_{so_1[][T][][event]}]^ -->
+				<hkcstring>$so_1[][T][][event]$</hkcstring>
+		<!-- ENDIF -->
+	<!-- CLOSE -->
+	<!-- FOREACH ^so_2^ -->
+		<!-- IF ^@OnlyOnce[Event_String_{so_2[][@AnimationEvent]}]^ -->
+				<hkcstring>$so_2[][@AnimationEvent]$</hkcstring>
+		<!-- ENDIF -->
+		<!-- FOREACH ^so_2[][T]^ -->
+			<!-- IF ^@OnlyOnce[Event_String_{so_2[][T][][event]}]^ -->
+				<hkcstring>$so_2[][T][][event]$</hkcstring>
+			<!-- ENDIF -->
+		<!-- CLOSE -->
+	<!-- CLOSE -->
+<!-- CLOSE -->
+<!-- GOTO ^18^ -->
+<!-- FOREACH ^so_1^ -->
+	<!-- FOREACH ^so_1[][AV*]^ -->
+		<!-- IF ^@OnlyOnce[Variable_String_{so_1[][AV*][][variable]}]^ -->
+				<hkcstring>$so_1[][AV*][][variable]$</hkcstring>
+		<!-- ENDIF -->
+	<!-- CLOSE -->
+	<!-- FOREACH ^so_2^ -->
+		<!-- FOREACH ^so_2[][AV*]^ -->
+			<!-- IF ^@OnlyOnce[Variable_String_{so_2[][AV*][][variable]}]^ -->
+				<hkcstring>$so_2[][AV*][][variable]$</hkcstring>
+			<!-- ENDIF -->
+		<!-- CLOSE -->
+	<!-- CLOSE -->
+<!-- CLOSE -->
+<!-- GOTOEND -->

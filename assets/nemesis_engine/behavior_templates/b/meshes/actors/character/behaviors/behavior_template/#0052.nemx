@@ -1,0 +1,21 @@
+		<hkobject name="#0052" class="hkbBehaviorGraphStringData" signature="0xc713064e">
+<!-- GOTO ^12^ -->
+<!-- FOREACH ^b_1^ -->
+	<!-- IF ^@OnlyOnce[Event_String_{b_1[][@AnimationEvent]}]^ -->
+				<hkcstring>$b_1[][@AnimationEvent]$</hkcstring>
+	<!-- ENDIF -->
+	<!-- FOREACH ^b_1[][T]^ -->
+		<!-- IF ^@OnlyOnce[Event_String_{b_1[][T][][event]}]^ -->
+				<hkcstring>$b_1[][T][][event]$</hkcstring>
+		<!-- ENDIF -->
+	<!-- CLOSE -->
+<!-- CLOSE -->
+<!-- GOTO ^18^ -->
+<!-- FOREACH ^b_1^ -->
+	<!-- FOREACH ^b_1[][AV*]^ -->
+		<!-- IF ^@OnlyOnce[Variable_String_{b_1[][AV*][][variable]}]^ -->
+				<hkcstring>$b_1[][AV*][][variable]$</hkcstring>
+		<!-- ENDIF -->
+	<!-- CLOSE -->
+<!-- CLOSE -->
+<!-- GOTOEND -->

@@ -1,0 +1,21 @@
+		<hkobject name="#0084" class="hkbVariableValueSet" signature="0x27812d8d">
+<!-- GOTO ^203^ -->
+<!-- FOREACH ^fuo_1^ -->
+	<!-- FOREACH ^fuo_1[][AV*]^ -->
+		<!-- IF ^@OnlyOnce[Variable_Value_{fuo_1[][AV*][][variable]}]^ -->
+				<hkobject>
+					<hkparam name="value">0</hkparam>
+				</hkobject>
+		<!-- ENDIF -->
+	<!-- CLOSE -->
+	<!-- FOREACH ^fuo_2^ -->
+		<!-- FOREACH ^fuo_2[][AV*]^ -->
+			<!-- IF ^@OnlyOnce[Variable_Value_{fuo_2[][AV*][][variable]}]^ -->
+				<hkobject>
+					<hkparam name="value">0</hkparam>
+				</hkobject>
+			<!-- ENDIF -->
+		<!-- CLOSE -->
+	<!-- CLOSE -->
+<!-- CLOSE -->
+<!-- GOTOEND -->

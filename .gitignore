@@ -15,17 +15,6 @@ PatchLog.txt
 UpdateLog.txt
 CriticalLog.txt
 failed.txt
-/test environment/data/meshes/actors/character/behaviors/*.hkx
-/test environment/data/meshes/actors/character/_1stperson/behaviors/*.hkx
-/test environment/data/meshes/actors/character/_1stperson/characters/*.hkx
-/test environment/data/meshes/actors/character/characters/*.hkx
-/test environment/data/meshes/actors/character/characters female/*.hkx
-/test environment/data/scripts/FNIS.pex
-/test environment/temp_behaviors/*.txt
-/test environment/temp_behaviors/_1stperson/*.txt
-/test environment/temp_behaviors/xml/*.xml
-/test environment/temp_behaviors/xml/_1stperson/*.xml
-test environment/nemesis.ini
 /GeneratedFiles
 *.bat
 
@@ -275,12 +264,8 @@ ModelManifest.xml
 /NemesisEngine.vcxproj
 /NemesisEngine.sln
 *.lnk
-/test environment/data/scripts/FNIS_aa.pex
-/test environment/data/scripts/Nemesis_AA_Core.pex
-/test environment/data/meshes/animationsetdatasinglefile.txt
-/test environment/data/meshes/animationdatasinglefile.txt
-/test environment/mod/*
-/test environment/data/meshes/actors/character/animations
+/test environment*/
+/test_env*/
 /.vscode
 /cpp.hint
 /vcpkg_installed/

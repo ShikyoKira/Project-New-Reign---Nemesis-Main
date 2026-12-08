@@ -1,0 +1,8 @@
+		<hkobject name="#0083" class="hkbBehaviorGraphStringData" signature="0xc713064e">
+<!-- GOTO ^933^ -->
+<!-- FOREACH ^ch_1^ -->
+	<!-- IF ^@OnlyOnce[Event_String_{ch_1[][@AnimationEvent]}]^ -->
+				<hkcstring>$ch_1[][@AnimationEvent]$</hkcstring>
+	<!-- ENDIF -->
+<!-- CLOSE -->
+<!-- GOTOEND -->

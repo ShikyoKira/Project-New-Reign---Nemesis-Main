@@ -1,0 +1,29 @@
+		<hkobject name="#0108" class="hkbBehaviorGraphData" signature="0x95aca5d">
+<!-- GOTO ^5864^ -->
+<!-- FOREACH ^pa_1^ -->
+	<!-- IF ^@OnlyOnce[Event_Data_{pa_1[][@AnimationEvent]}]^ -->
+				<hkobject>
+					<hkparam name="flags">0</hkparam>
+				</hkobject>
+	<!-- ENDIF -->
+	<!-- IF ^@OnlyOnce[Event_Data_pa_{pa_1[][@AnimationEvent]}]^ -->
+				<hkobject>
+					<hkparam name="flags">0</hkparam>
+				</hkobject>
+	<!-- ENDIF -->
+	<!-- FOREACH ^pa_1[][T]^ -->
+		<!-- IF ^@OnlyOnce[Event_Data_{pa_1[][T][][event]}]^ -->
+				<hkobject>
+					<hkparam name="flags">0</hkparam>
+				</hkobject>
+		<!-- ENDIF -->
+	<!-- CLOSE -->
+	<!-- FOREACH ^pa_1[][T2_]^ -->
+		<!-- IF ^@OnlyOnce[Event_Data_{pa_1[][T2_][][event]}]^ -->
+				<hkobject>
+					<hkparam name="flags">0</hkparam>
+				</hkobject>
+		<!-- ENDIF -->
+	<!-- CLOSE -->
+<!-- CLOSE -->
+<!-- GOTOEND -->

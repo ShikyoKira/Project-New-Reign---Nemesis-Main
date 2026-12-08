@@ -1,0 +1,10 @@
+		<hkobject name="#0085" class="hkbBehaviorGraphData" signature="0x95aca5d">
+<!-- GOTO ^3422^ -->
+<!-- FOREACH ^ofa_1^ -->
+	<!-- IF ^@OnlyOnce[Event_Data_{ofa_1[][@AnimationEvent]}]^ -->
+				<hkobject>
+					<hkparam name="flags">0</hkparam>
+				</hkobject>
+	<!-- ENDIF -->
+<!-- CLOSE -->
+<!-- GOTOEND -->

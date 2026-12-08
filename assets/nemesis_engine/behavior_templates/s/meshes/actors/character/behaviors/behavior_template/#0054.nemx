@@ -1,0 +1,72 @@
+		<hkobject name="#0054" class="hkbBehaviorGraphData" signature="0x95aca5d">
+<!-- GOTO ^14^ -->
+<!-- FOREACH ^s_1^ -->
+	<!-- FOREACH ^s_1[][AV*]^ -->
+		<!-- IF ^@OnlyOnce[Variable_Data_{s_1[][AV*][][variable]}]^ -->
+				<hkobject>
+					<hkparam name="role">
+						<hkobject>
+							<hkparam name="role">ROLE_DEFAULT</hkparam>
+							<hkparam name="flags">0</hkparam>
+						</hkobject>
+					</hkparam>
+					<hkparam name="type">VARIABLE_TYPE_BOOL</hkparam>
+				</hkobject>
+		<!-- ENDIF -->
+	<!-- CLOSE -->
+	<!-- FOREACH ^s_2^ -->
+		<!-- FOREACH ^s_2[][AV*]^ -->
+			<!-- IF ^@OnlyOnce[Variable_Data_{s_2[][AV*][][variable]}]^ -->
+				<hkobject>
+					<hkparam name="role">
+						<hkobject>
+							<hkparam name="role">ROLE_DEFAULT</hkparam>
+							<hkparam name="flags">0</hkparam>
+						</hkobject>
+					</hkparam>
+					<hkparam name="type">VARIABLE_TYPE_BOOL</hkparam>
+				</hkobject>
+			<!-- ENDIF -->
+		<!-- CLOSE -->
+	<!-- CLOSE -->
+<!-- CLOSE -->
+<!-- GOTO ^48^ -->
+<!-- FOREACH ^s_1^ -->
+	<!-- IF ^@OnlyOnce[Event_Data_{s_1[][@AnimationEvent]}]^ -->
+				<hkobject>
+					<hkparam name="flags">0</hkparam>
+				</hkobject>
+	<!-- ENDIF -->
+	<!-- IF ^@OnlyOnce[Event_Data_{s_1[][@AnimationEvent]}_REENTER]^ -->
+				<hkobject>
+					<hkparam name="flags">0</hkparam>
+				</hkobject>
+	<!-- ENDIF -->
+	<!-- IF ^@OnlyOnce[Event_Data_{s_2[L][@AnimationEvent]}_DONE]^ -->
+				<hkobject>
+					<hkparam name="flags">0</hkparam>
+				</hkobject>
+	<!-- ENDIF -->
+	<!-- FOREACH ^s_1[][T]^ -->
+		<!-- IF ^@OnlyOnce[Event_Data_{s_1[][T][][event]}]^ -->
+				<hkobject>
+					<hkparam name="flags">0</hkparam>
+				</hkobject>
+		<!-- ENDIF -->
+	<!-- CLOSE -->
+	<!-- FOREACH ^s_2^ -->
+		<!-- IF ^@OnlyOnce[Event_Data_{s_2[][@AnimationEvent]}]^ -->
+				<hkobject>
+					<hkparam name="flags">0</hkparam>
+				</hkobject>
+		<!-- ENDIF -->
+		<!-- FOREACH ^s_2[][T]^ -->
+			<!-- IF ^@OnlyOnce[Event_Data_{s_2[][T][][event]}]^ -->
+				<hkobject>
+					<hkparam name="flags">0</hkparam>
+				</hkobject>
+			<!-- ENDIF -->
+		<!-- CLOSE -->
+	<!-- CLOSE -->
+<!-- CLOSE -->
+<!-- GOTOEND -->

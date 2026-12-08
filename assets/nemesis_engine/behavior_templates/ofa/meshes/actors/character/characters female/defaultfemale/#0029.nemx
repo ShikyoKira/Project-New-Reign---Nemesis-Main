@@ -1,0 +1,6 @@
+		<hkobject name="#0029" class="hkbCharacterStringData" signature="0x655b42bc">
+<!-- GOTO ^1660^ -->
+<!-- FOREACH ^ofa_1^ -->
+				<hkcstring>Animations\$ofa_1[][@AnimationFilePath]$</hkcstring>
+<!-- CLOSE -->
+<!-- GOTOEND -->

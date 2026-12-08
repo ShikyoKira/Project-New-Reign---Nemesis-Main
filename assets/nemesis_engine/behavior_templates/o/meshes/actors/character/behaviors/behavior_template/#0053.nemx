@@ -1,0 +1,12 @@
+		<hkobject name="#0053" class="hkbVariableValueSet" signature="0x27812d8d">
+<!-- GOTO ^5^ -->
+<!-- FOREACH ^o_1^ -->
+	<!-- FOREACH ^o_1[][AV*]^ -->
+		<!-- IF ^@OnlyOnce[Variable_Value_{o_1[][AV*][][variable]}]^ -->
+				<hkobject>
+					<hkparam name="value">0</hkparam>
+				</hkobject>
+		<!-- ENDIF -->
+	<!-- CLOSE -->
+<!-- CLOSE -->
+<!-- GOTOEND -->

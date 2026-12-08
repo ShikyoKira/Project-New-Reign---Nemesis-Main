@@ -1,0 +1,6 @@
+		<hkobject name="#0101" class="hkbStateMachine" signature="0x816c1dcb">
+<!-- GOTO ^22^ -->
+<!-- FOREACH ^o_1^ -->
+				#o_1~$o_1[][@ID]$~0
+<!-- CLOSE -->
+<!-- GOTOEND -->

@@ -1,0 +1,21 @@
+<!-- IF ^@MotionData || @RotationData^ -->
+$@AnimationOrder[meshes\actors\character\Characters Female\DefaultFemale.hkx][Animations\{@AnimationFilePath}]$
+    <!-- IF ^D^ -->
+$D[time]$
+    <!-- ELSEIF ^@MotionData && @RotationData^ -->
+$@Max[{@MotionData[L][0]}][{@RotationData[L][0]}]$
+    <!-- ELSEIF ^@MotionData^ -->
+$@MotionData[L][0]$
+    <!-- ELSE -->
+$@RotationData[L][0]$
+    <!-- ENDIF -->
+$@MotionData[SIZE]$
+    <!-- FOREACH ^@MotionData^ -->
+$@MotionData[]$
+    <!-- CLOSE -->
+$@RotationData[SIZE]$
+    <!-- FOREACH ^@RotationData^ -->
+$@RotationData[]$
+    <!-- CLOSE -->
+
+<!-- ENDIF -->

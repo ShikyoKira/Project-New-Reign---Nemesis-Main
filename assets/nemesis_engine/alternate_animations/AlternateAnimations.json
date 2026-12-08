@@ -1,0 +1,903 @@
+{
+    "ProjectDirectory": "meshes\\actors\\character",
+    "Characters": [
+        "characters\\defaultmale.hkx",
+        "characters female\\defaultfemale.hkx"
+    ],
+    "Behaviors": [
+        "behaviors\\0_master.hkx",
+        "behaviors\\1hm_behavior.hkx",
+        "behaviors\\1hm_locomotion.hkx",
+        "behaviors\\bashbehavior.hkx",
+        "behaviors\\blockbehavior.hkx",
+        "behaviors\\bow_direction_behavior.hkx",
+        "behaviors\\crossbow_direction_behavior.hkx",
+        "behaviors\\horsebehavior.hkx",
+        "behaviors\\idlebehavior.hkx",
+        "behaviors\\magic_readied_direction_behavior.hkx",
+        "behaviors\\magicbehavior.hkx",
+        "behaviors\\magicmountedbehavior.hkx",
+        "behaviors\\mt_behavior.hkx",
+        "behaviors\\shout_behavior.hkx",
+        "behaviors\\shoutmounted_behavior.hkx",
+        "behaviors\\sprintbehavior.hkx",
+        "behaviors\\staggerbehavior.hkx",
+        "behaviors\\weapequip.hkx"
+    ],
+    "AnimationDirectory": "animations",
+    "Groups": [
+        {
+            "Id": 0,
+            "Name": "_mtidle",
+            "Animations": [
+                "male\\mt_idle.hkx"
+            ]
+        },
+        {
+            "Id": 1,
+            "Name": "_1hmidle",
+            "Animations": [
+                "1hm_idle.hkx",
+                "sneak1hm_idle.hkx"
+            ]
+        },
+        {
+            "Id": 2,
+            "Name": "_2hmidle",
+            "Animations": [
+                "2hm_idle.hkx"
+            ]
+        },
+        {
+            "Id": 3,
+            "Name": "_2hwidle",
+            "Animations": [
+                "2hw_idle.hkx"
+            ]
+        },
+        {
+            "Id": 4,
+            "Name": "_bowidle",
+            "Animations": [
+                "bow_idledrawn.hkx",
+                "bow_idleheld.hkx",
+                "sneakbow_idledrawn.hkx"
+            ]
+        },
+        {
+            "Id": 5,
+            "Name": "_cbowidle",
+            "Animations": [
+                "dlc01\\crossbow_idledrawn.hkx",
+                "dlc01\\crossbow_idledrawndwarven.hkx",
+                "dlc01\\crossbow_idleheld.hkx",
+                "dlc01\\sneakcrossbow_idledrawn.hkx",
+                "dlc01\\sneakcrossbow_idledrawndwarven.hkx"
+            ]
+        },
+        {
+            "Id": 6,
+            "Name": "_h2hidle",
+            "Animations": [
+                "h2h_idle.hkx",
+                "sneakh2h_idle.hkx"
+            ]
+        },
+        {
+            "Id": 7,
+            "Name": "_magidle",
+            "Animations": [
+                "mlh_idle.hkx",
+                "mrh_idle.hkx"
+            ]
+        },
+        {
+            "Id": 8,
+            "Name": "_sneakidle",
+            "Animations": [
+                "sneakmtidle.hkx"
+            ]
+        },
+        {
+            "Id": 9,
+            "Name": "_staffidle",
+            "Animations": [
+                "staff_idle.hkx",
+                "staffright_idle.hkx"
+            ]
+        },
+        {
+            "Id": 10,
+            "Name": "_mt",
+            "Animations": [
+                "male\\mt_runforward.hkx",
+                "male\\mt_walkforward.hkx"
+            ]
+        },
+        {
+            "Id": 11,
+            "Name": "_mtx",
+            "Animations": [
+                "male\\mt_runbackward.hkx",
+                "male\\mt_runbackwardleft.hkx",
+                "male\\mt_runbackwardright.hkx",
+                "male\\mt_runforwardleft.hkx",
+                "male\\mt_runforwardright.hkx",
+                "male\\mt_runleft.hkx",
+                "male\\mt_runright.hkx",
+                "male\\mt_walkbackward.hkx",
+                "male\\mt_walkbackwardleft.hkx",
+                "male\\mt_walkbackwardright.hkx",
+                "male\\mt_walkforwardleft.hkx",
+                "male\\mt_walkforwardright.hkx",
+                "male\\mt_walkleft.hkx",
+                "male\\mt_walkright.hkx"
+            ]
+        },
+        {
+            "Id": 12,
+            "Name": "_mtturn",
+            "Animations": [
+                "mt_turnleft360.hkx",
+                "mt_turnleft60.hkx",
+                "mt_turnright360.hkx",
+                "mt_turnright60.hkx",
+                "males\\npc_turnleft180.hkx",
+                "males\\npc_turnleft90.hkx",
+                "males\\npc_turnright180.hkx",
+                "males\\npc_turnright90.hkx",
+                "males\\npc_turntowalkleft180.hkx",
+                "males\\npc_turntowalkleft90.hkx",
+                "males\\npc_turntowalkright180.hkx",
+                "males\\npc_turntowalkright90.hkx"
+            ]
+        },
+        {
+            "Id": 13,
+            "Name": "_1hmmt",
+            "Animations": [
+                "1hm_runbackward.hkx",
+                "1hm_runforward.hkx",
+                "1hm_walkbackward.hkx",
+                "1hm_walkforward.hkx",
+                "1hm_runbackwardleft.hkx",
+                "1hm_runbackwardright.hkx",
+                "1hm_runforwardleft.hkx",
+                "1hm_runforwardright.hkx",
+                "1hm_runleft.hkx",
+                "1hm_runright.hkx",
+                "1hm_walkbackwardleft.hkx",
+                "1hm_walkbackwardright.hkx",
+                "1hm_walkforwardleft.hkx",
+                "1hm_walkforwardright.hkx",
+                "1hm_walkleft.hkx",
+                "1hm_walkright.hkx",
+                "1hm_turnleft180.hkx",
+                "1hm_turnleft60.hkx",
+                "1hm_turnright180.hkx",
+                "1hm_turnright60.hkx",
+                "1hm_runstrafeleft.hkx",
+                "1hm_runstraferight.hkx"
+            ]
+        },
+        {
+            "Id": 14,
+            "Name": "_2hmmt",
+            "Animations": [
+                "2hm_runbackward.hkx",
+                "2hm_runforward.hkx",
+                "2hm_walkbackward.hkx",
+                "2hm_walkforward.hkx",
+                "2hm_runbackwardleft.hkx",
+                "2hm_runbackwardright.hkx",
+                "2hm_runforwardleft.hkx",
+                "2hm_runforwardright.hkx",
+                "2hm_runleft.hkx",
+                "2hm_runright.hkx",
+                "2hm_walkbackwardleft.hkx",
+                "2hm_walkbackwardright.hkx",
+                "2hm_walkforwardleft.hkx",
+                "2hm_walkforwardright.hkx",
+                "2hm_walkleft.hkx",
+                "2hm_walkright.hkx",
+                "2hm_turnleft180.hkx",
+                "2hm_turnleft60.hkx",
+                "2hm_turnright180.hkx",
+                "2hm_turnright60.hkx",
+                "2hw_runarmblend.hkx",
+                "2hw_walkarmblend.hkx"
+            ]
+        },
+        {
+            "Id": 15,
+            "Name": "_bowmt",
+            "Animations": [
+                "bow_runbackward.hkx",
+                "bow_runbackwardleft.hkx",
+                "bow_runbackwardright.hkx",
+                "bow_runforward.hkx",
+                "bow_runforwardleft.hkx",
+                "bow_runforwardright.hkx",
+                "bow_runleft.hkx",
+                "bow_runright.hkx",
+                "bow_walkbackward.hkx",
+                "bow_walkbackwardleft.hkx",
+                "bow_walkbackwardright.hkx",
+                "bow_walkforward.hkx",
+                "bow_walkforwardleft.hkx",
+                "bow_walkforwardright.hkx",
+                "bow_walkleft.hkx",
+                "bow_walkright.hkx",
+                "bowdrawn_walkbackward.hkx",
+                "bowdrawn_walkbackwardleft.hkx",
+                "bowdrawn_walkbackwardright.hkx",
+                "bowdrawn_walkforward.hkx",
+                "bowdrawn_walkforwardleft.hkx",
+                "bowdrawn_walkforwardright.hkx",
+                "bowdrawn_walkleft.hkx",
+                "bowdrawn_walkright.hkx",
+                "bow_turnleft180.hkx",
+                "bow_turnleft60.hkx",
+                "bow_turnright180.hkx",
+                "bow_turnright60.hkx",
+                "bowdrawn_turnleft180.hkx",
+                "bowdrawn_turnleft60.hkx",
+                "bowdrawn_turnright180.hkx",
+                "bowdrawn_turnright60.hkx",
+                "bow_runstrafeleft.hkx",
+                "bow_runstraferight.hkx"
+            ]
+        },
+        {
+            "Id": 16,
+            "Name": "_magmt",
+            "Animations": [
+                "mag_runbackward.hkx",
+                "mag_runbackwardleft.hkx",
+                "mag_runbackwardright.hkx",
+                "mag_runforward.hkx",
+                "mag_runforwardleft.hkx",
+                "mag_runforwardright.hkx",
+                "mag_runleft.hkx",
+                "mag_runright.hkx",
+                "mag_walkbackward.hkx",
+                "mag_walkbackwardleft.hkx",
+                "mag_walkbackwardright.hkx",
+                "mag_walkforward.hkx",
+                "mag_walkforwardleft.hkx",
+                "mag_walkforwardright.hkx",
+                "mag_walkleft.hkx",
+                "mag_walkright.hkx",
+                "mag_turnleft180.hkx",
+                "mag_turnleft60.hkx",
+                "mag_turnright180.hkx",
+                "mag_turnright60.hkx",
+                "mag_runstrafeleft.hkx",
+                "mag_runstraferight.hkx"
+            ]
+        },
+        {
+            "Id": 17,
+            "Name": "_magcastmt",
+            "Animations": [
+                "magcast_runbackward.hkx",
+                "magcast_runbackwrdleft.hkx",
+                "magcast_runbckwrdright.hkx",
+                "magcast_runforward.hkx",
+                "magcast_runforwardleft.hkx",
+                "magcast_runfrwrdright.hkx",
+                "magcast_runleft.hkx",
+                "magcast_runright.hkx",
+                "magcast_walkbackward.hkx",
+                "magcast_walkbckwrdleft.hkx",
+                "magcast_walkbckwrdrht.hkx",
+                "magcast_walkforward.hkx",
+                "magcast_walkforwrdleft.hkx",
+                "magcast_walkfrwrdright.hkx",
+                "magcast_walkleft.hkx",
+                "magcast_walkright.hkx",
+                "magcast_turnleft180.hkx",
+                "magcast_turnleft60.hkx",
+                "magcast_turnright180.hkx",
+                "magcast_turnright60.hkx",
+                "magcast_runstrafeleft.hkx",
+                "magcast_runstraferight.hkx"
+            ]
+        },
+        {
+            "Id": 18,
+            "Name": "_sneakmt",
+            "Animations": [
+                "sneakrun_backward.hkx",
+                "sneakrun_bckwrdleft.hkx",
+                "sneakrun_bckwrdright.hkx",
+                "sneakrun_forward.hkx",
+                "sneakrun_frwrdleft.hkx",
+                "sneakrun_frwrdright.hkx",
+                "sneakrun_left.hkx",
+                "sneakrun_right.hkx",
+                "sneakwalk_bckward.hkx",
+                "sneakwalk_bckwrdleft.hkx",
+                "sneakwalk_bckwrdright.hkx",
+                "sneakwalk_forward.hkx",
+                "sneakwalk_frwrdright.hkx",
+                "sneakwalk_fwrwrdleft.hkx",
+                "sneakwalk_left.hkx",
+                "sneakwalk_right.hkx",
+                "sneak_npcturnleft90.hkx",
+                "sneak_npcturnright90.hkx",
+                "sneak_turnleft180.hkx",
+                "sneak_turnleft60.hkx",
+                "sneak_turnright180.hkx",
+                "sneak_turnright60.hkx"
+            ]
+        },
+        {
+            "Id": 19,
+            "Name": "_1hmatk",
+            "Animations": [
+                "1hm_attackforwardsprint.hkx",
+                "1hm_attackleft.hkx",
+                "1hm_attackleftintro.hkx",
+                "1hm_attackright.hkx",
+                "1hm_attackrightintro.hkx",
+                "1hm_runbwdattackleft.hkx",
+                "1hm_runbwdattackleftintro.hkx",
+                "1hm_runbwdattackright.hkx",
+                "1hm_runbwdattackrightintro.hkx",
+                "1hm_runfwdattackleft.hkx",
+                "1hm_runfwdattackleftintro.hkx",
+                "1hm_runfwdattackright.hkx",
+                "1hm_runfwdattackrightintro.hkx",
+                "1hm_runleftattackleft.hkx",
+                "1hm_runleftattackleftintro.hkx",
+                "1hm_runleftattackright.hkx",
+                "1hm_runleftattackrightintro.hkx",
+                "1hm_runrightattackleft.hkx",
+                "1hm_runrightattackleftintro.hkx",
+                "1hm_runrightattackrt.hkx",
+                "1hm_runrightattackrtintro.hkx",
+                "1hm_walkbwdattackleft.hkx",
+                "1hm_walkbwdattackleftintro.hkx",
+                "1hm_walkbwdattackright.hkx",
+                "1hm_walkbwdattackrightintro.hkx",
+                "1hm_walkfwdattackleft.hkx",
+                "1hm_walkfwdattackleftintro.hkx",
+                "1hm_walkfwdattackright.hkx",
+                "1hm_walkfwdattackrightintro.hkx",
+                "1hm_walkleftattackleft.hkx",
+                "1hm_walkleftattackleftintro.hkx",
+                "1hm_walkleftattackright.hkx",
+                "1hm_walkleftattackrightintro.hkx",
+                "1hm_walkrightattackleft.hkx",
+                "1hm_walkrightattackleftintro.hkx",
+                "1hm_walkrtattackright.hkx",
+                "1hm_walkrtattackrightintro.hkx",
+                "1hmlefthand_attackforwardsprint.hkx",
+                "sneak_1hmattack.hkx",
+                "sneak_1hmattackintro.hkx",
+                "sneak_1hmattacklefthand.hkx",
+                "1hm_recoilleft.hkx",
+                "1hm_recoilright.hkx",
+                "1hm_recoiltimed.hkx"
+            ]
+        },
+        {
+            "Id": 20,
+            "Name": "_1hmatkpow",
+            "Animations": [
+                "1hm_attackpower.hkx",
+                "1hm_attackpowerbwd.hkx",
+                "1hm_attackpowerforwardsprint.hkx",
+                "1hm_attackpowerfwd.hkx",
+                "1hm_attackpowerleft.hkx",
+                "1hm_attackpowerright.hkx",
+                "1hm_sneakattackpower.hkx",
+                "1hm_sneakattackpowerback.hkx",
+                "1hm_sneakattackpowerforward.hkx",
+                "1hm_sneakattackpowerleft.hkx",
+                "1hm_sneakattackpowerright.hkx",
+                "1hmlefthand_attackpowerforwardsprint.hkx",
+                "sneak_1hmattackpowerlefthand.hkx"
+            ]
+        },
+        {
+            "Id": 21,
+            "Name": "_1hmblock",
+            "Animations": [
+                "1hm_blockanticipate.hkx",
+                "1hm_blockbash.hkx",
+                "1hm_blockbashintro.hkx",
+                "1hm_blockbashpower.hkx",
+                "1hm_blockhit.hkx",
+                "1hm_blockhita.hkx",
+                "1hm_blockhitb.hkx",
+                "1hm_blockidle.hkx"
+            ]
+        },
+        {
+            "Id": 22,
+            "Name": "_1hmstag",
+            "Animations": [
+                "1hm_staggerbacklarge.hkx",
+                "1hm_staggerbacklargest.hkx",
+                "1hm_staggerbackmedium.hkx",
+                "1hm_staggerbacksmall.hkx",
+                "1hm_staggerbacksmallest.hkx",
+                "1hm_staggerforwardlarge.hkx",
+                "1hm_staggerforwardlargest.hkx",
+                "1hm_staggerforwardmedium.hkx",
+                "1hm_staggerforwardsmall.hkx"
+            ]
+        },
+        {
+            "Id": 23,
+            "Name": "_2hmatk",
+            "Animations": [
+                "2hm_attackforwardsprint.hkx",
+                "2hm_attackleft.hkx",
+                "2hm_attackleftintro.hkx",
+                "2hm_attackright.hkx",
+                "2hm_attackrightintro.hkx",
+                "2hm_runbwdattackleft.hkx",
+                "2hm_runbwdattackleftintro.hkx",
+                "2hm_runbwdattackright.hkx",
+                "2hm_runbwdattackrightintro.hkx",
+                "2hm_runfwdattackleft.hkx",
+                "2hm_runfwdattackleftintro.hkx",
+                "2hm_runfwdattackright.hkx",
+                "2hm_runfwdattackrightintro.hkx",
+                "2hm_runleftattackleft.hkx",
+                "2hm_runleftattackleftintro.hkx",
+                "2hm_runleftattackright.hkx",
+                "2hm_runleftattackrightintro.hkx",
+                "2hm_runrightattackleft.hkx",
+                "2hm_runrightattackleftintro.hkx",
+                "2hm_runrightattackrt.hkx",
+                "2hm_runrightattackrtintro.hkx",
+                "2hm_walkbwdattackleft.hkx",
+                "2hm_walkbwdattackleftintro.hkx",
+                "2hm_walkbwdattackright.hkx",
+                "2hm_walkbwdattackrightintro.hkx",
+                "2hm_walkfwdattackleft.hkx",
+                "2hm_walkfwdattackleftintro.hkx",
+                "2hm_walkfwdattackright.hkx",
+                "2hm_walkfwdattackrightintro.hkx",
+                "2hm_walkleftattackleft.hkx",
+                "2hm_walkleftattackleftintro.hkx",
+                "2hm_walkleftattackright.hkx",
+                "2hm_walkleftattackrightintro.hkx",
+                "2hm_walkrightattackleft.hkx",
+                "2hm_walkrightattackleftintro.hkx",
+                "2hm_walkrtattackright.hkx",
+                "2hm_walkrtattackrightintro.hkx",
+                "2hm_runstrafeleft.hkx",
+                "2hm_runstraferight.hkx",
+                "sneak_2hmattack.hkx",
+                "2hm_recoilleft.hkx",
+                "2hm_recoilright.hkx",
+                "2hm_recoiltimed.hkx"
+            ]
+        },
+        {
+            "Id": 24,
+            "Name": "_2hmatkpow",
+            "Animations": [
+                "2hm_attackpower.hkx",
+                "2hm_attackpower3slashcombo.hkx",
+                "2hm_attackpowerbwd.hkx",
+                "2hm_attackpowerforward.hkx",
+                "2hm_attackpowerforwardsprint.hkx",
+                "2hm_attackpowerleft.hkx",
+                "2hm_attackpowerright.hkx"
+            ]
+        },
+        {
+            "Id": 25,
+            "Name": "_2hmblock",
+            "Animations": [
+                "2hm_blockanticipate.hkx",
+                "2hm_blockbash.hkx",
+                "2hm_blockbashintro.hkx",
+                "2hm_blockbashpower.hkx",
+                "2hm_blockhit.hkx",
+                "2hm_blockhita.hkx",
+                "2hm_blockhitb.hkx",
+                "2hm_blockidle.hkx"
+            ]
+        },
+        {
+            "Id": 26,
+            "Name": "_2hmstag",
+            "Animations": [
+                "2hm_staggerbacklarge.hkx",
+                "2hm_staggerbacklargest.hkx",
+                "2hm_staggerbackmedium.hkx",
+                "2hm_staggerbacksmall.hkx",
+                "2hm_staggerbacksmallest.hkx"
+            ]
+        },
+        {
+            "Id": 27,
+            "Name": "_2hwatk",
+            "Animations": [
+                "2hw_attackforwardsprint.hkx",
+                "2hw_attackleft.hkx",
+                "2hw_attackright.hkx",
+                "2hw_runbwdattackleft.hkx",
+                "2hw_runbwdattackright.hkx",
+                "2hw_runfwdattackleft.hkx",
+                "2hw_runfwdattackright.hkx",
+                "2hw_runleftattackleft.hkx",
+                "2hw_runleftattackright.hkx",
+                "2hw_runrightattackleft.hkx",
+                "2hw_runrightattackrt.hkx",
+                "2hw_walkbwdattackleft.hkx",
+                "2hw_walkbwdattackright.hkx",
+                "2hw_walkfwdattackleft.hkx",
+                "2hw_walkfwdattackright.hkx",
+                "2hw_walkleftattackleft.hkx",
+                "2hw_walkleftattackright.hkx",
+                "2hw_walkrightattackleft.hkx",
+                "2hw_walkrtattackright.hkx",
+                "sneak_2hwattack.hkx",
+                "2hw_recoilleft.hkx",
+                "2hw_recoilright.hkx"
+            ]
+        },
+        {
+            "Id": 28,
+            "Name": "_2hwatkpow",
+            "Animations": [
+                "2hw_attackpower.hkx",
+                "2hw_attackpowerbwd.hkx",
+                "2hw_attackpowerforward.hkx",
+                "2hw_attackpowerforwardsprint.hkx",
+                "2hw_attackpowerleft.hkx",
+                "2hw_attackpowerright.hkx"
+            ]
+        },
+        {
+            "Id": 29,
+            "Name": "_2hwblock",
+            "Animations": [
+                "2hw_blockanticipate.hkx",
+                "2hw_blockbash.hkx",
+                "2hw_blockbashintro.hkx",
+                "2hw_blockbashpower.hkx",
+                "2hw_blockhit.hkx",
+                "2hw_blockhita.hkx",
+                "2hw_blockhitb.hkx",
+                "2hw_blockidle.hkx"
+            ]
+        },
+        {
+            "Id": 30,
+            "Name": "_2hwstag",
+            "Animations": [
+                "2hw_staggerbacklarge.hkx",
+                "2hw_staggerbackmedium.hkx",
+                "2hw_staggerbacksmall.hkx",
+                "2hw_staggerbacksmallest.hkx"
+            ]
+        },
+        {
+            "Id": 31,
+            "Name": "_bowatk",
+            "Animations": [
+                "bow_drawlight.hkx",
+                "bow_release.hkx",
+                "sneakbow_drawlight.hkx",
+                "sneakbow_release.hkx"
+            ]
+        },
+        {
+            "Id": 32,
+            "Name": "_bowblock",
+            "Animations": [
+                "bow_blockanticipate.hkx",
+                "bow_blockbash.hkx",
+                "bow_blockbashintro.hkx",
+                "bow_blockbashpower.hkx",
+                "bow_blockhit.hkx",
+                "bow_blockidle.hkx"
+            ]
+        },
+        {
+            "Id": 33,
+            "Name": "_h2hatk",
+            "Animations": [
+                "h2h_attackleft.hkx",
+                "h2h_attackright.hkx",
+                "h2h_runbackattackleft.hkx",
+                "h2h_runbackattackright.hkx",
+                "h2h_runforwardattackleft.hkx",
+                "h2h_runforwardattackright.hkx",
+                "h2h_runleftattackleft.hkx",
+                "h2h_runleftattackright.hkx",
+                "h2h_runrightattackleft.hkx",
+                "h2h_runrightattackright.hkx",
+                "sneak_h2hattacklefthand.hkx",
+                "sneak_h2hattackrighthand.hkx"
+            ]
+        },
+        {
+            "Id": 34,
+            "Name": "_h2hatkpow",
+            "Animations": [
+                "h2h_attackpowerforwardlefthand.hkx",
+                "h2h_attackpowerforwardrighthand.hkx",
+                "h2h_attackrightpowerforward.hkx"
+            ]
+        },
+        {
+            "Id": 35,
+            "Name": "_h2hstag",
+            "Animations": [
+                "h2h_staggerbacklarge.hkx",
+                "h2h_staggerbacklargest.hkx",
+                "h2h_staggerbackmedium.hkx",
+                "h2h_staggerbacksmall.hkx",
+                "h2h_staggerbacksmallest.hkx"
+            ]
+        },
+        {
+            "Id": 36,
+            "Name": "_magatk",
+            "Animations": [
+                "mlh_1hm_attackforward.hkx",
+                "mlh_1hm_attackforwardintro.hkx",
+                "mlh_aimedconcentration.hkx",
+                "mlh_chargeloop.hkx",
+                "mlh_preaimedcon.hkx",
+                "mlh_precharge.hkx",
+                "mlh_preready.hkx",
+                "mlh_preselfcon.hkx",
+                "mlh_pretelekinesis.hkx",
+                "mlh_prewardcharge.hkx",
+                "mlh_prewardloop.hkx",
+                "mlh_readyloop.hkx",
+                "mlh_release.hkx",
+                "mlh_selfchargeloop.hkx",
+                "mlh_selfconcentration.hkx",
+                "mlh_selfreadyloop.hkx",
+                "mlh_selfrelease.hkx",
+                "mlh_telekinesisloop.hkx",
+                "mlh_wardcharge.hkx",
+                "mlh_wardloop.hkx",
+                "mlhmrh_aimedconcentrationloop.hkx",
+                "mrh_aimedconcentration.hkx",
+                "mrh_chargeloop.hkx",
+                "mrh_preaimedcon.hkx",
+                "mrh_precharge.hkx",
+                "mrh_preselfcon.hkx",
+                "mrh_pretelekinesis.hkx",
+                "mrh_prewardcharge.hkx",
+                "mrh_prewardloop.hkx",
+                "mrh_readyloop.hkx",
+                "mrh_release.hkx",
+                "mrh_selfchargeloop.hkx",
+                "mrh_selfconcentration.hkx",
+                "mrh_selfprecharge.hkx",
+                "mrh_selfreadyloop.hkx",
+                "mrh_selfrelease.hkx",
+                "mrh_telekinesisloop.hkx",
+                "mrh_wardcharge.hkx",
+                "mrh_wardloop.hkx"
+            ]
+        },
+        {
+            "Id": 37,
+            "Name": "_1hmeqp",
+            "Animations": [
+                "1hm_equip.hkx",
+                "1hm_unequip.hkx",
+                "1hm_boundswordequip.hkx"
+            ]
+        },
+        {
+            "Id": 38,
+            "Name": "_2hweqp",
+            "Animations": [
+                "2hw_equip.hkx",
+                "2hw_unequip.hkx"
+            ]
+        },
+        {
+            "Id": 39,
+            "Name": "_2hmeqp",
+            "Animations": [
+                "2hc_equip.hkx",
+                "2hc_unequip.hkx"
+            ]
+        },
+        {
+            "Id": 40,
+            "Name": "_axeeqp",
+            "Animations": [
+                "axe_equip.hkx",
+                "axe_unequip.hkx"
+            ]
+        },
+        {
+            "Id": 41,
+            "Name": "_boweqp",
+            "Animations": [
+                "bow_equip.hkx",
+                "bow_unequip.hkx"
+            ]
+        },
+        {
+            "Id": 42,
+            "Name": "_cboweqp",
+            "Animations": [
+                "dlc01\\crossbow_equip.hkx"
+            ]
+        },
+        {
+            "Id": 43,
+            "Name": "_dageqp",
+            "Animations": [
+                "dag_equip.hkx",
+                "dag_unequip.hkx"
+            ]
+        },
+        {
+            "Id": 44,
+            "Name": "_h2heqp",
+            "Animations": [
+                "h2h_equip.hkx",
+                "h2h_unequip.hkx"
+            ]
+        },
+        {
+            "Id": 45,
+            "Name": "_maceqp",
+            "Animations": [
+                "mac_equip.hkx",
+                "mac_unequip.hkx"
+            ]
+        },
+        {
+            "Id": 46,
+            "Name": "_mageqp",
+            "Animations": [
+                "mlh_equip.hkx",
+                "mlh_unequip.hkx",
+                "mrh_equip.hkx",
+                "mrh_unequip.hkx",
+                "mrh_and_mlh_equip.hkx",
+                "mrh_and_mlh_forceequip.hkx",
+                "mrh_and_mlh_unequip.hkx"
+            ]
+        },
+        {
+            "Id": 47,
+            "Name": "_stfeqp",
+            "Animations": [
+                "stf_equip.hkx",
+                "staffright_equip.hkx"
+            ]
+        },
+        {
+            "Id": 48,
+            "Name": "_shout",
+            "Animations": [
+                "1hm_shout_exhale.hkx",
+                "1hm_shout_exhale_long.hkx",
+                "1hm_shout_exhale_medium.hkx",
+                "1hm_shout_inhale.hkx",
+                "mt_shout_exhale.hkx",
+                "mt_shout_exhale_long.hkx",
+                "mt_shout_exhale_medium.hkx",
+                "mt_shout_inhale.hkx",
+                "sneak1hm_shout_exhale.hkx",
+                "sneak1hm_shout_exhale_long.hkx",
+                "sneak1hm_shout_exhale_medium.hkx",
+                "sneak1hm_shout_inhale.hkx"
+            ]
+        },
+        {
+            "Id": 49,
+            "Name": "_magcon",
+            "Animations": [
+                "dmagaimconcharge.hkx",
+                "dmagaimconloop.hkx",
+                "dmagaimrelease.hkx",
+                "dmagpreaimcon.hkx",
+                "dmagpreaimconcharge.hkx",
+                "dmagpreselfcon.hkx",
+                "dmagpreselfconcharge.hkx",
+                "dmagselfconcharge.hkx",
+                "dmagselfconloop.hkx",
+                "dmagselfrelease.hkx"
+            ]
+        },
+        {
+            "Id": 50,
+            "Name": "_dw",
+            "Animations": [
+                "dw_attackpowerback.hkx",
+                "dw_attackpowerforward.hkx",
+                "dw_attackpowerknifeslashcombo.hkx",
+                "dw_attackpowerleft.hkx",
+                "dw_attackpowerright.hkx",
+                "dw_attackpowerstab.hkx",
+                "dw_recoilright.hkx",
+                "dw_recoiltimed.hkx",
+                "dw_shieldadjustment.hkx",
+                "dw1hm1hm_attackright.hkx",
+                "dw1hm1hm_powerattack.hkx",
+                "dw1hm1hm_specialattackpower.hkx",
+                "dw1hm1hmblockbash.hkx",
+                "dw1hm1hmblockbashintro.hkx",
+                "dw1hm1hmblockbashpower.hkx",
+                "dw1hm1hmblockidle.hkx",
+                "dw1hm1hmidle.hkx",
+                "dw1hm1hmmovingblockidle.hkx",
+                "dwrunback_attackright.hkx",
+                "dwrunforward_attackright.hkx",
+                "dwrunleft_attackright.hkx",
+                "dwrunright_attackright.hkx",
+                "dwwalkback_attackright.hkx",
+                "dwwalkforward_attackright.hkx",
+                "dwwalkleft_attackright.hkx",
+                "dwwalkright_attackright.hkx"
+            ]
+        },
+        {
+            "Id": 51,
+            "Name": "_jump",
+            "Animations": [
+                "mt_jump.hkx",
+                "mt_jumpfall.hkx",
+                "mt_jumpfallleft.hkx",
+                "mt_jumpfallright.hkx",
+                "mt_jumpfast.hkx",
+                "mt_jumpfastleft.hkx",
+                "mt_jumpfastright.hkx",
+                "mt_jumpland.hkx",
+                "mt_jumplandleft.hkx",
+                "mt_jumplandright.hkx"
+            ]
+        },
+        {
+            "Id": 52,
+            "Name": "_sprint",
+            "Animations": [
+                "dw_sprintforwardsword.hkx",
+                "2hm_sprintforwardsword.hkx",
+                "2hw_sprintforwardsword.hkx",
+                "bow_sprint.hkx",
+                "dodgeback.hkx",
+                "dodgeleft.hkx",
+                "dodgeright.hkx",
+                "sneakrun_forwardroll.hkx",
+                "magic_sprintforward.hkx",
+                "males\\mt_sprintforward.hkx",
+                "mt_sprintforwardsword.hkx",
+                "shd_blockbashsprint.hkx",
+                "staffrightleft_sprint.hkx"
+            ]
+        },
+        {
+            "Id": 53,
+            "Name": "_shield",
+            "Animations": [
+                "shd_blockanticipate.hkx",
+                "shd_blockbash.hkx",
+                "shd_blockbashintro.hkx",
+                "shd_blockbashpower.hkx",
+                "shd_blockhit.hkx",
+                "shd_blockhit_vara.hkx",
+                "shd_blockhit_varb.hkx",
+                "shd_blockidle.hkx",
+                "shd_equip_1hmout.hkx",
+                "shd_turnleft180.hkx",
+                "shd_turnleft60.hkx",
+                "shd_turnright180.hkx",
+                "shd_turnright60.hkx"
+            ]
+        }
+    ]
+}
