@@ -31,6 +31,7 @@ set(SourceFiles
 source_group("Source Files" FILES ${SourceFiles})
 
 qt_standard_project_setup()
+qt_policy(SET QTP0001 NEW)
 
 qt_add_executable(${PROJECT_NAME}
     "src/main.cpp"
@@ -68,6 +69,7 @@ qt_add_qml_module(${PROJECT_NAME}
 )
 
 set_target_properties(${PROJECT_NAME} PROPERTIES
+    OUTPUT_NAME "Nemesis"
     MACOSX_BUNDLE_BUNDLE_VERSION ${PROJECT_VERSION}
     MACOSX_BUNDLE_SHORT_VERSION_STRING ${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}
     MACOSX_BUNDLE_ICON "${CMAKE_CURRENT_SOURCE_DIR}/resources/icon.icns"
@@ -147,6 +149,4 @@ elseif(UNIX AND NOT APPLE)
     install(FILES "${CMAKE_CURRENT_BINARY_DIR}/resources/app.desktop"
         DESTINATION "${CMAKE_INSTALL_DATADIR}"
     )
-
-    set_target_properties(${PROJECT_NAME} PROPERTIES OUTPUT_NAME Nemesis)
 endif()
