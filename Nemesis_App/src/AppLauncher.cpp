@@ -308,11 +308,21 @@ void AppLauncher::runFinished(int exit_code, QProcess::ExitStatus exit_status)
 
 void AppLauncher::quitRunningProcess()
 {
-    if (process->state() != QProcess::NotRunning)
-    {
-        process->terminate();
-        process->waitForFinished(3000);
+    if (process->state() == QProcess::NotRunning) return;
 
-        if (process->state() != QProcess::NotRunning) process->kill();
+    process->disconnect(this);
+
+#ifdef Q_OS_WIN
+    // QProcess::terminate() posts WM_CLOSE, which is ignored by console processes like Nemesis_Engine.
+    process->kill();
+    process->waitForFinished(500);
+#else
+    process->terminate();
+
+    if (!process->waitForFinished(1000))
+    {
+        process->kill();
+        process->waitForFinished(500);
     }
+#endif
 }
