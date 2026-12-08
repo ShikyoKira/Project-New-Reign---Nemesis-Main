@@ -482,8 +482,8 @@ nemesis::AnimationDataSingleFile::ParseFromFile(const std::filesystem::path& fil
             nemesis::LineStream stream(lines.begin(), lines.end());
 
             VecNstr headers = nemesis::AnimationDataSingleFile::ParseHeaders(stream, manager);
-            singlefile_ptr->ProjectList
-                = nemesis::AnimationDataProject::ParseObjects(stream, manager, headers);
+            singlefile_ptr->ProjectList = nemesis::AnimationDataProject::ParseObjectsParallel(
+                lines, static_cast<size_t>(stream.GetPosition()), headers);
 
             for (auto& proj : singlefile_ptr->ProjectList)
             {

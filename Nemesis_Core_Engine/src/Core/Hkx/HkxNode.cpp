@@ -23,6 +23,51 @@ namespace ns = nemesis::syntax;
 const std::regex nemesis::HkxNode::NodeIdRgx(
     "^\\s*\\<hkobject name\\=\"(.+?)\" class\\=\"(.+?)\" signature\\=\"(.+?)\"\\>.*$");
 
+bool nemesis::HkxNode::TryParseNodeHeader(std::string_view line,
+                                          std::string_view& node_id,
+                                          std::string_view& class_name) noexcept
+{
+    size_t i = 0;
+
+    while (i < line.size() && (line[i] == ' ' || line[i] == '\t' || line[i] == '\r' || line[i] == '\n'))
+    {
+        ++i;
+    }
+
+    constexpr std::string_view kPrefix = "<hkobject name=\"";
+    constexpr std::string_view kClass  = "\" class=\"";
+    constexpr std::string_view kSig    = "\" signature=\"";
+    constexpr std::string_view kEnd    = "\">";
+
+    if (line.compare(i, kPrefix.size(), kPrefix) != 0) return false;
+
+    size_t id_start = i + kPrefix.size();
+    size_t id_end   = line.find(kClass, id_start);
+
+    if (id_end == NOT_FOUND || id_end == id_start) return false;
+
+    size_t cls_start = id_end + kClass.size();
+    size_t cls_end   = line.find(kSig, cls_start);
+
+    if (cls_end == NOT_FOUND || cls_end == cls_start) return false;
+
+    size_t sig_start = cls_end + kSig.size();
+    size_t sig_end   = line.find(kEnd, sig_start);
+
+    if (sig_end == NOT_FOUND || sig_end == sig_start) return false;
+
+    node_id    = line.substr(id_start, id_end - id_start);
+    class_name = line.substr(cls_start, cls_end - cls_start);
+    return true;
+}
+
+bool nemesis::HkxNode::IsNodeHeader(std::string_view line) noexcept
+{
+    std::string_view node_id;
+    std::string_view class_name;
+    return TryParseNodeHeader(line, node_id, class_name);
+}
+
 bool nemesis::HkxNode::ClassHasVecf(const std::string& class_name)
 {
     static USet<std::string> coordinate_class_list
@@ -469,16 +514,17 @@ bool nemesis::HkxNode::IsDataClass(nemesis::LineStream& stream)
 
     while (!stream.IsEoF())
     {
-        std::smatch match;
+        std::string_view node_id;
+        std::string_view class_name;
 
-        if (std::regex_match((*stream).ToString(), match, NodeIdRgx))
+        if (TryParseNodeHeader((*stream).ToString(), node_id, class_name))
         {
             while (start != &*stream)
             {
                 --stream;
             }
 
-            return DataClasses.find(match[2]) != DataClasses.end();
+            return DataClasses.find(std::string(class_name)) != DataClasses.end();
         }
 
         ++stream;
@@ -513,17 +559,18 @@ UPtr<nemesis::NObject> nemesis::HkxNode::ParseHkxNode(nemesis::LineStream& strea
         case nemesis::LineStream::TokenType::IF:
         {
             ++stream;
-            std::smatch match;
+            std::string_view node_id;
+            std::string_view class_name;
 
-            if (!std::regex_match((*stream).ToString(), match, NodeIdRgx))
+            if (!TryParseNodeHeader((*stream).ToString(), node_id, class_name))
             {
                 throw nemesis::NObjectException("Behavior Format Error: Node Id not found (Line: "
                                                 + std::to_string(token_value.GetLineNumber()) + ", File: "
                                                 + nemesis::to_utf8_string(token_value.GetFilePath()) + ")");
             }
 
-            hkx_node->NodeId    = match[1];
-            hkx_node->ClassName = match[2];
+            hkx_node->NodeId    = std::string(node_id);
+            hkx_node->ClassName = std::string(class_name);
 
             for (; !IsNodeEnd(stream, start); ++stream)
             {
@@ -621,9 +668,10 @@ void nemesis::HkxNode::Deserialize(nemesis::HkxNode& hkx_node,
     auto token        = stream.GetToken();
     auto& token_value = token.Value;
 
-    std::smatch match;
+    std::string_view node_id;
+    std::string_view class_name;
 
-    if (!std::regex_match(token_value.ToString(), match, NodeIdRgx))
+    if (!TryParseNodeHeader(token_value.ToString(), node_id, class_name))
     {
         throw nemesis::NObjectException(
             "Behavior Format Error: Node Id not found (Line: " + std::to_string(token_value.GetLineNumber())
@@ -633,8 +681,8 @@ void nemesis::HkxNode::Deserialize(nemesis::HkxNode& hkx_node,
     auto collection = std::make_unique<nemesis::CollectionObject>();
     auto col_ptr    = collection.get();
 
-    hkx_node.NodeId    = match[1];
-    hkx_node.ClassName = match[2];
+    hkx_node.NodeId    = std::string(node_id);
+    hkx_node.ClassName = std::string(class_name);
     hkx_node.Data      = std::move(collection);
     bool start         = true;
 

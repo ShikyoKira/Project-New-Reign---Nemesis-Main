@@ -15,7 +15,7 @@ void nemesis::HkxCharacter::PopulateContentsFromFile(nemesis::HkxCharacter& char
     GetFileLines(character.FilePath, lines, false);
     auto start_itr = lines.begin();
 
-    while (!std::regex_match((*start_itr).ToString(), nemesis::HkxNode::NodeIdRgx))
+    while (!nemesis::HkxNode::IsNodeHeader((*start_itr).ToString()))
     {
         ++start_itr;
     }
@@ -37,7 +37,11 @@ void nemesis::HkxCharacter::PopulateContentsFromFile(nemesis::HkxCharacter& char
         character.RegularNodes->AddObject(std::move(node));
     }
 
-    character.ModInUsedList = manager.GetModInUsedList();
+    {
+        std::scoped_lock<std::mutex> lock(character.ModInUsedListMutex);
+        auto& mod_list = manager.GetModInUsedList();
+        character.ModInUsedList.insert(mod_list.begin(), mod_list.end());
+    }
 
     for (auto& node_pair : character.NodeMap)
     {

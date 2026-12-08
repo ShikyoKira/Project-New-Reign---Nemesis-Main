@@ -100,5 +100,7 @@ namespace nemesis
         static Vec<UPtr<nemesis::AnimationDataProject>> ParseObjects(nemesis::LineStream& stream,
                                                                      nemesis::SemanticManager& manager,
                                                                      const VecNstr& project_names);
+        static Vec<UPtr<nemesis::AnimationDataProject>>
+        ParseObjectsParallel(const VecNstr& lines, size_t start_pos, const VecNstr& project_names);
     };
 }

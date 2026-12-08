@@ -75,5 +75,10 @@ namespace nemesis
                                                                  nemesis::ThreadPool& threadpool);
 
         static const std::regex NodeIdRgx;
+
+        static bool TryParseNodeHeader(std::string_view line,
+                                       std::string_view& node_id,
+                                       std::string_view& class_name) noexcept;
+        static bool IsNodeHeader(std::string_view line) noexcept;
     };
 }

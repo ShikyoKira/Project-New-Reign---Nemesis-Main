@@ -72,52 +72,57 @@ nemesis::LineModifierFactory::BuildModifiers(const std::string& line,
     Map<size_t, Vec<SPtr<nemesis::LineModifier>>> modifiers;
     const nemesis::MultipleChoiceStatement* mc_statement = nullptr;
 
-    for (size_t i = 0; i < line.length(); i++)
+    size_t dollar_pos = line.find('$');
+
+    if (dollar_pos != NOT_FOUND)
     {
-        auto& ch = line[i];
-
-        if (ch != '$') continue;
-
-        size_t begin = i + 1;
-        std::string component;
-        char ch2;
-
-        do
+        for (size_t i = dollar_pos; i < line.length(); i++)
         {
-            if (++i == line.length())
+            auto& ch = line[i];
+
+            if (ch != '$') continue;
+
+            size_t begin = i + 1;
+            std::string component;
+            char ch2;
+
+            do
             {
-                throw nemesis::ModifierException("Syntax Error: Unexpected '$' (Line: "
-                                                 + std::to_string(linenum)
-                                                 + ", File: " + nemesis::to_utf8_string(filepath) + ")");
+                if (++i == line.length())
+                {
+                    throw nemesis::ModifierException("Syntax Error: Unexpected '$' (Line: "
+                                                     + std::to_string(linenum)
+                                                     + ", File: " + nemesis::to_utf8_string(filepath) + ")");
+                }
+
+                ch2 = line[i];
+
+                if (ch2 == '$') break;
+
+                component.push_back(ch2);
+            } while (true);
+
+            size_t end = i + 1;
+
+            if (mc_statement && mc_statement->IsPartOfChoiceValue(begin, end)) continue;
+
+            auto modifier    = BuildModifier(begin, end, component, line, linenum, filepath, manager);
+            auto mc_modifier = dynamic_cast<nemesis::MultipleChoiceModifier*>(modifier.get());
+
+            if (mc_modifier)
+            {
+                if (mc_statement)
+                {
+                    throw std::runtime_error("Syntax Error: only 1 MultiChoice per line (Line: "
+                                             + std::to_string(linenum)
+                                             + ", File: " + nemesis::to_utf8_string(filepath) + ")");
+                }
+
+                mc_statement = &mc_modifier->GetStatement();
             }
 
-            ch2 = line[i];
-
-            if (ch2 == '$') break;
-
-            component.push_back(ch2);
-        } while (true);
-
-        size_t end = i + 1;
-
-        if (mc_statement && mc_statement->IsPartOfChoiceValue(begin, end)) continue;
-
-        auto modifier    = BuildModifier(begin, end, component, line, linenum, filepath, manager);
-        auto mc_modifier = dynamic_cast<nemesis::MultipleChoiceModifier*>(modifier.get());
-
-        if (mc_modifier)
-        {
-            if (mc_statement)
-            {
-                throw std::runtime_error("Syntax Error: only 1 MultiChoice per line (Line: "
-                                         + std::to_string(linenum)
-                                         + ", File: " + nemesis::to_utf8_string(filepath) + ")");
-            }
-
-            mc_statement = &mc_modifier->GetStatement();
+            modifiers[i - begin].emplace_back(modifier);
         }
-
-        modifiers[i - begin].emplace_back(modifier);
     }
 
     constexpr std::string_view hkxname_sv(R"(<hkparam name=")");

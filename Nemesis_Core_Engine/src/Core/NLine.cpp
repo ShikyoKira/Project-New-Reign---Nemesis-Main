@@ -30,7 +30,10 @@ nemesis::NLine::NLine(const std::string& expression,
                       const std::filesystem::path& filepath,
                       const nemesis::SemanticManager& manager)
 {
-    Value     = std::make_unique<nemesis::Line>(expression, linenum, filepath);
+    Value = std::make_unique<nemesis::Line>(expression, linenum, filepath);
+
+    if (expression.find('$') == NOT_FOUND && expression.find("numelements=\"") == NOT_FOUND) return;
+
     Modifiers = LineModifierFactory::BuildModifiers(expression, linenum, filepath, manager);
 }
 
@@ -38,6 +41,9 @@ nemesis::NLine::NLine(const nemesis::Line& line, const nemesis::SemanticManager&
 {
     Value = std::make_unique<nemesis::Line>(
         line, line.GetLineNumber(), line.GetFilePathPtr()->shared_from_this());
+
+    if (line.find('$') == NOT_FOUND && line.find("numelements=\"") == NOT_FOUND) return;
+
     Modifiers = LineModifierFactory::BuildModifiers(line, line.GetLineNumber(), line.GetFilePath(), manager);
 }
 
@@ -70,7 +76,9 @@ void nemesis::NLine::CompileTo(DeqNstr& lines, nemesis::CompileState& state) con
         }
 
         VecStr tokens;
+        tokens.reserve(Value->length());
         std::string merged;
+        merged.reserve(Value->length() + 16);
 
         for (size_t i = 0; i < Value->length(); ++i)
         {

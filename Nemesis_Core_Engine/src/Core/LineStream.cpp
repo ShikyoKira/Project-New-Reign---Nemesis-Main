@@ -81,34 +81,40 @@ nemesis::LineStream::TokenParser::TokenParser()
                          { return std::make_pair("", nemesis::LineStream::GO_TO_END); });
 }
 
-UPtr<nemesis::LineStream::Token> nemesis::LineStream::TokenParser::GenerateToken(const nemesis::Line& line)
+nemesis::LineStream::Token nemesis::LineStream::TokenParser::GenerateToken(const nemesis::Line& line)
 {
+    if (line.find("<!-- ") == NOT_FOUND)
+    {
+        return nemesis::LineStream::Token(line, nemesis::LineStream::NONE);
+    }
+
     auto pair = StringMatcher.Match(line);
 
     if (pair.second == nemesis::LineStream::NONE)
     {
-        return std::make_unique<nemesis::LineStream::Token>(line, pair.second);
+        return nemesis::LineStream::Token(line, pair.second);
     }
 
-    return std::make_unique<nemesis::LineStream::Token>(pair.first, line.GetLineNumber(), line.GetFilePath(), pair.second);
+    return nemesis::LineStream::Token(pair.first, line.GetLineNumber(), line.GetFilePath(), pair.second);
 }
 
 const nemesis::LineStream::Token* nemesis::LineStream::GenerateToken(VecNstr::const_iterator itr)
 {
-    const auto& nline = *itr;
-    int pos           = static_cast<int>(itr - Start);
-    auto citr         = TokenPointers.find(pos);
+    const size_t pos = static_cast<size_t>(itr - Start);
+    auto& slot       = Tokens[pos];
 
-    if (citr != TokenPointers.end()) return citr->second.get();
+    if (slot.has_value()) return &(*slot);
 
     static nemesis::LineStream::TokenParser Parser;
-    return (TokenPointers[pos] = Parser.GenerateToken(nline)).get();
+    slot.emplace(Parser.GenerateToken(*itr));
+    return &(*slot);
 }
 
 nemesis::LineStream::LineStream(VecNstr::const_iterator start, VecNstr::const_iterator end) noexcept
     : Start(start)
     , Iterator(start)
     , End(end)
+    , Tokens(static_cast<size_t>(end - start))
 {
 }
 

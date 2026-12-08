@@ -691,3 +691,77 @@ Vec<UPtr<nemesis::AnimationDataProject>> nemesis::AnimationDataProject::ParseObj
 
     return project_list;
 }
+
+Vec<UPtr<nemesis::AnimationDataProject>> nemesis::AnimationDataProject::ParseObjectsParallel(
+    const VecNstr& lines, size_t start_pos, const VecNstr& project_names)
+{
+    struct ProjectRange
+    {
+        size_t Begin;
+        size_t End;
+        std::string Name;
+    };
+
+    Vec<ProjectRange> ranges;
+    ranges.reserve(project_names.size());
+
+    size_t pos        = start_pos;
+    bool can_parallel = !project_names.empty();
+
+    for (size_t i = 0; i < project_names.size(); ++i)
+    {
+        if (pos >= lines.size() || !is_only_number(lines[pos].ToString()))
+        {
+            can_parallel = false;
+            break;
+        }
+
+        size_t size       = std::stoul(lines[pos].ToString());
+        size_t motion_pos = pos + size;
+
+        if (motion_pos >= lines.size() || !is_only_number(lines[motion_pos].ToString()))
+        {
+            can_parallel = false;
+            break;
+        }
+
+        size_t motion_size = std::stoul(lines[motion_pos].ToString());
+        size_t end_pos     = motion_pos + motion_size + 1;
+
+        if (end_pos > lines.size())
+        {
+            can_parallel = false;
+            break;
+        }
+
+        ranges.push_back({pos, end_pos, project_names[i].ToString()});
+        pos = end_pos;
+    }
+
+    if (!can_parallel || pos != lines.size())
+    {
+        nemesis::SemanticManager manager;
+        nemesis::LineStream stream(lines.begin() + static_cast<std::ptrdiff_t>(start_pos), lines.end());
+        return ParseObjects(stream, manager, project_names);
+    }
+
+    Vec<UPtr<nemesis::AnimationDataProject>> project_list(ranges.size());
+    nemesis::ThreadPool local_pool;
+
+    for (size_t i = 0; i < ranges.size(); ++i)
+    {
+        const auto& range = ranges[i];
+        local_pool.priority_enqueue(
+            range.End - range.Begin,
+            [&lines, &project_list, i, range]()
+            {
+                nemesis::SemanticManager local_manager;
+                nemesis::LineStream proj_stream(lines.begin() + static_cast<std::ptrdiff_t>(range.Begin),
+                                                lines.begin() + static_cast<std::ptrdiff_t>(range.End));
+                project_list[i] = ParseProject(proj_stream, local_manager, range.Name);
+            });
+    }
+
+    local_pool.join_all();
+    return project_list;
+}

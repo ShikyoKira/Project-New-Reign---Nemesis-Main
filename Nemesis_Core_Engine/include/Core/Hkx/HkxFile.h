@@ -21,7 +21,7 @@ namespace nemesis
     protected:
         Map<std::string, nemesis::HkxNode*> NodeMap;
 
-        nemesis::HkxNode* RootNode;
+        nemesis::HkxNode* RootNode = nullptr;
 
         Map<std::string, UPtr<nemesis::ModObject>> NewNodes;
         UPtr<nemesis::CollectionObject> RegularNodes;

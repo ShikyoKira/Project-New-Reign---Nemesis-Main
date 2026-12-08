@@ -59,7 +59,7 @@ void nemesis::HkxBehavior::PopulateContentsFromFile(nemesis::HkxBehavior& behavi
     GetFileLines(behavior.FilePath, lines, false);
     auto start_itr = lines.begin();
 
-    while (!std::regex_match((*start_itr).ToString(), nemesis::HkxNode::NodeIdRgx))
+    while (!nemesis::HkxNode::IsNodeHeader((*start_itr).ToString()))
     {
         ++start_itr;
     }
@@ -67,9 +67,14 @@ void nemesis::HkxBehavior::PopulateContentsFromFile(nemesis::HkxBehavior& behavi
     nemesis::SemanticManager manager;
     nemesis::LineStream stream(start_itr, lines.end());
 
-    behavior.DataNodes     = ParseDataNodes(stream, manager, behavior);
-    behavior.RegularNodes  = ParseRegularNodes(stream, manager, behavior);
-    behavior.ModInUsedList = manager.GetModInUsedList();
+    behavior.DataNodes    = ParseDataNodes(stream, manager, behavior);
+    behavior.RegularNodes = ParseRegularNodes(stream, manager, behavior);
+
+    {
+        std::scoped_lock<std::mutex> lock(behavior.ModInUsedListMutex);
+        auto& mod_list = manager.GetModInUsedList();
+        behavior.ModInUsedList.insert(mod_list.begin(), mod_list.end());
+    }
 
     for (auto& node_pair : behavior.NodeMap)
     {

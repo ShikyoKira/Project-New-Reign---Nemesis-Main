@@ -1,6 +1,7 @@
 #pragma once
 
 #include <filesystem>
+#include <optional>
 
 #include "Nemesis_Core_Engine/include/Utilities/Line.h"
 #include "Nemesis_Core_Engine/include/Utilities/Types.h"
@@ -48,14 +49,14 @@ namespace nemesis
         public:
             TokenParser();
 
-            UPtr<nemesis::LineStream::Token> GenerateToken(const nemesis::Line& line);
+            nemesis::LineStream::Token GenerateToken(const nemesis::Line& line);
         };
 
         VecNstr::const_iterator Start;
         VecNstr::const_iterator Iterator;
         VecNstr::const_iterator End;
 
-        UMap<int, UPtr<nemesis::LineStream::Token>> TokenPointers;
+        Vec<std::optional<nemesis::LineStream::Token>> Tokens;
 
         const nemesis::LineStream::Token* GenerateToken(VecNstr::const_iterator itr);
 
