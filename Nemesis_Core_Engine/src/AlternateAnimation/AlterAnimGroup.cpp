@@ -110,5 +110,5 @@ const std::string& nemesis::AlterAnimGroup::GetName() const noexcept
 
 std::string nemesis::AlterAnimGroup::GetVariableName() const noexcept
 {
-    return "Nemesis_AA_" + Name;
+    return "Nemesis_AA" + Name;
 }

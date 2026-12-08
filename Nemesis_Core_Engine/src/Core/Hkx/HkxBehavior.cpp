@@ -429,7 +429,7 @@ void nemesis::HkxBehavior::CompileTo(DeqNstr& lines, nemesis::CompileState& stat
 
                     for (auto& group : aa_group_list)
                     {
-                        nemesis::Line new_line("\t\t\t\t<hkcstring>Nemesis_AA_" + group->GetName() + "_"
+                        nemesis::Line new_line("\t\t\t\t<hkcstring>" + group->GetVariableName() + "_"
                                                + checksum + "</hkcstring>");
                         state.RaiseAddLineEvent(new_line, obj);
                         new_lines.append(new_line + "\n");
