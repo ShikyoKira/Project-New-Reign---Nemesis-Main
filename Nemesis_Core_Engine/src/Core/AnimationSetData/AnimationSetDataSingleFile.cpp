@@ -2,6 +2,7 @@
 
 #include "Core/AnimationSetData/AnimationSetDataSingleFile.h"
 
+#include "Core/CacheManager.h"
 #include "Core/CollectionObject.h"
 #include "Core/CompilationManager.h"
 #include "Core/CompileState.h"
@@ -61,7 +62,12 @@ std::future<void> nemesis::AnimationSetDataSingleFile::CompileFileCore(const std
     return std::async(
         [this, filepath, &state, callback]
         {
-            DeqNstr lines = Compile(state);
+            const bool skip_cache = NemesisInfo::IsNoCache();
+            std::string hash      = skip_cache ? std::string() : ("ASDSF|" + GetHash(state));
+            auto entry            = (skip_cache || NemesisInfo::IsRebuildCache())
+                                        ? nullptr
+                                        : nemesis::CacheManager::GetEntry(hash);
+
             std::ofstream file(filepath);
 
             if (!file.is_open())
@@ -71,20 +77,47 @@ std::future<void> nemesis::AnimationSetDataSingleFile::CompileFileCore(const std
                                                 + "\"\nMessage: " + ec.message());
             }
 
-            std::ostringstream oss;
+            if (entry)
+            {
+                file.write(entry->Data.data(), static_cast<std::streamsize>(entry->Data.size()));
+                file.close();
+                state.AddCheckSum(TargetPath, std::to_string(entry->Crc32));
+                callback();
+                return;
+            }
+
+            DeqNstr lines = Compile(state);
+            size_t total_size = 0;
 
             for (auto& line : lines)
             {
-                oss << line.ToString() << "\n";
+                total_size += line.length() + 1;
             }
 
-            std::string content = oss.str();
-            file << content;
+            std::string content;
+            content.reserve(total_size);
+
+            for (auto& line : lines)
+            {
+                content.append(line.ToString());
+                content.push_back('\n');
+            }
+
+            file.write(content.data(), static_cast<std::streamsize>(content.size()));
             file.close();
 
-            static nemesis::CRC32 crc32;
-            size_t checksum = crc32.FullCRC(content);
-            state.AddCheckSum(TargetPath, std::to_string(checksum));
+            if (!skip_cache)
+            {
+                auto new_entry = nemesis::CacheManager::AddEntry(hash, content);
+                state.AddCheckSum(TargetPath, std::to_string(new_entry->Crc32));
+            }
+            else
+            {
+                static nemesis::CRC32 crc32;
+                size_t checksum = crc32.FullCRC(content);
+                state.AddCheckSum(TargetPath, std::to_string(checksum));
+            }
+
             callback();
         });
 }
