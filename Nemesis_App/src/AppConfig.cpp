@@ -44,6 +44,9 @@ AppConfig::AppConfig(const std::filesystem::path& filepath, QObject* parent)
     PriorityWidth = IniSettings->value("PriorityWidth", "50").toInt();
     FontSize      = std::clamp(IniSettings->value("FontSize", "14").toInt(), 8, 48);
     DevMode       = IniSettings->value("DevMode", "false").toBool();
+    auto lang_val = IniSettings->value("Language", "English");
+    Language      = lang_val.typeId() == QMetaType::QByteArray ? QString::fromUtf8(lang_val.toByteArray())
+                                                               : lang_val.toString();
 
     auto dir      = IniSettings->value("DataDirectory");
     DataDirectory = dir.typeId() == QMetaType::QByteArray ? QString::fromUtf8(dir.toByteArray()) : dir.toString();
@@ -78,6 +81,7 @@ AppConfig::~AppConfig()
     IniSettings->setValue("PriorityWidth", QString::number(PriorityWidth));
     IniSettings->setValue("FontSize", QString::number(FontSize));
     IniSettings->setValue("DevMode", DevMode ? "true" : "false");
+    IniSettings->setValue("Language", Language);
 
     QJsonArray mod_order_list;
 
@@ -146,6 +150,16 @@ int AppConfig::getFontSize() const
 bool AppConfig::isDevMode() const
 {
     return DevMode;
+}
+
+QString AppConfig::getLanguage() const
+{
+    return Language;
+}
+
+void AppConfig::setLanguage(const QString& language)
+{
+    Language = language;
 }
 
 Q_INVOKABLE const QVariantList& AppConfig::getModListData() const

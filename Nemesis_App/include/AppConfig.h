@@ -25,13 +25,15 @@ public:
     Q_INVOKABLE int getPriorityWidth() const;
     Q_INVOKABLE int getFontSize() const;
     Q_INVOKABLE bool isDevMode() const;
+    Q_INVOKABLE QString getLanguage() const;
+    Q_INVOKABLE void setLanguage(const QString& language);
 
     Q_INVOKABLE const QVariantList& getModListData() const;
     Q_INVOKABLE void setModListData(const QVariantList& mod_order_list);
 
 signals:
-    void outputReceived(const QString &output);
-    void errorReceived(const QString &error);
+    void outputReceived(const QString& output);
+    void errorReceived(const QString& error);
     void finishedReceived();
     void progressUp(int step, int max);
 
@@ -44,8 +46,9 @@ private:
     int ModNameWidth;
     int AuthorWidth;
     int PriorityWidth;
-    int FontSize = 14;
-    bool DevMode = false;
+    int FontSize     = 14;
+    bool DevMode     = false;
+    QString Language = "English";
     QVariantList ModListData;
 
     std::unique_ptr<QSettings> IniSettings;

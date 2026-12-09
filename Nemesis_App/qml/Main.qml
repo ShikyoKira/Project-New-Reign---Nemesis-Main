@@ -8,7 +8,7 @@ import QtQuick.Shapes
 Window {
     id: window
     visible: true
-    title: "Nemesis Unlimited Behavior Engine"
+    title: i18n.emptyString + i18n.t("ui.window_title")
     flags: Qt.FramelessWindowHint | Qt.Window
     color: "transparent"
 
@@ -857,7 +857,7 @@ Window {
 
                     width: 150
 
-                    buttonText: "START"
+                    buttonText: i18n.emptyString + i18n.t("ui.start")
                     textBold: true
                     textPixelSize: 20
                     hoverEnabled: true
@@ -1351,6 +1351,163 @@ Window {
 
                     onTextChanged: {
                         outputArea.cursorPosition = outputArea.length;
+                    }
+                }
+            }
+
+            RowLayout {
+                id: footerBar
+                Layout.fillWidth: true
+                Layout.preferredHeight: 26
+                Layout.topMargin: 4
+                spacing: 8
+
+                Text {
+                    text: appVersion
+                    color: "#767884"
+                    font.pixelSize: 11
+                    font.family: "Consolas"
+                    verticalAlignment: Text.AlignVCenter
+                    leftPadding: 6
+                }
+
+                Item {
+                    Layout.fillWidth: true
+                }
+
+                Rectangle {
+                    id: langPill
+                    visible: i18n.availableLanguages.length > 1
+                    Layout.preferredWidth: langPillRow.implicitWidth + 18
+                    Layout.preferredHeight: 24
+                    radius: 12
+                    color: langPillMouse.containsMouse || langPopup.visible ? "#2A2A30" : "#18181C"
+                    border.color: langPillMouse.containsMouse || langPopup.visible ? "#66FFFFFF" : "#2EFFFFFF"
+                    border.width: 1
+
+                    Row {
+                        id: langPillRow
+                        anchors.centerIn: parent
+                        spacing: 6
+
+                        Canvas {
+                            id: globeIcon
+                            width: 12
+                            height: 12
+                            anchors.verticalCenter: parent.verticalCenter
+                            onPaint: {
+                                var ctx = getContext("2d");
+                                ctx.clearRect(0, 0, width, height);
+                                ctx.strokeStyle = "#C8CAD6";
+                                ctx.lineWidth = 1.1;
+                                ctx.beginPath();
+                                ctx.arc(6, 6, 4.8, 0, Math.PI * 2);
+                                ctx.stroke();
+                                ctx.beginPath();
+                                ctx.moveTo(1.2, 6);
+                                ctx.lineTo(10.8, 6);
+                                ctx.stroke();
+                                ctx.beginPath();
+                                ctx.ellipse(3.7, 1.2, 4.6, 9.6);
+                                ctx.stroke();
+                            }
+                        }
+
+                        Text {
+                            text: i18n.currentLanguage
+                            color: "#ECECEF"
+                            font.pixelSize: 12
+                            anchors.verticalCenter: parent.verticalCenter
+                        }
+
+                        Text {
+                            text: langPopup.visible ? "▾" : "▴"
+                            color: "#9A9CA8"
+                            font.pixelSize: 10
+                            anchors.verticalCenter: parent.verticalCenter
+                        }
+                    }
+
+                    MouseArea {
+                        id: langPillMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            if (langPopup.visible) {
+                                langPopup.close();
+                            } else {
+                                langPopup.open();
+                            }
+                        }
+                    }
+
+                    Popup {
+                        id: langPopup
+                        x: langPill.width - width
+                        y: -height - 6
+                        width: Math.max(langPill.width, 130)
+                        padding: 4
+                        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
+
+                        background: Rectangle {
+                            color: "#F2141418"
+                            border.color: "#38FFFFFF"
+                            border.width: 1
+                            radius: 10
+                        }
+
+                        contentItem: Column {
+                            spacing: 2
+
+                            Repeater {
+                                model: i18n.availableLanguages
+
+                                delegate: Rectangle {
+                                    required property string modelData
+                                    width: langPopup.availableWidth
+                                    height: 28
+                                    radius: 6
+                                    color: itemMouse.containsMouse
+                                           ? "#2AFFFFFF"
+                                           : (modelData === i18n.currentLanguage ? "#1C5C7CFA" : "transparent")
+
+                                    RowLayout {
+                                        anchors.fill: parent
+                                        anchors.leftMargin: 10
+                                        anchors.rightMargin: 10
+
+                                        Text {
+                                            text: modelData
+                                            color: modelData === i18n.currentLanguage ? "#FFFFFF" : "#D4D6E0"
+                                            font.pixelSize: 12
+                                            font.bold: modelData === i18n.currentLanguage
+                                            Layout.fillWidth: true
+                                        }
+
+                                        Text {
+                                            text: "✓"
+                                            visible: modelData === i18n.currentLanguage
+                                            color: "#9CC2FF"
+                                            font.pixelSize: 12
+                                            font.bold: true
+                                        }
+                                    }
+
+                                    MouseArea {
+                                        id: itemMouse
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: {
+                                            i18n.setLanguage(modelData);
+                                            appConfig.setLanguage(modelData);
+                                            langPopup.close();
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }

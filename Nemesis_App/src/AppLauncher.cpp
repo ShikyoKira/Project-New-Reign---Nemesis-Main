@@ -4,6 +4,7 @@
 #include <iostream>
 #include <QCoreApplication>
 #include <QCryptographicHash>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QJsonParseError>
@@ -11,9 +12,11 @@
 #include <QRegularExpression>
 
 #include "AppLauncher.h"
+#include "Translator.h"
 
-AppLauncher::AppLauncher(QObject* parent)
+AppLauncher::AppLauncher(Translator* translator, QObject* parent)
     : QObject{parent}
+    , translator{translator}
 {
     process = new QProcess(this);
 
@@ -141,10 +144,36 @@ bool AppLauncher::tryHandleJsonLine(const QString& line)
         return true;
     }
 
+    auto resolveJsonMessage = [this, &obj]() -> QString
+    {
+        QString fallback = obj["message"].toString();
+
+        if (translator && obj.contains("key") && obj["key"].isString())
+        {
+            QString key = obj["key"].toString();
+            QStringList args;
+
+            if (obj.contains("args") && obj["args"].isArray())
+            {
+                const QJsonArray arr = obj["args"].toArray();
+                args.reserve(arr.size());
+
+                for (const QJsonValue& val : arr)
+                {
+                    args.append(val.toString());
+                }
+            }
+
+            return translator->translateWithFallback(key, args, fallback);
+        }
+
+        return fallback;
+    };
+
     if (type == "error")
     {
-        has_error = true;
-        QString msg = obj["message"].toString();
+        has_error   = true;
+        QString msg = resolveJsonMessage();
 
         if (!msg.endsWith('\n'))
         {
@@ -157,7 +186,7 @@ bool AppLauncher::tryHandleJsonLine(const QString& line)
 
     if (type == "log")
     {
-        QString msg = obj["message"].toString();
+        QString msg = resolveJsonMessage();
 
         if (!msg.endsWith('\n'))
         {
@@ -300,7 +329,11 @@ void AppLauncher::runFinished(int exit_code, QProcess::ExitStatus exit_status)
 
     if (exit_status != QProcess::NormalExit || (exit_code != 0 && exit_code != 1))
     {
-        emit errorReceived("\n\n[ERROR] Core program crashed unexpectedly\n");
+        QString crash_msg
+            = translator ? translator->translateWithFallback(
+                               "engine.error_crashed", {}, "\n\n[ERROR] Core program crashed unexpectedly\n")
+                         : QStringLiteral("\n\n[ERROR] Core program crashed unexpectedly\n");
+        emit errorReceived(crash_msg);
     }
 
     emit finishedReceived();

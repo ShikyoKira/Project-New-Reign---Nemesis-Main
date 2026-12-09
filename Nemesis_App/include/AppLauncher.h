@@ -4,14 +4,16 @@
 #include <QObject>
 #include <QProcess>
 
+class Translator;
+
 class AppLauncher : public QObject
 {
     Q_OBJECT
 public:
-    explicit AppLauncher(QObject* parent = nullptr);
+    explicit AppLauncher(Translator* translator = nullptr, QObject* parent = nullptr);
     ~AppLauncher();
 
-    Q_INVOKABLE void launchProgram(const QString &program_path, const QStringList& args, bool is_preload);
+    Q_INVOKABLE void launchProgram(const QString& program_path, const QStringList& args, bool is_preload);
     Q_INVOKABLE void writeToProgram(const QStringList& args);
 
     void readFormattedOutput(const QString& output);
@@ -21,8 +23,8 @@ private:
     void flushInputBufferIfReady();
 
 signals:
-    void outputReceived(const QString &output);
-    void errorReceived(const QString &error);
+    void outputReceived(const QString& output);
+    void errorReceived(const QString& error);
     void finishedReceived();
     void progressUp(int step, int max);
 
@@ -35,6 +37,7 @@ public slots:
     void quitRunningProcess();
 
 private:
+    Translator* translator;
     QProcess* process;
     QString output_buffer;
     QString pending_line;

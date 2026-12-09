@@ -8,6 +8,7 @@
 #include "AppConfig.h"
 #include "AppLauncher.h"
 #include "ModModelHandler.h"
+#include "Translator.h"
 #include "WindowBlurHelper.h"
 
 int main(int argc, char *argv[])
@@ -19,7 +20,17 @@ int main(int argc, char *argv[])
     {
         AppConfig app_config(
             QDir(QCoreApplication::applicationDirPath()).filePath("nemesis.ini").toStdWString());
-        AppLauncher app_launcher;
+        Translator translator;
+        QString lang_dir = QDir(app_config.getDataDirectory()).filePath("nemesis_engine/languages");
+
+        if (!QDir(lang_dir).exists())
+        {
+            lang_dir = QDir(QCoreApplication::applicationDirPath()).filePath("languages");
+        }
+
+        translator.loadDirectory(lang_dir, app_config.getLanguage());
+
+        AppLauncher app_launcher(&translator);
         ModModelHandler mod_handler(app_config);
         WindowBlurHelper window_blur;
 
@@ -30,6 +41,8 @@ int main(int argc, char *argv[])
         root_context->setContextProperty("appLauncher", &app_launcher);
         root_context->setContextProperty("modHandler", &mod_handler);
         root_context->setContextProperty("windowBlur", &window_blur);
+        root_context->setContextProperty("i18n", &translator);
+        root_context->setContextProperty("appVersion", QStringLiteral("v2.0.0"));
         root_context->setContextProperty("appDirectoryPath", QGuiApplication::applicationDirPath());
         root_context->setContextProperty("appExecutablePath", QGuiApplication::applicationFilePath());
 

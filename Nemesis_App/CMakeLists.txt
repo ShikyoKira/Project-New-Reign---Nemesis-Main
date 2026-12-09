@@ -17,6 +17,7 @@ set(HeaderFiles
     "include/AppLauncher.h"
     "include/ModInfo.h"
     "include/ModModelHandler.h"
+    "include/Translator.h"
     "include/WindowBlurHelper.h"
     )
 source_group("Header Files" FILES ${HeaderFiles})
@@ -26,6 +27,7 @@ set(SourceFiles
     "src/AppLauncher.cpp"
     "src/ModInfo.cpp"
     "src/ModModelHandler.cpp"
+    "src/Translator.cpp"
     "src/WindowBlurHelper.cpp"
     )
 source_group("Source Files" FILES ${SourceFiles})
