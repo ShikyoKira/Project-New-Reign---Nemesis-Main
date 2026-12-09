@@ -1,4 +1,8 @@
+#include <algorithm>
+
 #include "Core/CompilationManager.h"
+
+#include "NemesisInfo.h"
 
 #include "Utilities/Algorithm.h"
 #include "Utilities/Crc32.h"
@@ -94,7 +98,7 @@ void nemesis::CompilationManager::AddCheckSum(const std::filesystem::path& targe
                                               const std::string& checksum)
 {
     std::scoped_lock<std::mutex> lock(CheckSumMutex);
-    CheckSumMap[nemesis::to_lower_copy(nemesis::to_utf8_string(target_path))] = checksum;
+    CheckSumMap[NormalizeCheckSumKey(target_path)] = checksum;
 }
 
 void nemesis::CompilationManager::ClearCheckSum() noexcept
@@ -113,4 +117,46 @@ size_t nemesis::CompilationManager::GetFullCheckSum() const noexcept
     }
 
     return 100000000 + (crc32.FullCRC(checksum) % 873328672);
+}
+
+std::string nemesis::CompilationManager::NormalizeCheckSumKey(const std::filesystem::path& target_path)
+{
+    auto normalize_generic = [](const std::filesystem::path& p)
+    {
+        std::string s = nemesis::to_utf8_string(p);
+        std::replace(s.begin(), s.end(), '\\', '/');
+        return nemesis::to_lower_copy(s);
+    };
+
+    std::string norm_path = normalize_generic(target_path);
+
+    auto try_strip_root = [&norm_path, &normalize_generic](const std::filesystem::path& root) -> bool
+    {
+        if (root.empty()) return false;
+
+        std::string norm_root = normalize_generic(root);
+
+        while (!norm_root.empty() && norm_root.back() == '/')
+        {
+            norm_root.pop_back();
+        }
+
+        if (norm_root.empty()) return false;
+
+        if (norm_path.size() > norm_root.size() && norm_path.compare(0, norm_root.size(), norm_root) == 0
+            && norm_path[norm_root.size()] == '/')
+        {
+            norm_path.erase(0, norm_root.size() + 1);
+            return true;
+        }
+
+        return false;
+    };
+
+    if (!try_strip_root(NemesisInfo::StagePath()))
+    {
+        try_strip_root(NemesisInfo::DataPath());
+    }
+
+    return norm_path;
 }

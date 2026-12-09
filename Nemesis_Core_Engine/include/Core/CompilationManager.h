@@ -49,5 +49,7 @@ namespace nemesis
         void AddCheckSum(const std::filesystem::path& target_path, const std::string& checksum);
         void ClearCheckSum() noexcept;
         size_t GetFullCheckSum() const noexcept;
+
+        static std::string NormalizeCheckSumKey(const std::filesystem::path& target_path);
     };
 }
