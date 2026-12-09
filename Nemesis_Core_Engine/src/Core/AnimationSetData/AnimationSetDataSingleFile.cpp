@@ -122,25 +122,56 @@ std::future<void> nemesis::AnimationSetDataSingleFile::CompileFileCore(const std
         });
 }
 
+static std::string GetAsdsfFileFingerprint(const std::filesystem::path& filepath)
+{
+    std::error_code ec;
+    uint64_t fsize = std::filesystem::file_size(filepath, ec);
+
+    if (ec) fsize = 0;
+
+    ec.clear();
+    auto ftime    = std::filesystem::last_write_time(filepath, ec);
+    int64_t mtime = ec ? 0 : static_cast<int64_t>(ftime.time_since_epoch().count());
+
+    return nemesis::to_utf8_string(filepath) + "|" + std::to_string(fsize) + "|" + std::to_string(mtime);
+}
+
 std::string nemesis::AnimationSetDataSingleFile::GetHash(nemesis::CompileState& state) const
 {
-    USetStr mod_set;
     SetStr hash_set;
     std::ostringstream oss;
-    oss << "AnimationSetDataSingleFile\n";
+    oss << "AnimationSetDataSingleFile:" << NemesisInfo::GetVersion() << "|"
+        << GetAsdsfFileFingerprint(FilePath) << "\n";
 
-    for (auto& mod : state.GetSelectedMods())
     {
-        mod_set.insert(mod);
+        std::scoped_lock<std::mutex> lock(ModInUsedListMutex);
 
-        if (ModInUsedList.find(mod) == ModInUsedList.end()) continue;
+        for (auto& mod : state.GetSelectedMods())
+        {
+            if (ModInUsedList.find(mod) == ModInUsedList.end()) continue;
 
-        oss << mod << "\n";
+            oss << "Mod:" << mod << "\n";
+
+            auto patch_itr = ModPatchFiles.find(mod);
+
+            if (patch_itr != ModPatchFiles.end())
+            {
+                for (const auto& fp : patch_itr->second)
+                {
+                    oss << "Patch:" << fp << "\n";
+                }
+            }
+        }
     }
 
     for (auto& project : ProjectList)
     {
-        hash_set.insert(project->GetHash(state));
+        std::string tmpl_hash = project->GetTemplateHash(state);
+
+        if (!tmpl_hash.empty())
+        {
+            hash_set.insert(std::move(tmpl_hash));
+        }
     }
 
     for (auto& project : ProjectTemplateList)
@@ -318,10 +349,16 @@ std::filesystem::path nemesis::AnimationSetDataSingleFile::GetTargetPath() const
     return TargetPath;
 }
 
-void nemesis::AnimationSetDataSingleFile::AddModNode(const std::string& modcode)
+void nemesis::AnimationSetDataSingleFile::AddModNode(const std::string& modcode,
+                                                     const std::filesystem::path& patch_path)
 {
     std::scoped_lock<std::mutex> lock(ModInUsedListMutex);
     ModInUsedList.insert(modcode);
+
+    if (!patch_path.empty())
+    {
+        ModPatchFiles[modcode].insert(GetAsdsfFileFingerprint(patch_path));
+    }
 }
 
 UPtr<nemesis::AnimationSetDataProject>&

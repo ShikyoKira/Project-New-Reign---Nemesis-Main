@@ -23,6 +23,7 @@ namespace nemesis
         std::filesystem::path RelativePath;
 
         USetStr ModInUsedList;
+        UMap<std::string, SetStr> ModPatchFiles;
         mutable std::mutex ModInUsedListMutex;
 
         mutable std::mutex ProjectMutex;
@@ -60,7 +61,7 @@ namespace nemesis
         std::filesystem::path GetFilePath() const;
         std::filesystem::path GetTargetPath() const;
 
-        void AddModNode(const std::string& modcode);
+        void AddModNode(const std::string& modcode, const std::filesystem::path& patch_path = {});
 
         UPtr<nemesis::AnimationSetDataProject>& AddProject(UPtr<nemesis::AnimationSetDataProject>&& project);
         SPtr<nemesis::TemplateObject>& AddProjectTemplate(const SPtr<nemesis::TemplateObject>& templt_obj);

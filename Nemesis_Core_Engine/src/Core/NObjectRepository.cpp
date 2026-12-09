@@ -86,7 +86,7 @@ void nemesis::NObjectRepository::PatchNodeList(
                     if (o_node)
                     {
                         o_node->MatchAndUpdate(mod_code, m_node);
-                        behavior->AddModNode(mod_code);
+                        behavior->AddModNode(mod_code, node->GetFilePath());
                         return;
                     }
 
@@ -109,7 +109,7 @@ void nemesis::NObjectRepository::PatchNodeList(
                 if (o_node)
                 {
                     o_node->MatchAndUpdate(mod_code, m_node);
-                    character->AddModNode(mod_code);
+                    character->AddModNode(mod_code, node->GetFilePath());
                     return;
                 }
 
@@ -148,10 +148,10 @@ void nemesis::NObjectRepository::PatchHeaderList(
         }
 
         thread_pool.enqueue(
-            [this, m_header, project, &mod_code]()
+            [this, filepath, m_header, project, &mod_code]()
             {
                 project->MatchAndUpdateHeader(mod_code, m_header->GetContent());
-                AnimDataSingleFile->AddModNode(mod_code);
+                AnimDataSingleFile->AddModNode(mod_code, filepath);
             });
     }
 }
@@ -191,10 +191,10 @@ void nemesis::NObjectRepository::PatchClipData(
         if (clip_data)
         {
             thread_pool.enqueue(
-                [this, clip_data, &mod_code, &m_data]
+                [this, filepath, clip_data, &mod_code, &m_data]
                 {
                     clip_data->MatchAndUpdate(mod_code, m_data);
-                    AnimDataSingleFile->AddModNode(mod_code);
+                    AnimDataSingleFile->AddModNode(mod_code, filepath);
                 });
             return;
         }
@@ -206,7 +206,7 @@ void nemesis::NObjectRepository::PatchClipData(
             [this, filepath, &mod_class, &mod_code, &m_data, clip_data_ptr]
             {
                 *clip_data_ptr = m_data.Clone(mod_class, filepath);
-                AnimDataSingleFile->AddModNode(mod_code);
+                AnimDataSingleFile->AddModNode(mod_code, filepath);
             });
     }
 }
@@ -245,10 +245,10 @@ void nemesis::NObjectRepository::PatchMotionData(
         if (motion_data)
         {
             thread_pool.enqueue(
-                [this, motion_data, &mod_code, &m_data]
+                [this, filepath, motion_data, &mod_code, &m_data]
                 {
                     motion_data->MatchAndUpdate(mod_code, m_data);
-                    AnimDataSingleFile->AddModNode(mod_code);
+                    AnimDataSingleFile->AddModNode(mod_code, filepath);
                 });
             return;
         }
@@ -260,7 +260,7 @@ void nemesis::NObjectRepository::PatchMotionData(
             [this, filepath, &mod_class, &mod_code, &m_data, motion_data_ptr]
             {
                 *motion_data_ptr = m_data.Clone(mod_class, filepath);
-                AnimDataSingleFile->AddModNode(mod_code);
+                AnimDataSingleFile->AddModNode(mod_code, filepath);
             });
     }
 }
@@ -293,10 +293,10 @@ void nemesis::NObjectRepository::PatchStateData(
         if (state_data)
         {
             thread_pool.enqueue(
-                [this, state_data, &mod_code, &m_data]
+                [this, filepath, state_data, &mod_code, &m_data]
                 {
                     state_data->MatchAndUpdate(mod_code, m_data);
-                    AnimSetDataSingleFile->AddModNode(mod_code);
+                    AnimSetDataSingleFile->AddModNode(mod_code, filepath);
                 });
             return;
         }
@@ -307,7 +307,7 @@ void nemesis::NObjectRepository::PatchStateData(
             [this, filepath, &mod_class, &mod_code, &m_data, state_data_ptr]
             {
                 *state_data_ptr = m_data.Clone(mod_class, filepath);
-                AnimSetDataSingleFile->AddModNode(mod_code);
+                AnimSetDataSingleFile->AddModNode(mod_code, filepath);
             });
     }
 }

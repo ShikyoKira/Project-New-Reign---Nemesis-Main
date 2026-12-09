@@ -57,6 +57,7 @@ namespace nemesis
         AnimationDataProject(const std::string& name) noexcept;
 
         std::string GetHash(nemesis::CompileState& state) const;
+        std::string GetTemplateHash(nemesis::CompileState& state) const;
 
         void CompileTo(DeqNstr& lines, nemesis::CompileState& state) const override;
         void SerializeTo(DeqNstr& lines) const override;

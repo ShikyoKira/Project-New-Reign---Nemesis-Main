@@ -91,23 +91,11 @@ void nemesis::HkxCharacter::CompileFileAsHkx(const std::filesystem::path& filepa
     else
     {
         DeqNstr lines = Compile(state);
-        std::ostringstream stream;
         UMap<size_t, const nemesis::Line*> modded_lines;
-        size_t line_counter = 0;
-
-        for (auto& line : lines)
-        {
-            stream << line + "\n";
-            line_counter += std::count(line.begin(), line.end(), '\n') + 1;
-            auto* file_ptr = line.GetFilePathPtr();
-
-            if (!file_ptr) continue;
-
-            modded_lines.insert({line_counter, &line});
-        }
+        std::string content = FlattenCompiledLines(lines, modded_lines);
 
         CompileToHkx(
-            hash, filepath, stream.str(), state, platform, version, include_xml, modded_lines, []() {}, is_default)
+            hash, filepath, content, state, platform, version, include_xml, modded_lines, []() {}, is_default)
             .get();
     }
 
@@ -153,24 +141,12 @@ void nemesis::HkxCharacter::ScheduleCompileFileAs(const std::filesystem::path& f
         SPtr<DeqNstr> lines = std::make_shared<DeqNstr>();
         CompileTo(*lines, state);
 
-        std::ostringstream stream;
         UMap<size_t, const nemesis::Line*> modded_lines;
-        size_t line_counter = 0;
-
-        for (auto& line : *lines)
-        {
-            stream << line + "\n";
-            line_counter += std::count(line.begin(), line.end(), '\n') + 1;
-            auto* file_ptr = line.GetFilePathPtr();
-
-            if (!file_ptr) continue;
-
-            modded_lines.insert({line_counter, &line});
-        }
+        std::string content = FlattenCompiledLines(*lines, modded_lines);
 
         future = CompileToHkx(hash,
                               filepath,
-                              stream.str(),
+                              content,
                               state,
                               platform,
                               version,

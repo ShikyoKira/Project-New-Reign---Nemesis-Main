@@ -331,6 +331,35 @@ std::string nemesis::AnimationSetDataProject::GetHash(nemesis::CompileState& sta
     return nemesis::SHA256::hex(oss.str());
 }
 
+std::string nemesis::AnimationSetDataProject::GetTemplateHash(nemesis::CompileState& state) const
+{
+    if (StateTemplateList.empty()) return "";
+
+    SetStr hash_set;
+
+    for (auto& templt_obj : StateTemplateList)
+    {
+        auto& requests = state.GetRequests(templt_obj->GetClassName());
+
+        if (requests.empty()) continue;
+
+        hash_set.insert(requests.get_hash());
+        hash_set.insert(templt_obj->GetClassName() + ":" + templt_obj->GetHash());
+    }
+
+    if (hash_set.empty()) return "";
+
+    std::ostringstream oss;
+    oss << "AnimationSetDataProjectTmpl:" << Name << "\n";
+
+    for (auto& hash : hash_set)
+    {
+        oss << hash << "\n";
+    }
+
+    return nemesis::SHA256::hex(oss.str());
+}
+
 void nemesis::AnimationSetDataProject::CompileTo(DeqNstr& lines, nemesis::CompileState& state) const
 {
     DeqNstr header_lines;

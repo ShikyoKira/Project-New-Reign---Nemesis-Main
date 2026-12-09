@@ -211,6 +211,45 @@ std::string nemesis::AnimationDataProject::GetHash(nemesis::CompileState& state)
     return nemesis::SHA256::hex(oss.str());
 }
 
+std::string nemesis::AnimationDataProject::GetTemplateHash(nemesis::CompileState& state) const
+{
+    if (ClipDataTemplateList.empty() && MotionDataTemplateList.empty()) return "";
+
+    SetStr hash_set;
+
+    for (auto& clip_data : ClipDataTemplateList)
+    {
+        auto& requests = state.GetRequests(clip_data->GetClassName());
+
+        if (requests.empty()) continue;
+
+        hash_set.insert(requests.get_hash());
+        hash_set.insert("ClipTmpl:" + clip_data->GetClassName() + ":" + clip_data->GetHash());
+    }
+
+    for (auto& motion_data : MotionDataTemplateList)
+    {
+        auto& requests = state.GetRequests(motion_data->GetClassName());
+
+        if (requests.empty()) continue;
+
+        hash_set.insert(requests.get_hash());
+        hash_set.insert("MotionTmpl:" + motion_data->GetClassName() + ":" + motion_data->GetHash());
+    }
+
+    if (hash_set.empty()) return "";
+
+    std::ostringstream oss;
+    oss << "AnimationDataProjectTmpl:" << Name << "\n";
+
+    for (auto& hash : hash_set)
+    {
+        oss << hash << "\n";
+    }
+
+    return nemesis::SHA256::hex(oss.str());
+}
+
 void nemesis::AnimationDataProject::CompileTo(DeqNstr& lines, nemesis::CompileState& state) const
 {
     DeqNstr hkxfile_lines;

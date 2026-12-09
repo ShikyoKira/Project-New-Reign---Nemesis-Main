@@ -19,6 +19,7 @@ namespace nemesis
         Vec<SPtr<nemesis::TemplateObject>> ProjectTemplateList;
 
         USetStr ModInUsedList;
+        UMap<std::string, SetStr> ModPatchFiles;
         mutable std::mutex ModInUsedListMutex;
 
         std::filesystem::path FilePath;
@@ -65,7 +66,7 @@ namespace nemesis
         UPtr<nemesis::AnimationDataProject>& AddProject(UPtr<nemesis::AnimationDataProject>&& project);
         SPtr<nemesis::TemplateObject>& AddProjectTemplate(const SPtr<nemesis::TemplateObject>& templt_obj);
 
-        void AddModNode(const std::string& modcode);
+        void AddModNode(const std::string& modcode, const std::filesystem::path& patch_path = {});
 
         void SerializeToDirectory(const std::filesystem::path& directory_path) const;
         static UPtr<nemesis::AnimationDataSingleFile>

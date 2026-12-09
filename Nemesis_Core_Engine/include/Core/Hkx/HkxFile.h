@@ -29,6 +29,7 @@ namespace nemesis
         Map<std::string, SPtr<nemesis::TemplateObject>> TemplateMap;
 
         USetStr ModInUsedList;
+        UMap<std::string, SetStr> ModPatchFiles;
         mutable std::mutex ModInUsedListMutex;
 
         std::filesystem::path FilePath;
@@ -64,6 +65,10 @@ namespace nemesis
         std::string GetDefaultCacheKey(nemesis::PlatformType platform,
                                        nemesis::HavokVersion version) const;
 
+        static std::string GetFileFingerprint(const std::filesystem::path& filepath);
+        static std::string FlattenCompiledLines(const DeqNstr& lines,
+                                                UMap<size_t, const nemesis::Line*>& modded_lines);
+
     public:
         virtual std::filesystem::path CompileFile(nemesis::CompileState& state,
                                                   nemesis::PlatformType platform,
@@ -95,7 +100,7 @@ namespace nemesis
 
         void AddTemplate(const SPtr<nemesis::TemplateObject>& templt_obj);
 
-        void AddModNode(const std::string& modcode);
+        void AddModNode(const std::string& modcode, const std::filesystem::path& patch_path = {});
         nemesis::HkxNode* AddModNode(const std::string& modcode, UPtr<nemesis::HkxNode>&& node);
 
         nemesis::HkxNode* GetNodeById(const std::string& node_id);

@@ -341,6 +341,49 @@ bool nemesis::HkxFile::IsUnmodified(nemesis::CompileState& state) const
     return true;
 }
 
+std::string nemesis::HkxFile::GetFileFingerprint(const std::filesystem::path& filepath)
+{
+    std::error_code ec;
+    uint64_t fsize = std::filesystem::file_size(filepath, ec);
+
+    if (ec) fsize = 0;
+
+    ec.clear();
+    auto ftime    = std::filesystem::last_write_time(filepath, ec);
+    int64_t mtime = ec ? 0 : static_cast<int64_t>(ftime.time_since_epoch().count());
+
+    return nemesis::to_utf8_string(filepath) + "|" + std::to_string(fsize) + "|" + std::to_string(mtime);
+}
+
+std::string nemesis::HkxFile::FlattenCompiledLines(const DeqNstr& lines,
+                                                   UMap<size_t, const nemesis::Line*>& modded_lines)
+{
+    size_t total_size = 0;
+
+    for (const auto& line : lines)
+    {
+        total_size += line.length() + 1;
+    }
+
+    std::string content;
+    content.reserve(total_size);
+    size_t line_counter = 0;
+
+    for (const auto& line : lines)
+    {
+        content.append(line.ToString());
+        content.push_back('\n');
+        line_counter += std::count(line.begin(), line.end(), '\n') + 1;
+        auto* file_ptr = line.GetFilePathPtr();
+
+        if (!file_ptr) continue;
+
+        modded_lines.insert({line_counter, &line});
+    }
+
+    return content;
+}
+
 std::string nemesis::HkxFile::GetDefaultCacheKey(nemesis::PlatformType platform,
                                                  nemesis::HavokVersion version) const
 {
@@ -444,23 +487,11 @@ void nemesis::HkxFile::CompileFileAsHkx(const std::filesystem::path& filepath,
     else
     {
         DeqNstr lines = Compile(state);
-        std::ostringstream stream;
         UMap<size_t, const nemesis::Line*> modded_lines;
-        size_t line_counter = 0;
-
-        for (auto& line : lines)
-        {
-            stream << line + "\n";
-            line_counter += std::count(line.begin(), line.end(), '\n') + 1;
-            auto* file_ptr = line.GetFilePathPtr();
-
-            if (!file_ptr) continue;
-
-            modded_lines.insert({line_counter, &line});
-        }
+        std::string content = FlattenCompiledLines(lines, modded_lines);
 
         CompileToHkx(
-            hash, filepath, stream.str(), state, platform, version, include_xml, modded_lines, []() {}, is_default)
+            hash, filepath, content, state, platform, version, include_xml, modded_lines, []() {}, is_default)
             .get();
     }
 
@@ -532,24 +563,12 @@ void nemesis::HkxFile::ScheduleCompileFileAs(const std::filesystem::path& filepa
         SPtr<DeqNstr> lines = std::make_shared<DeqNstr>();
         CompileTo(*lines, state);
 
-        std::ostringstream stream;
         UMap<size_t, const nemesis::Line*> modded_lines;
-        size_t line_counter = 0;
-
-        for (auto& line : *lines)
-        {
-            stream << line + "\n";
-            line_counter += std::count(line.begin(), line.end(), '\n') + 1;
-            auto* file_ptr = line.GetFilePathPtr();
-
-            if (!file_ptr) continue;
-
-            modded_lines.insert({line_counter, &line});
-        }
+        std::string content = FlattenCompiledLines(*lines, modded_lines);
 
         future = CompileToHkx(hash,
                               filepath,
-                              stream.str(),
+                              content,
                               state,
                               platform,
                               version,
@@ -593,18 +612,24 @@ void nemesis::HkxFile::AddTemplate(const SPtr<nemesis::TemplateObject>& templt_o
     TemplateMap[templt_obj->GetClassName()] = templt_obj;
 }
 
-void nemesis::HkxFile::AddModNode(const std::string& modcode)
+void nemesis::HkxFile::AddModNode(const std::string& modcode, const std::filesystem::path& patch_path)
 {
     std::scoped_lock<std::mutex> lock(ModInUsedListMutex);
     ModInUsedList.insert(modcode);
+
+    if (!patch_path.empty())
+    {
+        ModPatchFiles[modcode].insert(GetFileFingerprint(patch_path));
+    }
 }
 
 nemesis::HkxNode* nemesis::HkxFile::AddModNode(const std::string& modcode, UPtr<nemesis::HkxNode>&& node)
 {
     nemesis::SemanticManager manager;
-    auto* node_ptr = node.get();
+    auto* node_ptr       = node.get();
+    auto patch_path      = node->GetFilePath();
     auto mod_obj
-        = std::make_unique<nemesis::ModObject>(modcode, 0, node->GetFilePath(), manager, std::move(node));
+        = std::make_unique<nemesis::ModObject>(modcode, 0, patch_path, manager, std::move(node));
 
     {
         std::scoped_lock<std::mutex> lock(NodeMutex);
@@ -616,6 +641,11 @@ nemesis::HkxNode* nemesis::HkxFile::AddModNode(const std::string& modcode, UPtr<
     {
         std::scoped_lock<std::mutex> lock(ModInUsedListMutex);
         ModInUsedList.insert(mod_list.begin(), mod_list.end());
+
+        if (!patch_path.empty())
+        {
+            ModPatchFiles[modcode].insert(GetFileFingerprint(patch_path));
+        }
     }
 
     return node_ptr;
@@ -687,32 +717,31 @@ size_t nemesis::HkxFile::GetSize() const
 
 std::string nemesis::HkxFile::GetHash(nemesis::CompileState& state) const
 {
-    USetStr mod_set;
     std::ostringstream oss;
-    oss << "HkxFile:" + nemesis::to_utf8_string(FilePath) << "\n";
+    oss << "HkxFile:" << NemesisInfo::GetVersion() << "|" << GetFileFingerprint(FilePath) << "\n";
 
-    for (auto& mod : state.GetSelectedMods())
     {
-        mod_set.insert(mod);
+        std::scoped_lock<std::mutex> lock(ModInUsedListMutex);
 
-        if (ModInUsedList.find(mod) == ModInUsedList.end()) continue;
+        for (auto& mod : state.GetSelectedMods())
+        {
+            if (ModInUsedList.find(mod) == ModInUsedList.end()) continue;
 
-        oss << mod << "\n";
+            oss << "Mod:" << mod << "\n";
+
+            auto patch_itr = ModPatchFiles.find(mod);
+
+            if (patch_itr != ModPatchFiles.end())
+            {
+                for (const auto& fp : patch_itr->second)
+                {
+                    oss << "Patch:" << fp << "\n";
+                }
+            }
+        }
     }
 
     SetStr hash_set;
-
-    for (auto& node : NodeMap)
-    {
-        hash_set.insert(node.first + ":" + node.second->GetHash());
-    }
-
-    for (auto& node : NewNodes)
-    {
-        if (mod_set.find(node.second->GetStatement().GetExpression()) == mod_set.end()) continue;
-
-        hash_set.insert(node.first + ":" + node.second->GetHash());
-    }
 
     for (auto& templt_obj : TemplateMap)
     {
