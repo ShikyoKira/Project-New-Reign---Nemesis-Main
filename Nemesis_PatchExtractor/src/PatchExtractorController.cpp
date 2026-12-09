@@ -826,197 +826,241 @@ void PatchExtractorController::startScan()
 
     const std::filesystem::path orig_root = toFsPath(original_dir);
     const std::filesystem::path mod_root  = toFsPath(modified_dir);
-
-    std::error_code ec;
-
-    if (!std::filesystem::is_directory(orig_root, ec) || !std::filesystem::is_directory(mod_root, ec))
-    {
-        setScanning(false);
-        setStatusKey(QStringLiteral("nemesisx.status_invalid_dir"),
-                     {},
-                     QStringLiteral("Invalid directory path"));
-        appendLog(trKey(QStringLiteral("nemesisx.log_dirs_not_exist"),
-                        {},
-                        QStringLiteral("Error: Original or Modified directory does not exist.")));
-        return;
-    }
-
-    struct PendingPair
-    {
-        uint64_t entry_id;
-        QString display_rel;
-        std::filesystem::path orig_path;
-        std::filesystem::path mod_path;
-    };
-
-    std::vector<PendingPair> pairs;
-    int unmatched_hkx = 0;
-
-    for (auto it = std::filesystem::recursive_directory_iterator(
-             mod_root, std::filesystem::directory_options::skip_permission_denied, ec);
-         !ec && it != std::filesystem::recursive_directory_iterator();
-         it.increment(ec))
-    {
-        if (!it->is_regular_file(ec)) continue;
-
-        const std::filesystem::path mod_file = it->path();
-
-        if (!isHkxExtension(mod_file)) continue;
-
-        const std::filesystem::path rel = std::filesystem::relative(mod_file, mod_root, ec);
-
-        if (ec || rel.empty()) continue;
-
-        std::filesystem::path orig_file = orig_root / rel;
-        orig_file.replace_extension(".nemx");
-
-        if (!std::filesystem::is_regular_file(orig_file, ec))
-        {
-            ++unmatched_hkx;
-            continue;
-        }
-
-        const QString display_rel = toDisplayRelPath(rel);
-        const bool initial_checked = saved_checked_states.value(display_rel, true);
-        const uint64_t id
-            = diff_model.addLoadingEntry(display_rel, orig_file, mod_file, rel, initial_checked);
-        pairs.push_back({id, display_rel, std::move(orig_file), std::move(mod_file)});
-    }
-
-    total_scanned     = static_cast<int>(pairs.size());
-    completed_scanned = 0;
-    emit scanProgressChanged();
-
-    if (pairs.empty())
-    {
-        setScanning(false);
-        updateScanStatusText();
-        const QString u = QString::number(unmatched_hkx);
-        appendLog(trKey(
-            QStringLiteral("nemesisx.log_no_matches"),
-            {u},
-            QStringLiteral("No .hkx files in Modified Dir matched a .nemx in Original Dir (%1 unmatched).")
-                .arg(u)));
-        return;
-    }
-
-    setScanning(true);
-    updateScanStatusText();
-    {
-        const QString t = QString::number(total_scanned);
-        const QString u = QString::number(unmatched_hkx);
-        appendLog(trKey(
-            QStringLiteral("nemesisx.log_matched_files"),
-            {t, u},
-            QStringLiteral("Matched %1 Havok file(s) against .nemx originals (%2 unmatched skipped). Running async DeltaSerializer...")
-                .arg(t, u)));
-    }
-
     const std::string effective_mod_code
         = mod_code.isEmpty() ? std::string("mod") : mod_code.toUtf8().toStdString();
 
-    for (const auto& pair : pairs)
+    setScanning(true);
+
+    struct ScannedFile
     {
-        worker_pool.start(
-            [this, gen, pair, effective_mod_code]()
+        QString display_rel;
+        std::filesystem::path orig_path;
+        std::filesystem::path mod_path;
+        std::filesystem::path rel_fs_path;
+    };
+
+    worker_pool.start(
+        [this, gen, orig_root, mod_root, effective_mod_code]()
+        {
+            if (shutting_down.load() || scan_generation.load() != gen) return;
+
+            std::error_code ec;
+
+            if (!std::filesystem::is_directory(orig_root, ec) || !std::filesystem::is_directory(mod_root, ec))
+            {
+                QMetaObject::invokeMethod(
+                    this,
+                    [this, gen]()
+                    {
+                        if (scan_generation.load() != gen) return;
+
+                        setScanning(false);
+                        setStatusKey(QStringLiteral("nemesisx.status_invalid_dir"),
+                                     {},
+                                     QStringLiteral("Invalid directory path"));
+                        appendLog(trKey(QStringLiteral("nemesisx.log_dirs_not_exist"),
+                                        {},
+                                        QStringLiteral("Error: Original or Modified directory does not exist.")));
+                    },
+                    Qt::QueuedConnection);
+                return;
+            }
+
+            std::vector<ScannedFile> scanned;
+            int unmatched_hkx = 0;
+
+            for (auto it = std::filesystem::recursive_directory_iterator(
+                     mod_root, std::filesystem::directory_options::skip_permission_denied, ec);
+                 !ec && it != std::filesystem::recursive_directory_iterator();
+                 it.increment(ec))
             {
                 if (shutting_down.load() || scan_generation.load() != gen) return;
 
-                try
+                if (!it->is_regular_file(ec)) continue;
+
+                const std::filesystem::path mod_file = it->path();
+
+                if (!isHkxExtension(mod_file)) continue;
+
+                const std::filesystem::path rel = std::filesystem::relative(mod_file, mod_root, ec);
+
+                if (ec || rel.empty()) continue;
+
+                std::filesystem::path orig_file = orig_root / rel;
+                orig_file.replace_extension(".nemx");
+
+                if (!std::filesystem::is_regular_file(orig_file, ec))
                 {
-                    auto orig_pack = nemesis::hkPackfile::LoadFile(pair.orig_path);
+                    ++unmatched_hkx;
+                    continue;
+                }
 
+                scanned.push_back({toDisplayRelPath(rel), std::move(orig_file), mod_file, rel});
+            }
+
+            if (shutting_down.load() || scan_generation.load() != gen) return;
+
+            auto shared_scanned = std::make_shared<std::vector<ScannedFile>>(std::move(scanned));
+
+            QMetaObject::invokeMethod(
+                this,
+                [this, gen, shared_scanned, unmatched_hkx, effective_mod_code]()
+                {
                     if (shutting_down.load() || scan_generation.load() != gen) return;
 
-                    auto mod_pack = nemesis::hkPackfile::LoadFile(pair.mod_path);
-
-                    if (shutting_down.load() || scan_generation.load() != gen) return;
-
-                    const nemesis::HavokVersion hk_ver = detectHavokVersion(orig_pack);
-                    auto delta = std::make_shared<nemesis::DeltaSerializer>(hk_ver, effective_mod_code);
-                    delta->Serialize(orig_pack, mod_pack);
-
-                    int new_count = 0;
-                    int mod_count = 0;
-
-                    for (const auto& patch : delta->GetPatches())
+                    struct PendingPair
                     {
-                        if (patch.IsNewNode)
-                        {
-                            ++new_count;
-                        }
-                        else
-                        {
-                            ++mod_count;
-                        }
+                        uint64_t entry_id;
+                        QString display_rel;
+                        std::filesystem::path orig_path;
+                        std::filesystem::path mod_path;
+                    };
+
+                    std::vector<PendingPair> pairs;
+                    pairs.reserve(shared_scanned->size());
+
+                    for (const auto& item : *shared_scanned)
+                    {
+                        const bool initial_checked = saved_checked_states.value(item.display_rel, true);
+                        const uint64_t id          = diff_model.addLoadingEntry(
+                            item.display_rel, item.orig_path, item.mod_path, item.rel_fs_path, initial_checked);
+                        pairs.push_back({id, item.display_rel, item.orig_path, item.mod_path});
                     }
 
-                    if (shutting_down.load() || scan_generation.load() != gen) return;
+                    total_scanned     = static_cast<int>(pairs.size());
+                    completed_scanned = 0;
+                    emit scanProgressChanged();
 
-                    QMetaObject::invokeMethod(
-                        this,
-                        [this, gen, pair, delta, effective_mod_code, new_count, mod_count]()
-                        {
-                            if (scan_generation.load() != gen) return;
+                    if (pairs.empty())
+                    {
+                        setScanning(false);
+                        updateScanStatusText();
+                        const QString u = QString::number(unmatched_hkx);
+                        appendLog(trKey(
+                            QStringLiteral("nemesisx.log_no_matches"),
+                            {u},
+                            QStringLiteral("No .hkx files in Modified Dir matched a .nemx in Original Dir (%1 unmatched).")
+                                .arg(u)));
+                        return;
+                    }
 
-                            const bool kept = diff_model.completeEntry(
-                                pair.entry_id, delta, effective_mod_code, new_count, mod_count);
-                            ++completed_scanned;
-                            emit scanProgressChanged();
+                    setScanning(true);
+                    updateScanStatusText();
+                    {
+                        const QString t = QString::number(total_scanned);
+                        const QString u = QString::number(unmatched_hkx);
+                        appendLog(trKey(
+                            QStringLiteral("nemesisx.log_matched_files"),
+                            {t, u},
+                            QStringLiteral("Matched %1 Havok file(s) against .nemx originals (%2 unmatched skipped). Running async DeltaSerializer...")
+                                .arg(t, u)));
+                    }
 
-                            if (kept)
+                    for (const auto& pair : pairs)
+                    {
+                        worker_pool.start(
+                            [this, gen, pair, effective_mod_code]()
                             {
-                                const QString n = QString::number(new_count);
-                                const QString m = QString::number(mod_count);
-                                appendLog(trKey(
-                                    QStringLiteral("nemesisx.log_diff_ready"),
-                                    {pair.display_rel, n, m},
-                                    QStringLiteral("Diff ready: %1 (+%2 new, %3 mod)")
-                                        .arg(pair.display_rel, n, m)));
-                            }
+                                if (shutting_down.load() || scan_generation.load() != gen) return;
 
-                            if (completed_scanned >= total_scanned)
-                            {
-                                setScanning(false);
-                                const QString rc = QString::number(diff_model.rowCount());
-                                appendLog(trKey(
-                                    QStringLiteral("nemesisx.log_scan_finished"),
-                                    {rc},
-                                    QStringLiteral("Delta scan finished: %1 file(s) with patches.").arg(rc)));
-                            }
+                                try
+                                {
+                                    auto orig_pack = nemesis::hkPackfile::LoadFile(pair.orig_path);
 
-                            updateScanStatusText();
-                        },
-                        Qt::QueuedConnection);
-                }
-                catch (const std::exception& ex)
-                {
-                    if (shutting_down.load() || scan_generation.load() != gen) return;
+                                    if (shutting_down.load() || scan_generation.load() != gen) return;
 
-                    const QString err = QString::fromUtf8(ex.what());
+                                    auto mod_pack = nemesis::hkPackfile::LoadFile(pair.mod_path);
 
-                    QMetaObject::invokeMethod(
-                        this,
-                        [this, gen, pair, err]()
-                        {
-                            if (scan_generation.load() != gen) return;
+                                    if (shutting_down.load() || scan_generation.load() != gen) return;
 
-                            diff_model.failEntry(pair.entry_id, err);
-                            ++completed_scanned;
-                            emit scanProgressChanged();
-                            appendLog(QStringLiteral("Error diffing %1: %2").arg(pair.display_rel, err));
+                                    const nemesis::HavokVersion hk_ver = detectHavokVersion(orig_pack);
+                                    auto delta = std::make_shared<nemesis::DeltaSerializer>(hk_ver, effective_mod_code);
+                                    delta->Serialize(orig_pack, mod_pack);
 
-                            if (completed_scanned >= total_scanned)
-                            {
-                                setScanning(false);
-                            }
+                                    int new_count = 0;
+                                    int mod_count = 0;
 
-                            updateScanStatusText();
-                        },
-                        Qt::QueuedConnection);
-                }
-            });
-    }
+                                    for (const auto& patch : delta->GetPatches())
+                                    {
+                                        if (patch.IsNewNode)
+                                        {
+                                            ++new_count;
+                                        }
+                                        else
+                                        {
+                                            ++mod_count;
+                                        }
+                                    }
+
+                                    if (shutting_down.load() || scan_generation.load() != gen) return;
+
+                                    QMetaObject::invokeMethod(
+                                        this,
+                                        [this, gen, pair, delta, effective_mod_code, new_count, mod_count]()
+                                        {
+                                            if (scan_generation.load() != gen) return;
+
+                                            const bool kept = diff_model.completeEntry(
+                                                pair.entry_id, delta, effective_mod_code, new_count, mod_count);
+                                            ++completed_scanned;
+                                            emit scanProgressChanged();
+
+                                            if (kept)
+                                            {
+                                                const QString n = QString::number(new_count);
+                                                const QString m = QString::number(mod_count);
+                                                appendLog(trKey(
+                                                    QStringLiteral("nemesisx.log_diff_ready"),
+                                                    {pair.display_rel, n, m},
+                                                    QStringLiteral("Diff ready: %1 (+%2 new, %3 mod)")
+                                                        .arg(pair.display_rel, n, m)));
+                                            }
+
+                                            if (completed_scanned >= total_scanned)
+                                            {
+                                                setScanning(false);
+                                                const QString rc = QString::number(diff_model.rowCount());
+                                                appendLog(trKey(
+                                                    QStringLiteral("nemesisx.log_scan_finished"),
+                                                    {rc},
+                                                    QStringLiteral("Delta scan finished: %1 file(s) with patches.").arg(rc)));
+                                            }
+
+                                            updateScanStatusText();
+                                        },
+                                        Qt::QueuedConnection);
+                                }
+                                catch (const std::exception& ex)
+                                {
+                                    if (shutting_down.load() || scan_generation.load() != gen) return;
+
+                                    const QString err = QString::fromUtf8(ex.what());
+
+                                    QMetaObject::invokeMethod(
+                                        this,
+                                        [this, gen, pair, err]()
+                                        {
+                                            if (scan_generation.load() != gen) return;
+
+                                            diff_model.failEntry(pair.entry_id, err);
+                                            ++completed_scanned;
+                                            emit scanProgressChanged();
+                                            appendLog(QStringLiteral("Error diffing %1: %2").arg(pair.display_rel, err));
+
+                                            if (completed_scanned >= total_scanned)
+                                            {
+                                                setScanning(false);
+                                            }
+
+                                            updateScanStatusText();
+                                        },
+                                        Qt::QueuedConnection);
+                                }
+                            });
+                    }
+                },
+                Qt::QueuedConnection);
+        });
 }
 
 void PatchExtractorController::extractPatches()

@@ -17,19 +17,12 @@ Window {
     minimumWidth: 660
 
     property bool windowInitialized: false
-    property bool animationStarted: false
 
     onWidthChanged: {
         if (windowInitialized) extractor.windowWidth = width;
     }
     onHeightChanged: {
         if (windowInitialized) extractor.windowHeight = height;
-    }
-    onFrameSwapped: {
-        if (!animationStarted && windowInitialized) {
-            animationStarted = true;
-            loader.state = "START";
-        }
     }
 
     Item {
@@ -197,6 +190,9 @@ Window {
         height = extractor.windowHeight;
         windowInitialized = true;
         heightOffset = Math.max(minimumHeight, height);
+        Qt.callLater(function() {
+            loader.state = "START";
+        });
     }
 
     MouseArea {
@@ -281,8 +277,8 @@ Window {
 
     Image {
         id: topRightCorner
-        width: 50
-        height: 50
+        width: 32
+        height: 32
         z: 5
         opacity: 0
         source: "qrc:/resources/exit-button.png"
@@ -291,6 +287,8 @@ Window {
         anchors {
             top: parent.top
             right: parent.right
+            topMargin: 20
+            rightMargin: 20
         }
 
         MouseArea {

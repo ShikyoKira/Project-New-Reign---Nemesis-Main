@@ -304,14 +304,16 @@ Window {
         anchors {
             top: parent.top
             right: parent.right
+            topMargin: 20
+            rightMargin: 20
         }
 
-        width: 50
-        height: 50
+        width: 32
+        height: 32
         hoverEnabled: true
         acceptedButtons: Qt.LeftButton
         cursorShape: Qt.PointingHandCursor
-        z: 1
+        z: 5
         opacity: 0
 
         onEntered: {
@@ -327,7 +329,7 @@ Window {
         }
 
         onReleased: {
-            if(!containsMouse) return;
+            if (!containsMouse) return;
 
             Qt.callLater(Qt.quit);
         }
@@ -335,6 +337,7 @@ Window {
         Image {
             anchors.fill: parent
             source: "qrc:/resources/exit-button.png"
+            fillMode: Image.PreserveAspectFit
             z: 2
         }
     }
