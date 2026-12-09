@@ -65,7 +65,10 @@ void AppLauncher::launchProgram(const QString& program_path, const QStringList& 
     if (process->waitForStarted()) return;
 
     qWarning() << "Failed to start program: " << program_path;
-    emit finishedReceived();
+    QMetaObject::invokeMethod(
+        this,
+        [this]() { emit finishedReceived(); },
+        Qt::QueuedConnection);
 }
  
 Q_INVOKABLE void AppLauncher::writeToProgram(const QStringList& args)
@@ -96,6 +99,11 @@ Q_INVOKABLE void AppLauncher::writeToProgram(const QStringList& args)
 
     output_buffer.clear();
     flushInputBufferIfReady();
+}
+
+Q_INVOKABLE bool AppLauncher::isRunning() const
+{
+    return process && process->state() != QProcess::NotRunning;
 }
 
 void AppLauncher::flushInputBufferIfReady()
@@ -336,7 +344,10 @@ void AppLauncher::runFinished(int exit_code, QProcess::ExitStatus exit_status)
         emit errorReceived(crash_msg);
     }
 
-    emit finishedReceived();
+    QMetaObject::invokeMethod(
+        this,
+        [this]() { emit finishedReceived(); },
+        Qt::QueuedConnection);
 }
 
 void AppLauncher::quitRunningProcess()

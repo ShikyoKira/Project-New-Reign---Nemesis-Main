@@ -37,6 +37,8 @@ Window {
     property string stageDirectory
     property string enginePath
     property bool isLoading: true
+    property bool hasRun: false
+    property bool canLaunch: true
     property int heightOffset: height
 
     Item {
@@ -777,6 +779,11 @@ Window {
 
                     startZone.state = "PROCESSING";
                     outputArea.text = "";
+                    progressBarFill.width = 0;
+                    progressBarFill.completed = false;
+                    progressBarFill.completeText = "";
+                    window.hasRun = true;
+                    window.canLaunch = false;
 
                     console.log("========= START ===========");
                     
@@ -790,6 +797,10 @@ Window {
                             if (!item.model.checked) continue;
 
                             mods.push(item.model.mod_code);
+                        }
+
+                        if (!appLauncher.isRunning()) {
+                            preloadEngine();
                         }
                     
                         console.log("preloaded");
@@ -868,8 +879,8 @@ Window {
                     opacity: theme.blurOpacity
                     borderColor: buttonBorderColor
 
-                    property bool effective: true
-                    property color buttonBorderColor: "white"
+                    property bool effective: startZone.state === "DONE" && window.canLaunch
+                    property color buttonBorderColor: (startZone.state === "DONE" && window.canLaunch) ? "white" : "transparent"
 
                     onEntered: {
                         opacity = 1;
@@ -962,8 +973,6 @@ Window {
                         PropertyChanges {
                             target: button
                             enabled: false
-                            buttonBorderColor: "transparent"
-                            effective: false
                         }
                         
                         PropertyChanges {
@@ -1010,7 +1019,7 @@ Window {
                             }
 
                             PauseAnimation {
-                                duration: 400
+                                duration: 150
                             }
 
                             PropertyAnimation {
@@ -1024,18 +1033,6 @@ Window {
                                 target: proxyBorder
                                 property: "opacity"
                                 value: 0
-                            }
-
-                            PropertyAction {
-                                target: button
-                                property: "buttonBorderColor"
-                                value: progressBar.border.color
-                            }
-
-                            PropertyAction {
-                                target: button
-                                property: "effective"
-                                value: true
                             }
                         }
                     },
@@ -1275,10 +1272,6 @@ Window {
                             onFinished: {
                                 if (progressBarFill.width == progressBar.width) {
                                     startZone.finish();
-
-                                    if (!appConfig.isDevMode()) {
-                                        preloadEngine();
-                                    }
                                 }
                             }
                         }
@@ -1534,6 +1527,15 @@ Window {
                 }
 
                 onFinishedReceived: {
+                    if (!appConfig.isDevMode() && window.hasRun) {
+                        window.hasRun = false;
+                        Qt.callLater(function() {
+                            preloadEngine();
+                            window.canLaunch = true;
+                        });
+                    } else {
+                        window.canLaunch = true;
+                    }
                 }
 
                 onProgressUp: (step, max) => {

@@ -15,6 +15,7 @@ public:
 
     Q_INVOKABLE void launchProgram(const QString& program_path, const QStringList& args, bool is_preload);
     Q_INVOKABLE void writeToProgram(const QStringList& args);
+    Q_INVOKABLE bool isRunning() const;
 
     void readFormattedOutput(const QString& output);
 
