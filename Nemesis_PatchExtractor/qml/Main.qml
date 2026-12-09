@@ -7,7 +7,7 @@ import QtQuick.Window
 Window {
     id: window
     visible: true
-    title: "Nemesis Patch Extractor"
+    title: i18n.emptyString + i18n.t("nemesisx.window_title")
     flags: Qt.FramelessWindowHint | Qt.Window
     color: "transparent"
 
@@ -386,9 +386,9 @@ Window {
 
                 Repeater {
                     model: [
-                        { label: "ORIGINAL DIR", prop: "originalDir", placeholder: "Skyrim Data folder containing base .nemx files", dialogTitle: "Select Original (Data) Directory" },
-                        { label: "MODIFIED DIR", prop: "modifiedDir", placeholder: "Mod folder containing modified .hkx files", dialogTitle: "Select Modified Directory" },
-                        { label: "OUTPUT DIR", prop: "outputDir", placeholder: "<Data>/nemesis_engine/mods/<mod_code>", dialogTitle: "Select Output Patch Directory" }
+                        { labelKey: "nemesisx.original_dir", prop: "originalDir", placeholderKey: "nemesisx.original_dir_placeholder", dialogTitleKey: "nemesisx.original_dir_dialog" },
+                        { labelKey: "nemesisx.modified_dir", prop: "modifiedDir", placeholderKey: "nemesisx.modified_dir_placeholder", dialogTitleKey: "nemesisx.modified_dir_dialog" },
+                        { labelKey: "nemesisx.output_dir", prop: "outputDir", placeholderKey: "nemesisx.output_dir_placeholder", dialogTitleKey: "nemesisx.output_dir_dialog" }
                     ]
 
                     delegate: Rectangle {
@@ -412,7 +412,7 @@ Window {
                             spacing: 8
 
                             Text {
-                                text: modelData.label
+                                text: i18n.emptyString + i18n.t(modelData.labelKey)
                                 color: "#A6A7B2"
                                 font.pixelSize: window.smallFontSize
                                 font.bold: true
@@ -424,7 +424,7 @@ Window {
                                 Layout.minimumWidth: 60
                                 Layout.fillHeight: true
                                 text: extractor[modelData.prop]
-                                placeholderText: modelData.placeholder
+                                placeholderText: i18n.emptyString + i18n.t(modelData.placeholderKey)
                                 placeholderTextColor: "#6B6D78"
                                 color: "#E8E8EC"
                                 font.pixelSize: window.fontSize
@@ -466,7 +466,7 @@ Window {
                                     }
 
                                     Text {
-                                        text: "Clear first"
+                                        text: i18n.emptyString + i18n.t("nemesisx.clear_first")
                                         anchors.verticalCenter: parent.verticalCenter
                                         color: extractor.clearOutputDir ? "#F6B8B8" : "#9D9EA8"
                                         font.pixelSize: window.smallFontSize
@@ -485,11 +485,11 @@ Window {
 
                                 ToolTip.visible: clearChipMouse.containsMouse
                                 ToolTip.delay: 400
-                                ToolTip.text: "Clear output directory before extraction"
+                                ToolTip.text: i18n.emptyString + i18n.t("nemesisx.clear_first_tooltip")
                             }
 
                             Button {
-                                text: "Browse"
+                                text: i18n.emptyString + i18n.t("nemesisx.browse")
                                 Layout.preferredWidth: Math.max(66, window.smallFontSize * 6)
                                 Layout.preferredHeight: Math.max(24, window.smallFontSize + 12)
 
@@ -514,7 +514,7 @@ Window {
                                 }
 
                                 onClicked: {
-                                    const chosen = extractor.browseDirectory(modelData.dialogTitle, extractor[modelData.prop]);
+                                    const chosen = extractor.browseDirectory(i18n.t(modelData.dialogTitleKey), extractor[modelData.prop]);
                                     if (chosen !== "") {
                                         extractor[modelData.prop] = chosen;
                                     }
@@ -531,7 +531,7 @@ Window {
                 spacing: 8
 
                 Button {
-                    text: "Diff Results (" + extractor.diffModel.count + ")"
+                    text: i18n.emptyString + i18n.t("nemesisx.tab_diff_results", [extractor.diffModel.count])
                     Layout.preferredHeight: Math.max(28, window.fontSize + 14)
                     onClicked: window.activeTab = 0
 
@@ -559,7 +559,7 @@ Window {
                 }
 
                 Button {
-                    text: "Patch Info (info.ini)"
+                    text: i18n.emptyString + i18n.t("nemesisx.tab_patch_info")
                     Layout.preferredHeight: Math.max(28, window.fontSize + 14)
                     onClicked: window.activeTab = 1
 
@@ -621,7 +621,7 @@ Window {
                 }
 
                 Button {
-                    text: "Re-scan"
+                    text: i18n.emptyString + i18n.t("nemesisx.rescan")
                     enabled: !extractor.extracting
                     Layout.preferredHeight: Math.max(24, window.smallFontSize + 12)
                     onClicked: extractor.startScan()
@@ -677,7 +677,7 @@ Window {
                         Item { Layout.preferredWidth: 24 }
 
                         Text {
-                            text: "HAVOK FILE"
+                            text: i18n.emptyString + i18n.t("nemesisx.col_havok_file")
                             color: "#82848E"
                             font.pixelSize: window.smallFontSize
                             font.bold: true
@@ -685,7 +685,7 @@ Window {
                         }
 
                         Text {
-                            text: "DELTA RESULT"
+                            text: i18n.emptyString + i18n.t("nemesisx.col_delta_result")
                             color: "#82848E"
                             font.pixelSize: window.smallFontSize
                             font.bold: true
@@ -824,8 +824,8 @@ Window {
                                         font.pixelSize: window.fontSize
                                         color: model.errorMessage !== "" ? "#F6A5A5" : "#90E2AE"
                                         text: model.errorMessage !== ""
-                                              ? "Error"
-                                              : ("+" + model.newCount + " new · " + model.modifiedCount + " mod")
+                                              ? (i18n.emptyString + i18n.t("nemesisx.diff_error"))
+                                              : (i18n.emptyString + i18n.t("nemesisx.diff_counts", [model.newCount, model.modifiedCount]))
                                     }
                                 }
                             }
@@ -840,8 +840,8 @@ Window {
                             color: "#777985"
                             font.pixelSize: window.fontSize
                             text: extractor.scanning
-                                  ? "Running async DeltaSerializer..."
-                                  : "Select Original Dir (.nemx) and Modified Dir (.hkx) to scan for diffs."
+                                  ? (i18n.emptyString + i18n.t("nemesisx.empty_scanning"))
+                                  : (i18n.emptyString + i18n.t("nemesisx.empty_idle"))
                         }
                     }
                 }
@@ -859,12 +859,12 @@ Window {
                         Layout.fillWidth: true
                         spacing: 4
 
-                        Text { text: "MOD NAME"; color: "#9395A0"; font.pixelSize: window.smallFontSize; font.bold: true }
+                        Text { text: i18n.emptyString + i18n.t("nemesisx.mod_name"); color: "#9395A0"; font.pixelSize: window.smallFontSize; font.bold: true }
                         TextField {
                             Layout.fillWidth: true
                             Layout.preferredHeight: Math.max(32, window.fontSize + 18)
                             text: extractor.modName
-                            placeholderText: "Display name in Nemesis"
+                            placeholderText: i18n.emptyString + i18n.t("nemesisx.mod_name_placeholder")
                             placeholderTextColor: "#636570"
                             color: "#F2F2F5"
                             font.pixelSize: window.fontSize
@@ -882,12 +882,12 @@ Window {
                         Layout.fillWidth: true
                         spacing: 4
 
-                        Text { text: "MOD CODE"; color: "#9395A0"; font.pixelSize: window.smallFontSize; font.bold: true }
+                        Text { text: i18n.emptyString + i18n.t("nemesisx.mod_code"); color: "#9395A0"; font.pixelSize: window.smallFontSize; font.bold: true }
                         TextField {
                             Layout.fillWidth: true
                             Layout.preferredHeight: Math.max(32, window.fontSize + 18)
                             text: extractor.modCode
-                            placeholderText: "Alphanumeric mod code (min 4 chars, e.g. mcoa)"
+                            placeholderText: i18n.emptyString + i18n.t("nemesisx.mod_code_placeholder")
                             placeholderTextColor: "#636570"
                             color: "#F2F2F5"
                             font.pixelSize: window.fontSize
@@ -908,12 +908,12 @@ Window {
                         Layout.fillWidth: true
                         spacing: 4
 
-                        Text { text: "AUTHOR"; color: "#9395A0"; font.pixelSize: window.smallFontSize; font.bold: true }
+                        Text { text: i18n.emptyString + i18n.t("nemesisx.author"); color: "#9395A0"; font.pixelSize: window.smallFontSize; font.bold: true }
                         TextField {
                             Layout.fillWidth: true
                             Layout.preferredHeight: Math.max(32, window.fontSize + 18)
                             text: extractor.author
-                            placeholderText: "Mod author"
+                            placeholderText: i18n.emptyString + i18n.t("nemesisx.author_placeholder")
                             placeholderTextColor: "#636570"
                             color: "#F2F2F5"
                             font.pixelSize: window.fontSize
@@ -931,12 +931,12 @@ Window {
                         Layout.fillWidth: true
                         spacing: 4
 
-                        Text { text: "AUTO-REF FILE"; color: "#9395A0"; font.pixelSize: window.smallFontSize; font.bold: true }
+                        Text { text: i18n.emptyString + i18n.t("nemesisx.auto_ref"); color: "#9395A0"; font.pixelSize: window.smallFontSize; font.bold: true }
                         TextField {
                             Layout.fillWidth: true
                             Layout.preferredHeight: Math.max(32, window.fontSize + 18)
                             text: extractor.autoRef
-                            placeholderText: "Optional plugin (e.g. MyMod.esp)"
+                            placeholderText: i18n.emptyString + i18n.t("nemesisx.auto_ref_placeholder")
                             placeholderTextColor: "#636570"
                             color: "#F2F2F5"
                             font.pixelSize: window.fontSize
@@ -955,12 +955,12 @@ Window {
                         Layout.columnSpan: 2
                         spacing: 4
 
-                        Text { text: "SITE / MOD PAGE URL"; color: "#9395A0"; font.pixelSize: window.smallFontSize; font.bold: true }
+                        Text { text: i18n.emptyString + i18n.t("nemesisx.site"); color: "#9395A0"; font.pixelSize: window.smallFontSize; font.bold: true }
                         TextField {
                             Layout.fillWidth: true
                             Layout.preferredHeight: Math.max(32, window.fontSize + 18)
                             text: extractor.site
-                            placeholderText: "https://www.nexusmods.com/..."
+                            placeholderText: i18n.emptyString + i18n.t("nemesisx.site_placeholder")
                             placeholderTextColor: "#636570"
                             color: "#F2F2F5"
                             font.pixelSize: window.fontSize
@@ -988,7 +988,7 @@ Window {
                     anchors.centerIn: parent
                     width: 180
                     height: 44
-                    buttonText: "EXTRACT"
+                    buttonText: i18n.emptyString + i18n.t("nemesisx.extract")
                     textBold: true
                     textPixelSize: 18
                     hoverEnabled: true
@@ -1034,7 +1034,7 @@ Window {
 
                     Text {
                         anchors.centerIn: parent
-                        text: "EXTRACTING " + Math.round(extractor.extractProgress * 100) + "%"
+                        text: i18n.emptyString + i18n.t("nemesisx.extracting", [Math.round(extractor.extractProgress * 100)])
                         color: "#FFFFFF"
                         font.pixelSize: 12
                         font.bold: true
@@ -1068,7 +1068,7 @@ Window {
                         color: "#C8CAD4"
                         font.pixelSize: window.fontSize
                         background: Item {}
-                        text: "Ready. Pick Original Dir (Data with .nemx) and Modified Dir (.hkx)."
+                        text: i18n.t("nemesisx.ready_log")
                     }
                 }
 
@@ -1081,6 +1081,162 @@ Window {
                             outputArea.text = line;
                         }
                         outputArea.cursorPosition = outputArea.text.length;
+                    }
+                }
+            }
+
+            // Bottom footer strip (version + auto-sized language pill)
+            RowLayout {
+                id: footerBar
+                Layout.fillWidth: true
+                Layout.preferredHeight: 24
+                spacing: 8
+
+                Text {
+                    text: appVersion
+                    color: "#767884"
+                    font.pixelSize: 11
+                    font.family: "Consolas"
+                    verticalAlignment: Text.AlignVCenter
+                    leftPadding: 4
+                }
+
+                Item {
+                    Layout.fillWidth: true
+                }
+
+                Rectangle {
+                    id: langPill
+                    visible: i18n.availableLanguages.length > 1
+                    Layout.preferredWidth: langPillRow.implicitWidth + 18
+                    Layout.preferredHeight: 24
+                    radius: 12
+                    color: langPillMouse.containsMouse || langPopup.visible ? "#2A2A30" : "#18181C"
+                    border.color: langPillMouse.containsMouse || langPopup.visible ? "#66FFFFFF" : "#2EFFFFFF"
+                    border.width: 1
+
+                    Row {
+                        id: langPillRow
+                        anchors.centerIn: parent
+                        spacing: 6
+
+                        Canvas {
+                            id: globeIcon
+                            width: 12
+                            height: 12
+                            anchors.verticalCenter: parent.verticalCenter
+                            onPaint: {
+                                var ctx = getContext("2d");
+                                ctx.clearRect(0, 0, width, height);
+                                ctx.strokeStyle = "#C8CAD6";
+                                ctx.lineWidth = 1.1;
+                                ctx.beginPath();
+                                ctx.arc(6, 6, 4.8, 0, Math.PI * 2);
+                                ctx.stroke();
+                                ctx.beginPath();
+                                ctx.moveTo(1.2, 6);
+                                ctx.lineTo(10.8, 6);
+                                ctx.stroke();
+                                ctx.beginPath();
+                                ctx.ellipse(3.7, 1.2, 4.6, 9.6);
+                                ctx.stroke();
+                            }
+                        }
+
+                        Text {
+                            text: i18n.currentLanguage
+                            color: "#ECECEF"
+                            font.pixelSize: 12
+                            anchors.verticalCenter: parent.verticalCenter
+                        }
+
+                        Text {
+                            text: langPopup.visible ? "▾" : "▴"
+                            color: "#9A9CA8"
+                            font.pixelSize: 10
+                            anchors.verticalCenter: parent.verticalCenter
+                        }
+                    }
+
+                    MouseArea {
+                        id: langPillMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            if (langPopup.visible) {
+                                langPopup.close();
+                            } else {
+                                langPopup.open();
+                            }
+                        }
+                    }
+
+                    Popup {
+                        id: langPopup
+                        x: langPill.width - width
+                        y: -height - 6
+                        width: Math.max(langPill.width, 130)
+                        padding: 4
+                        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
+
+                        background: Rectangle {
+                            color: "#F2141418"
+                            border.color: "#38FFFFFF"
+                            border.width: 1
+                            radius: 10
+                        }
+
+                        contentItem: Column {
+                            spacing: 2
+
+                            Repeater {
+                                model: i18n.availableLanguages
+
+                                delegate: Rectangle {
+                                    required property string modelData
+                                    width: langPopup.availableWidth
+                                    height: 28
+                                    radius: 6
+                                    color: itemMouse.containsMouse
+                                           ? "#2AFFFFFF"
+                                           : (modelData === i18n.currentLanguage ? "#1C5C7CFA" : "transparent")
+
+                                    RowLayout {
+                                        anchors.fill: parent
+                                        anchors.leftMargin: 10
+                                        anchors.rightMargin: 10
+
+                                        Text {
+                                            text: modelData
+                                            color: modelData === i18n.currentLanguage ? "#FFFFFF" : "#D4D6E0"
+                                            font.pixelSize: 12
+                                            font.bold: modelData === i18n.currentLanguage
+                                            Layout.fillWidth: true
+                                        }
+
+                                        Text {
+                                            text: "✓"
+                                            visible: modelData === i18n.currentLanguage
+                                            color: "#9CC2FF"
+                                            font.pixelSize: 12
+                                            font.bold: true
+                                        }
+                                    }
+
+                                    MouseArea {
+                                        id: itemMouse
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: {
+                                            i18n.setLanguage(modelData);
+                                            langPopup.close();
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }

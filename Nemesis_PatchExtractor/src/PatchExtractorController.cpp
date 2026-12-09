@@ -1,4 +1,5 @@
 #include "PatchExtractorController.h"
+#include "Translator.h"
 
 #include <algorithm>
 #include <filesystem>
@@ -225,13 +226,28 @@ namespace
     }
 }
 
-PatchExtractorController::PatchExtractorController(QObject* parent)
+PatchExtractorController::PatchExtractorController(Translator* translator, QObject* parent)
     : QObject{parent}
+    , translator{translator}
 {
     worker_pool.setMaxThreadCount(std::max(1, QThread::idealThreadCount()));
 
     ini_file_path = QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("nemesis.ini"));
     loadSettings();
+
+    if (this->translator)
+    {
+        connect(this->translator,
+                &Translator::languageChanged,
+                this,
+                [this]()
+                {
+                    if (!status_key.isEmpty())
+                    {
+                        setStatusText(trKey(status_key, status_args, status_fallback));
+                    }
+                });
+    }
 
     connect(&diff_model,
             &PatchExtractorModel::checkedStateChanged,
@@ -398,7 +414,9 @@ void PatchExtractorController::setOriginalDir(const QString& dir)
 
         if (!validateDirectoryPath(original_dir, false, &err))
         {
-            appendLog(QStringLiteral("Error: Invalid Original Directory — %1").arg(err));
+            appendLog(trKey(QStringLiteral("nemesisx.log_invalid_orig_dir"),
+                            {err},
+                            QStringLiteral("Error: Invalid Original Directory — %1").arg(err)));
             return;
         }
     }
@@ -429,7 +447,9 @@ void PatchExtractorController::setModifiedDir(const QString& dir)
 
         if (!validateDirectoryPath(modified_dir, false, &err))
         {
-            appendLog(QStringLiteral("Error: Invalid Modified Directory — %1").arg(err));
+            appendLog(trKey(QStringLiteral("nemesisx.log_invalid_mod_dir"),
+                            {err},
+                            QStringLiteral("Error: Invalid Modified Directory — %1").arg(err)));
             return;
         }
     }
@@ -465,7 +485,9 @@ void PatchExtractorController::setOutputDir(const QString& dir)
 
     if (!output_dir.isEmpty() && !validateDirectoryPath(output_dir, true, &err))
     {
-        appendLog(QStringLiteral("Error: Invalid Output Directory — %1").arg(err));
+        appendLog(trKey(QStringLiteral("nemesisx.log_invalid_out_dir"),
+                        {err},
+                        QStringLiteral("Error: Invalid Output Directory — %1").arg(err)));
     }
 }
 
@@ -733,23 +755,47 @@ void PatchExtractorController::setStatusText(const QString& text)
     emit statusTextChanged();
 }
 
+QString PatchExtractorController::trKey(const QString& key,
+                                        const QStringList& args,
+                                        const QString& fallback) const
+{
+    return translator ? translator->translateWithFallback(key, args, fallback) : fallback;
+}
+
+void PatchExtractorController::setStatusKey(const QString& key,
+                                            const QStringList& args,
+                                            const QString& fallback)
+{
+    status_key      = key;
+    status_args     = args;
+    status_fallback = fallback;
+    setStatusText(trKey(key, args, fallback));
+}
+
 void PatchExtractorController::updateScanStatusText()
 {
     if (total_scanned == 0)
     {
-        setStatusText(QStringLiteral("No matched .nemx / .hkx pairs found"));
+        setStatusKey(QStringLiteral("nemesisx.status_no_matches"),
+                     {},
+                     QStringLiteral("No matched .nemx / .hkx pairs found"));
         return;
     }
 
     if (completed_scanned < total_scanned)
     {
-        setStatusText(QStringLiteral("Diffing async · %1 / %2 ready")
-                          .arg(completed_scanned)
-                          .arg(total_scanned));
+        const QString c = QString::number(completed_scanned);
+        const QString t = QString::number(total_scanned);
+        setStatusKey(QStringLiteral("nemesisx.status_diffing"),
+                     {c, t},
+                     QStringLiteral("Diffing async · %1 / %2 ready").arg(c, t));
     }
     else
     {
-        setStatusText(QStringLiteral("Delta scan complete · %1 with diffs").arg(diff_model.rowCount()));
+        const QString n = QString::number(diff_model.rowCount());
+        setStatusKey(QStringLiteral("nemesisx.status_scan_complete"),
+                     {n},
+                     QStringLiteral("Delta scan complete · %1 with diffs").arg(n));
     }
 }
 
@@ -772,7 +818,9 @@ void PatchExtractorController::startScan()
     if (original_dir.isEmpty() || modified_dir.isEmpty())
     {
         setScanning(false);
-        setStatusText(QStringLiteral("Select Original (Data) and Modified directories"));
+        setStatusKey(QStringLiteral("nemesisx.status_select_dirs"),
+                     {},
+                     QStringLiteral("Select Original (Data) and Modified directories"));
         return;
     }
 
@@ -784,8 +832,12 @@ void PatchExtractorController::startScan()
     if (!std::filesystem::is_directory(orig_root, ec) || !std::filesystem::is_directory(mod_root, ec))
     {
         setScanning(false);
-        setStatusText(QStringLiteral("Invalid directory path"));
-        appendLog(QStringLiteral("Error: Original or Modified directory does not exist."));
+        setStatusKey(QStringLiteral("nemesisx.status_invalid_dir"),
+                     {},
+                     QStringLiteral("Invalid directory path"));
+        appendLog(trKey(QStringLiteral("nemesisx.log_dirs_not_exist"),
+                        {},
+                        QStringLiteral("Error: Original or Modified directory does not exist.")));
         return;
     }
 
@@ -839,16 +891,26 @@ void PatchExtractorController::startScan()
     {
         setScanning(false);
         updateScanStatusText();
-        appendLog(QStringLiteral("No .hkx files in Modified Dir matched a .nemx in Original Dir (%1 unmatched).")
-                      .arg(unmatched_hkx));
+        const QString u = QString::number(unmatched_hkx);
+        appendLog(trKey(
+            QStringLiteral("nemesisx.log_no_matches"),
+            {u},
+            QStringLiteral("No .hkx files in Modified Dir matched a .nemx in Original Dir (%1 unmatched).")
+                .arg(u)));
         return;
     }
 
     setScanning(true);
     updateScanStatusText();
-    appendLog(QStringLiteral("Matched %1 Havok file(s) against .nemx originals (%2 unmatched skipped). Running async DeltaSerializer...")
-                  .arg(total_scanned)
-                  .arg(unmatched_hkx));
+    {
+        const QString t = QString::number(total_scanned);
+        const QString u = QString::number(unmatched_hkx);
+        appendLog(trKey(
+            QStringLiteral("nemesisx.log_matched_files"),
+            {t, u},
+            QStringLiteral("Matched %1 Havok file(s) against .nemx originals (%2 unmatched skipped). Running async DeltaSerializer...")
+                .arg(t, u)));
+    }
 
     const std::string effective_mod_code
         = mod_code.isEmpty() ? std::string("mod") : mod_code.toUtf8().toStdString();
@@ -904,17 +966,23 @@ void PatchExtractorController::startScan()
 
                             if (kept)
                             {
-                                appendLog(QStringLiteral("Diff ready: %1 (+%2 new, %3 mod)")
-                                              .arg(pair.display_rel)
-                                              .arg(new_count)
-                                              .arg(mod_count));
+                                const QString n = QString::number(new_count);
+                                const QString m = QString::number(mod_count);
+                                appendLog(trKey(
+                                    QStringLiteral("nemesisx.log_diff_ready"),
+                                    {pair.display_rel, n, m},
+                                    QStringLiteral("Diff ready: %1 (+%2 new, %3 mod)")
+                                        .arg(pair.display_rel, n, m)));
                             }
 
                             if (completed_scanned >= total_scanned)
                             {
                                 setScanning(false);
-                                appendLog(QStringLiteral("Delta scan finished: %1 file(s) with patches.")
-                                              .arg(diff_model.rowCount()));
+                                const QString rc = QString::number(diff_model.rowCount());
+                                appendLog(trKey(
+                                    QStringLiteral("nemesisx.log_scan_finished"),
+                                    {rc},
+                                    QStringLiteral("Delta scan finished: %1 file(s) with patches.").arg(rc)));
                             }
 
                             updateScanStatusText();
@@ -957,7 +1025,10 @@ void PatchExtractorController::extractPatches()
 
     if (!isValidModCode(mod_code))
     {
-        appendLog(QStringLiteral("Error: Enter a valid alphanumeric Mod Code (minimum 4 characters) in Patch Info before extracting."));
+        appendLog(trKey(
+            QStringLiteral("nemesisx.log_invalid_mod_code"),
+            {},
+            QStringLiteral("Error: Enter a valid alphanumeric Mod Code (minimum 4 characters) in Patch Info before extracting.")));
         emit extractionFinished(false, QStringLiteral("Mod Code must be at least 4 alphanumeric characters."));
         return;
     }
@@ -966,7 +1037,9 @@ void PatchExtractorController::extractPatches()
 
     if (!validateDirectoryPath(output_dir, false, &path_err))
     {
-        appendLog(QStringLiteral("Error: Invalid Output Directory — %1").arg(path_err));
+        appendLog(trKey(QStringLiteral("nemesisx.log_invalid_out_dir"),
+                        {path_err},
+                        QStringLiteral("Error: Invalid Output Directory — %1").arg(path_err)));
         emit extractionFinished(false, QStringLiteral("Invalid Output Directory: %1").arg(path_err));
         return;
     }
@@ -975,14 +1048,21 @@ void PatchExtractorController::extractPatches()
 
     if (selected.empty())
     {
-        appendLog(QStringLiteral("Nothing selected to extract."));
+        appendLog(trKey(QStringLiteral("nemesisx.log_nothing_selected"),
+                        {},
+                        QStringLiteral("Nothing selected to extract.")));
         emit extractionFinished(false, QStringLiteral("No checked diff results to extract."));
         return;
     }
 
     setExtracting(true);
     setExtractProgress(0.0);
-    setStatusText(QStringLiteral("Extracting %1 patch set(s)...").arg(selected.size()));
+    {
+        const QString sc = QString::number(selected.size());
+        setStatusKey(QStringLiteral("nemesisx.status_extracting"),
+                     {sc},
+                     QStringLiteral("Extracting %1 patch set(s)...").arg(sc));
+    }
 
     const std::filesystem::path out_root  = toFsPath(output_dir);
     const std::filesystem::path orig_root = toFsPath(original_dir);
@@ -1005,14 +1085,24 @@ void PatchExtractorController::extractPatches()
             || canon_out == canon_mod)
         {
             setExtracting(false);
-            setStatusText(QStringLiteral("Extraction blocked"));
-            appendLog(QStringLiteral("Error: Refusing to clear Output Directory because it is a root path or matches Original/Modified Dir."));
+            setStatusKey(QStringLiteral("nemesisx.status_blocked"),
+                         {},
+                         QStringLiteral("Extraction blocked"));
+            appendLog(trKey(
+                QStringLiteral("nemesisx.log_refuse_clear"),
+                {},
+                QStringLiteral("Error: Refusing to clear Output Directory because it is a root path or matches Original/Modified Dir.")));
             emit extractionFinished(false, QStringLiteral("Unsafe Output Directory for clearing."));
             return;
         }
     }
 
-    appendLog(QStringLiteral("Extracting %1 Havok file(s) to %2...").arg(selected.size()).arg(output_dir));
+    {
+        const QString sc = QString::number(selected.size());
+        appendLog(trKey(QStringLiteral("nemesisx.log_extracting_files"),
+                        {sc, output_dir},
+                        QStringLiteral("Extracting %1 Havok file(s) to %2...").arg(sc, output_dir)));
+    }
 
     worker_pool.start(
         [this,
@@ -1038,7 +1128,12 @@ void PatchExtractorController::extractPatches()
 
                     QMetaObject::invokeMethod(
                         this,
-                        [this]() { appendLog(QStringLiteral("Cleared existing files in Output Directory.")); },
+                        [this]()
+                        {
+                            appendLog(trKey(QStringLiteral("nemesisx.log_cleared_output"),
+                                            {},
+                                            QStringLiteral("Cleared existing files in Output Directory.")));
+                        },
                         Qt::QueuedConnection);
                 }
 
@@ -1090,7 +1185,10 @@ void PatchExtractorController::extractPatches()
                         [this, progress, rel, count]()
                         {
                             setExtractProgress(progress);
-                            appendLog(QStringLiteral("Saved %1 (%2 .nemx patch file(s))").arg(rel).arg(count));
+                            const QString c = QString::number(count);
+                            appendLog(trKey(QStringLiteral("nemesisx.log_saved_file"),
+                                            {rel, c},
+                                            QStringLiteral("Saved %1 (%2 .nemx patch file(s))").arg(rel, c)));
                         },
                         Qt::QueuedConnection);
                 }
@@ -1119,7 +1217,9 @@ void PatchExtractorController::extractPatches()
                     {
                         setExtractProgress(1.0);
                         setExtracting(false);
-                        setStatusText(QStringLiteral("Extraction complete"));
+                        setStatusKey(QStringLiteral("nemesisx.status_complete"),
+                                     {},
+                                     QStringLiteral("Extraction complete"));
                         appendLog(summary);
                         emit extractionFinished(true, summary);
                     },
@@ -1134,8 +1234,12 @@ void PatchExtractorController::extractPatches()
                     [this, err]()
                     {
                         setExtracting(false);
-                        setStatusText(QStringLiteral("Extraction failed"));
-                        appendLog(QStringLiteral("Extraction error: %1").arg(err));
+                        setStatusKey(QStringLiteral("nemesisx.status_failed"),
+                                     {},
+                                     QStringLiteral("Extraction failed"));
+                        appendLog(trKey(QStringLiteral("nemesisx.log_extraction_error"),
+                                        {err},
+                                        QStringLiteral("Extraction error: %1").arg(err)));
                         emit extractionFinished(false, err);
                     },
                     Qt::QueuedConnection);

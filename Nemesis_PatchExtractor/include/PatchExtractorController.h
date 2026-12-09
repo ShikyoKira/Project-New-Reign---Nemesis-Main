@@ -9,6 +9,8 @@
 
 #include "PatchExtractorModel.h"
 
+class Translator;
+
 class PatchExtractorController : public QObject
 {
     Q_OBJECT
@@ -36,7 +38,7 @@ class PatchExtractorController : public QObject
     Q_PROPERTY(PatchExtractorModel* diffModel READ diffModel CONSTANT)
 
 public:
-    explicit PatchExtractorController(QObject* parent = nullptr);
+    explicit PatchExtractorController(Translator* translator = nullptr, QObject* parent = nullptr);
     ~PatchExtractorController() override;
 
     QString originalDir() const;
@@ -113,9 +115,15 @@ private:
     void setExtracting(bool value);
     void setExtractProgress(double value);
     void setStatusText(const QString& text);
+    void setStatusKey(const QString& key, const QStringList& args, const QString& fallback);
+    QString trKey(const QString& key, const QStringList& args, const QString& fallback) const;
     void updateScanStatusText();
     void appendLog(const QString& message);
 
+    Translator* translator = nullptr;
+    QString status_key;
+    QStringList status_args;
+    QString status_fallback;
     PatchExtractorModel diff_model;
     QThreadPool worker_pool;
 

@@ -17,6 +17,7 @@ set(NEMESIS_APP_DIR "${CMAKE_SOURCE_DIR}/Nemesis_App")
 set(HeaderFiles
     "include/PatchExtractorController.h"
     "include/PatchExtractorModel.h"
+    "${NEMESIS_APP_DIR}/include/Translator.h"
     "${NEMESIS_APP_DIR}/include/WindowBlurHelper.h"
 )
 source_group("Header Files" FILES ${HeaderFiles})
@@ -24,6 +25,7 @@ source_group("Header Files" FILES ${HeaderFiles})
 set(SourceFiles
     "src/PatchExtractorController.cpp"
     "src/PatchExtractorModel.cpp"
+    "${NEMESIS_APP_DIR}/src/Translator.cpp"
     "${NEMESIS_APP_DIR}/src/WindowBlurHelper.cpp"
 )
 source_group("Source Files" FILES ${SourceFiles})
