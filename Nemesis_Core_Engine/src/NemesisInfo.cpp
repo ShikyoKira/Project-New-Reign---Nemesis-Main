@@ -5,6 +5,7 @@
 #include "Logger.h"
 #include "NemesisInfo.h"
 
+#include "Utilities/Exception.h"
 #include "Utilities/File.h"
 
 namespace sf = std::filesystem;
@@ -189,7 +190,10 @@ int NemesisInfo::Setup(int argc, path_char* argv[], VecStr& mods)
             data_itr = itr;
         }
 
-        if (data_itr == datapath.end()) throw std::runtime_error("Data directory cannot be found");
+        if (data_itr == datapath.end())
+        {
+            throw nemesis::Exception("engine.error_data_dir_not_found", "Data directory cannot be found");
+        }
 
         std::filesystem::path new_path;
 
@@ -207,13 +211,19 @@ int NemesisInfo::Setup(int argc, path_char* argv[], VecStr& mods)
     Logger::SetPath(PatchOutputPath(NemesisInfo::ExeDirectory() / Logger::LoggerPath.filename()));
     Logger::ClearLog();
 
-    Logger::Log("Nemesis Version: " + version, true);
+    Logger::LogKey("engine.version", "Nemesis Version: " + version, {version});
     Logger::Log(LITERAL_PATH("Log Path: ") + PATH_TO_STRING(Logger::LoggerPath));
     Logger::Log(LITERAL_PATH("Executable Path: ") + PATH_TO_STRING(NemesisInfo::ExePath()));
-    Logger::Log(LITERAL_PATH("Executable Directory: ") + PATH_TO_STRING(NemesisInfo::ExeDirectory()), true);
-    Logger::Log(LITERAL_PATH("Working Directory: ") + PATH_TO_STRING(NemesisInfo::WorkingDirectory()), true);
-    Logger::Log(LITERAL_PATH("Data Directory: ") + PATH_TO_STRING(data_path), true);
-    Logger::Log(LITERAL_PATH("Staging Path: ") + PATH_TO_STRING(StagePath()), true);
+    {
+        auto exe_dir = nemesis::to_utf8_string(NemesisInfo::ExeDirectory());
+        Logger::LogKey("engine.exe_dir", "Executable Directory: " + exe_dir, {exe_dir});
+        auto work_dir = nemesis::to_utf8_string(NemesisInfo::WorkingDirectory());
+        Logger::LogKey("engine.working_dir", "Working Directory: " + work_dir, {work_dir});
+        auto data_dir = nemesis::to_utf8_string(data_path);
+        Logger::LogKey("engine.data_dir", "Data Directory: " + data_dir, {data_dir});
+        auto stage_dir = nemesis::to_utf8_string(StagePath());
+        Logger::LogKey("engine.staging_path", "Staging Path: " + stage_dir, {stage_dir});
+    }
 
     if (nemesis::iequals(platform, LITERAL_PATH("ps3")))
     {
@@ -238,15 +248,26 @@ int NemesisInfo::Setup(int argc, path_char* argv[], VecStr& mods)
     else
     {
 #ifdef _WIN32
-        throw std::runtime_error("Unsupported platform argument '" + nemesis::transform_to(platform)
-                                 + "'");
+        auto platform_utf8 = nemesis::transform_to(platform);
 #else
-        throw std::runtime_error("Unsupported platform argument '" + platform + "'");
+        const auto& platform_utf8 = platform;
 #endif
+        throw nemesis::Exception("engine.error_unsupported_platform",
+                                 "Unsupported platform argument '" + platform_utf8 + "'",
+                                 {platform_utf8});
     }
 
-    Logger::Log(LITERAL_PATH("Havok Version: ") + hk_ver, true);
-    Logger::Log(LITERAL_PATH("Platform: ") + platform, true);
+    {
+#ifdef _WIN32
+        auto hk_ver_utf8   = nemesis::transform_to(hk_ver);
+        auto platform_utf8 = nemesis::transform_to(platform);
+#else
+        const auto& hk_ver_utf8   = hk_ver;
+        const auto& platform_utf8 = platform;
+#endif
+        Logger::LogKey("engine.havok_version", "Havok Version: " + hk_ver_utf8, {hk_ver_utf8});
+        Logger::LogKey("engine.platform", "Platform: " + platform_utf8, {platform_utf8});
+    }
 
     try
     {

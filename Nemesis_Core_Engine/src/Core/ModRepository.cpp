@@ -3,14 +3,14 @@
 #include <iostream>
 
 #include "Utilities/Algorithm.h"
+#include "Utilities/Exception.h"
 #include "Utilities/ThreadPool.h"
 
 #include "Logger.h"
 
-
 nemesis::ModRepository::ModRepository(const std::filesystem::path& mods_dir_path)
 {
-    Logger::Log("Processing Mod Objects...", true);
+    Logger::LogKey("engine.processing_mods", "Processing Mod Objects...");
 
     if (!std::filesystem::exists(mods_dir_path)) return;
 
@@ -63,18 +63,21 @@ VecStr nemesis::ModRepository::PatchSelectedMods(const VecStr& selected_mods) co
 
         if (valid_mods.find(mod_code) == valid_mods.end())
         {
-            throw std::runtime_error(
+            throw nemesis::Exception(
+                "engine.error_invalid_mod_code",
                 "Invalid mod code '" + mod_code
-                + "' selected. Please check if you have installed the mod patch correctly");
+                    + "' selected. Please check if you have installed the mod patch correctly",
+                {mod_code});
         }
 
-        Logger::Log("Active Mod " + std::to_string(mods.size() + 1) + ": " + mod_code, true);
+        auto idx_str = std::to_string(mods.size() + 1);
+        Logger::LogKey("engine.active_mod", "Active Mod " + idx_str + ": " + mod_code, {idx_str, mod_code});
         mods.emplace_back(mod_code);
     }
 
     if (mods.empty())
     {
-        Logger::Log("No active mods detected", true);
+        Logger::LogKey("engine.no_active_mods", "No active mods detected");
     }
 
     return mods;

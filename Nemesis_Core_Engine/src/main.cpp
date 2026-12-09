@@ -31,11 +31,12 @@ namespace sf = std::filesystem;
 void log_compilation_result(const std::chrono::high_resolution_clock::time_point& start,
                             std::string check_sum)
 {
-    auto end     = std::chrono::high_resolution_clock::now();
-    auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(end - start);
-    double secs  = static_cast<double>(elapsed.count()) / 1000.0;
-    Logger::Log("Time taken: " + std::to_string(secs) + "s", true);
-    Logger::Log("CheckSum: " + check_sum, true);
+    auto end      = std::chrono::high_resolution_clock::now();
+    auto elapsed  = std::chrono::duration_cast<std::chrono::milliseconds>(end - start);
+    double secs   = static_cast<double>(elapsed.count()) / 1000.0;
+    auto secs_str = std::to_string(secs);
+    Logger::LogKey("engine.time_taken", "Time taken: " + secs_str + "s", {secs_str});
+    Logger::LogKey("engine.checksum", "CheckSum: " + check_sum, {check_sum});
 
     if (!NemesisInfo::IsJsonOutput()) return;
 
@@ -85,7 +86,8 @@ void change_python_config_settings(std::function<PyStatus()> change_settings)
     if (!PyStatus_Exception(status)) return;
 
     std::string err_msg = status.err_msg ? status.err_msg : "Unknown Python configuration error";
-    throw std::runtime_error("Failed to initialize Python environment: " + err_msg);
+    throw nemesis::Exception(
+        "engine.error_python_init", "Failed to initialize Python environment: " + err_msg, {err_msg});
 }
 
 void init_python_environment(const std::filesystem::path& libs_dir)
@@ -146,7 +148,7 @@ void run_python_scripts(const std::filesystem::path& libs_dir, const std::filesy
             nemesis::OnScopeEnds close_file([py_file]() { fclose(py_file); });
 
             auto filename_s = nemesis::to_utf8_string(path.filename());
-            Logger::Log("Executing Python Script: " + filename_s, true);
+            Logger::LogKey("engine.executing_python", "Executing Python Script: " + filename_s, {filename_s});
 
             init_python_environment(libs_dir);
             nemesis::OnScopeEnds finalize_py([]() { Py_Finalize(); });
@@ -157,8 +159,11 @@ void run_python_scripts(const std::filesystem::path& libs_dir, const std::filesy
         }
         catch (const std::exception& ex)
         {
-            throw std::runtime_error("Exception occured when executing a python script (File: " + path_s
-                                     + ", Message: " + ex.what() + ")");
+            std::string ex_msg = ex.what();
+            throw nemesis::Exception("engine.error_python_exec",
+                                     "Exception occurred when executing a python script (File: " + path_s
+                                         + ", Message: " + ex_msg + ")",
+                                     {path_s, ex_msg});
         }
     }
 }
@@ -213,7 +218,10 @@ int main(int argc, char* argv[])
 
         if (NemesisInfo::IsPreload())
         {
-            preload_task = std::async(std::launch::deferred, [&mods, &start]() {
+            preload_task = std::async(
+                std::launch::deferred,
+                [&mods, &start]()
+                {
                     std::string mod_code;
                     std::string mod_code_cmd;
 
@@ -251,7 +259,7 @@ int main(int argc, char* argv[])
                     while (std::getline(ss, mod_code, ' '))
                     {
                         if (mod_code.empty()) continue;
-                        
+
                         mods.emplace_back(mod_code);
                     }
 
@@ -263,7 +271,8 @@ int main(int argc, char* argv[])
                     }
                     else
                     {
-                        auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(wait_until - wait_for);
+                        auto elapsed
+                            = std::chrono::duration_cast<std::chrono::milliseconds>(wait_until - wait_for);
                         start += elapsed;
                     }
                 });
@@ -358,6 +367,32 @@ int main(int argc, char* argv[])
     {
         return 1;
     }
+    catch (const nemesis::Exception& ex)
+    {
+        StopProcessFlag = true;
+        auto err_str    = std::string("[ERROR] ") + ex.what();
+
+        if (!NemesisInfo::IsJsonOutput())
+        {
+            std::cout << std::endl;
+        }
+
+        if (ex.HasKey())
+        {
+            Logger::LogKey(ex.GetKey(), err_str, ex.GetArgs());
+        }
+        else
+        {
+            Logger::Log(err_str, true);
+        }
+
+        if (!NemesisInfo::IsJsonOutput())
+        {
+            std::cout << std::endl;
+        }
+
+        return 1;
+    }
     catch (const std::exception& ex)
     {
         StopProcessFlag = true;
@@ -379,12 +414,12 @@ int main(int argc, char* argv[])
 
         if (NemesisInfo::IsJsonOutput())
         {
-            Logger::Log("[ERROR] Unknown exception captured", true);
+            Logger::LogKey("engine.error_unknown", "[ERROR] Unknown exception captured");
             return 1;
         }
 
         std::cout << std::endl;
-        Logger::Log("[ERROR] Unknown exception captured", true);
+        Logger::LogKey("engine.error_unknown", "[ERROR] Unknown exception captured");
         std::cout << std::endl;
         return 1;
     }

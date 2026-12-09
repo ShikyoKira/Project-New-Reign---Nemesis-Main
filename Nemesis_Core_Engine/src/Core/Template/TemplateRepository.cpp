@@ -10,7 +10,7 @@
 nemesis::TemplateRepository::TemplateRepository(const std::filesystem::path& templt_dir,
                                                 nemesis::NObjectRepository& repo)
 {
-    Logger::Log("Processing Templates...", true);
+    Logger::LogKey("engine.processing_templates", "Processing Templates...");
 
     if (!std::filesystem::exists(templt_dir)) return;
 

@@ -65,7 +65,7 @@ void nemesis::NObjectRepository::PatchNodeList(
 
     for (auto& node : node_list)
     {
-        auto& mod_code = node->GetModClass().GetCode();
+        auto& mod_code    = node->GetModClass().GetCode();
         size_t dir_length = mod_dir_length + mod_code.length() + 1;
 
         auto& filepath = node->GetFilePath();
@@ -125,7 +125,7 @@ void nemesis::NObjectRepository::PatchHeaderList(
 {
     for (auto& m_header : header_list)
     {
-        auto filepath = m_header->GetFilePath();
+        auto filepath      = m_header->GetFilePath();
         std::string folder = nemesis::to_utf8_string(filepath.parent_path().stem());
 
         static std::regex rgx("^([^~]+)~([0-9]+)");
@@ -162,7 +162,7 @@ void nemesis::NObjectRepository::PatchClipData(
 {
     for (auto& m_clip_data : clip_data_list)
     {
-        auto filepath = m_clip_data->GetFilePath();
+        auto filepath      = m_clip_data->GetFilePath();
         std::string folder = nemesis::to_utf8_string(filepath.parent_path().stem());
 
         static std::regex rgx("^([^~]+)~([0-9]+)");
@@ -173,7 +173,7 @@ void nemesis::NObjectRepository::PatchClipData(
         auto proj_name = proj_match[1];
         size_t index   = std::stoul(proj_match[2]);
 
-        auto* project  = AnimDataSingleFile->GetProject(proj_name, index);
+        auto* project   = AnimDataSingleFile->GetProject(proj_name, index);
         auto& mod_class = m_clip_data->GetModClass();
         auto& mod_code  = mod_class.GetCode();
 
@@ -217,7 +217,7 @@ void nemesis::NObjectRepository::PatchMotionData(
 {
     for (auto& m_motion_data : motion_data_list)
     {
-        auto filepath = m_motion_data->GetFilePath();
+        auto filepath      = m_motion_data->GetFilePath();
         std::string folder = nemesis::to_utf8_string(filepath.parent_path().stem());
 
         static std::regex rgx("^([^~]+)~([0-9]+)");
@@ -271,11 +271,11 @@ void nemesis::NObjectRepository::PatchStateData(
 {
     for (auto& m_state_data : statedata_list)
     {
-        auto filepath = m_state_data->GetFilePath();
+        auto filepath         = m_state_data->GetFilePath();
         std::string proj_name = nemesis::to_utf8_string(filepath.parent_path().filename());
         nemesis::replace(proj_name, "~", "\\");
 
-        auto* project  = AnimSetDataSingleFile->GetProject(proj_name);
+        auto* project   = AnimSetDataSingleFile->GetProject(proj_name);
         auto& mod_class = m_state_data->GetModClass();
         auto& mod_code  = mod_class.GetCode();
 
@@ -314,7 +314,7 @@ void nemesis::NObjectRepository::PatchStateData(
 
 nemesis::NObjectRepository::NObjectRepository(const std::filesystem::path& data_path)
 {
-    Logger::Log("Processing Core Objects...", true);
+    Logger::LogKey("engine.processing_core", "Processing Core Objects...");
 
     nemesis::ThreadPool thread_pool;
 
@@ -405,7 +405,7 @@ nemesis::NObjectRepository::GetAnimSetDataSingleFile() const noexcept
 
 void nemesis::NObjectRepository::Patch(const nemesis::ModRepository& mod_repo)
 {
-    Logger::Log("Patching Core Objects with Mod Objects...", true);
+    Logger::LogKey("engine.patching_core", "Patching Core Objects with Mod Objects...");
 
     auto mod_class_list = mod_repo.GetModClassList();
     nemesis::ThreadPool thread_pool;
@@ -429,7 +429,7 @@ void nemesis::NObjectRepository::Patch(const nemesis::ModRepository& mod_repo)
 void nemesis::NObjectRepository::Compile(nemesis::CompilationManager& manager,
                                          std::function<void(int, int)> prgs_callback) const
 {
-    Logger::Log("Compiling Core Objects...", true);
+    Logger::LogKey("engine.compiling_core", "Compiling Core Objects...");
 
     manager.ClearCheckSum();
     nemesis::ThreadPool thread_pool;
@@ -444,8 +444,10 @@ void nemesis::NObjectRepository::Compile(nemesis::CompilationManager& manager,
             character->GetSize(),
             [&character, &state, &CompiledObjectCounter, &prgs_callback, TotalObjects]()
             {
-                character->ScheduleCompileFile(
-                    state, NemesisInfo::OutputPlatform(), NemesisInfo::OutputVersion(), NemesisInfo::IsDebug());
+                character->ScheduleCompileFile(state,
+                                               NemesisInfo::OutputPlatform(),
+                                               NemesisInfo::OutputVersion(),
+                                               NemesisInfo::IsDebug());
                 prgs_callback(++CompiledObjectCounter, TotalObjects);
             });
     }
@@ -467,8 +469,10 @@ void nemesis::NObjectRepository::Compile(nemesis::CompilationManager& manager,
             behavior->GetSize(),
             [&behavior, &state, &CompiledObjectCounter, &prgs_callback, TotalObjects]()
             {
-                behavior->ScheduleCompileFile(
-                    state, NemesisInfo::OutputPlatform(), NemesisInfo::OutputVersion(), NemesisInfo::IsDebug());
+                behavior->ScheduleCompileFile(state,
+                                              NemesisInfo::OutputPlatform(),
+                                              NemesisInfo::OutputVersion(),
+                                              NemesisInfo::IsDebug());
                 prgs_callback(++CompiledObjectCounter, TotalObjects);
             });
     }
@@ -541,8 +545,10 @@ void nemesis::NObjectRepository::Compile(nemesis::CompilationManager& manager,
             [&manager, &prgs_callback, &CompiledObjectCounter, TotalObjects, build_info_bhv]()
             {
                 auto& state = manager.CreateCompileState(build_info_bhv->GetFilePath());
-                build_info_bhv->CompileFile(
-                    state, NemesisInfo::OutputPlatform(), NemesisInfo::OutputVersion(), NemesisInfo::IsDebug());
+                build_info_bhv->CompileFile(state,
+                                            NemesisInfo::OutputPlatform(),
+                                            NemesisInfo::OutputVersion(),
+                                            NemesisInfo::IsDebug());
                 prgs_callback(++CompiledObjectCounter, TotalObjects);
             });
     }
@@ -566,5 +572,6 @@ void nemesis::NObjectRepository::Compile(nemesis::CompilationManager& manager,
 
     pex_future.get();
 
-    Logger::Log("Total Files Compiled: " + std::to_string(CompiledObjectCounter), true);
+    auto count_str = std::to_string(CompiledObjectCounter);
+    Logger::LogKey("engine.total_files_compiled", "Total Files Compiled: " + count_str, {count_str});
 }

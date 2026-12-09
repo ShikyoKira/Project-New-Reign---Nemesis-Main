@@ -7,7 +7,6 @@
 
 #include "Logger.h"
 
-
 void nemesis::ExAnimationRepository::AddAllProjectsFromFolderRecursively(const std::filesystem::path& dir,
                                                                          nemesis::ThreadPool& thread_pool)
 {
@@ -32,7 +31,7 @@ void nemesis::ExAnimationRepository::AddAllProjectsFromFolderRecursively(const s
 
 nemesis::ExAnimationRepository::ExAnimationRepository(const std::filesystem::path& meshes_dir)
 {
-    Logger::Log("Processing ExAnimation...", true);
+    Logger::LogKey("engine.processing_exanim", "Processing ExAnimation...");
 
     nemesis::ThreadPool thread_pool;
     AddAllProjectsFromFolderRecursively(meshes_dir, thread_pool);
@@ -63,7 +62,6 @@ nemesis::ExAnimationRepository::GetProjectByCharacter(const std::filesystem::pat
     }
 
     return nullptr;
-
 }
 
 Vec<const std::filesystem::path*>

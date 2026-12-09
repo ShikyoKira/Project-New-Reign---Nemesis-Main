@@ -4,15 +4,16 @@
 #include <condition_variable>
 #include <functional>
 #include <future>
+#include <iostream>
 #include <memory>
 #include <mutex>
 #include <stdexcept>
 #include <thread>
 #include <vector>
 #include <queue>
-#include <iostream>
 
 #include "Logger.h"
+#include "Utilities/Exception.h"
 
 extern std::atomic_bool StopProcessFlag;
 
@@ -59,6 +60,7 @@ namespace nemesis
         void throw_if_error();
 
         ~ThreadPool();
+
     private:
         std::vector<std::thread> workers;
         std::priority_queue<ThreadPoolTask> tasks;
@@ -88,8 +90,8 @@ namespace nemesis
         auto task = std::make_shared<std::packaged_task<return_type()>>(
             std::bind(std::forward<F>(f), std::forward<Args>(args)...));
 
-        std::future<return_type> future = task->get_future();
-        std::shared_future<return_type> shared_future = future.share(); 
+        std::future<return_type> future               = task->get_future();
+        std::shared_future<return_type> shared_future = future.share();
 
         {
             if (StopProcessFlag) return shared_future;
@@ -109,10 +111,29 @@ namespace nemesis
                               {
                                   shared_future.get();
                               }
-                              catch (const std::exception& ex)
+                              catch (const nemesis::Exception& ex)
                               {
                                   StopProcessFlag = true;
                                   error = true;
+                                  condition.notify_all();
+                                  auto err_str = std::string("[ERROR] ") + ex.what();
+                                  std::cout << std::endl;
+
+                                  if (ex.HasKey())
+                                  {
+                                      Logger::LogKey(ex.GetKey(), err_str, ex.GetArgs());
+                                  }
+                                  else
+                                  {
+                                      Logger::Log(err_str, true);
+                                  }
+
+                                  std::cout << std::endl;
+                              }
+                              catch (const std::exception& ex)
+                              {
+                                  StopProcessFlag = true;
+                                  error           = true;
                                   condition.notify_all();
                                   std::cout << std::endl;
                                   Logger::Log(std::string("[ERROR] ") + ex.what(), true);
@@ -121,10 +142,11 @@ namespace nemesis
                               catch (...)
                               {
                                   StopProcessFlag = true;
-                                  error = true;
+                                  error           = true;
                                   condition.notify_all();
                                   std::cout << std::endl;
-                                  Logger::Log("[ERROR] Unknown exception captured", true);
+                                  Logger::LogKey("engine.error_unknown",
+                                                 "[ERROR] Unknown exception captured");
                                   std::cout << std::endl;
                               }
                           });

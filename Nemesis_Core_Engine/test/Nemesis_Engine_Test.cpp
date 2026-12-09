@@ -252,6 +252,36 @@ namespace
         CHECK(j3["type"] == "log");
         CHECK(j3["message"] == std::string("Data Directory: E:\\test environment \xE3\x83\x86\xE3\x83\xBC\xE3\x82\xB9\xE3\x83\x88\\\xE4\xBB\xAE" "data"));
 #endif
+        // Verify Logger::LogKey emits structured key/args/message NDJSON
+        const auto prev_log_path = Logger::LoggerPath;
+        auto temp_log            = std::filesystem::temp_directory_path() / "nemesis_logkey_test.txt";
+        Logger::SetPath(temp_log);
+        NemesisInfo::IsJsonOutput(true);
+        std::ostringstream key_captured;
+        prev_buf = std::cout.rdbuf(key_captured.rdbuf());
+        Logger::LogKey("engine.active_mod", "Active Mod 1: moda", {"1", "moda"});
+        Logger::LogKey("engine.error_unknown", "[ERROR] Unknown exception captured");
+        std::cout.rdbuf(prev_buf);
+        NemesisInfo::IsJsonOutput(prev_json);
+        Logger::LoggerPath = prev_log_path;
+        std::error_code ec_log;
+        std::filesystem::remove(temp_log, ec_log);
+
+        std::istringstream key_lines(key_captured.str());
+        std::string kline1, kline2;
+        CHECK(static_cast<bool>(std::getline(key_lines, kline1)));
+        CHECK(static_cast<bool>(std::getline(key_lines, kline2)));
+        auto kj1 = nlohmann::json::parse(kline1);
+        auto kj2 = nlohmann::json::parse(kline2);
+        CHECK(kj1["type"] == "log");
+        CHECK(kj1["key"] == "engine.active_mod");
+        CHECK(kj1["args"].size() == 2);
+        CHECK(kj1["args"][0] == "1");
+        CHECK(kj1["args"][1] == "moda");
+        CHECK(kj1["message"] == "Active Mod 1: moda");
+        CHECK(kj2["type"] == "error");
+        CHECK(kj2["key"] == "engine.error_unknown");
+        CHECK(kj2["args"].empty());
     }
 
     void TestCacheManagerRoundTripAndSafety()
