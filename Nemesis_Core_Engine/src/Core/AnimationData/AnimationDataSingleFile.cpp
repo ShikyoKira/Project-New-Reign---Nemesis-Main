@@ -13,6 +13,8 @@
 #include "Logger.h"
 #include "NemesisInfo.h"
 
+extern std::atomic_bool StopProcessFlag;
+
 #include "Utilities/Crc32.h"
 #include "Utilities/File.h"
 
@@ -60,6 +62,8 @@ std::future<void> nemesis::AnimationDataSingleFile::CompileFileCore(const std::f
     return std::async(
         [this, filepath, &state, callback]
         {
+            if (StopProcessFlag) return;
+
             const bool skip_cache = NemesisInfo::IsNoCache();
             std::string hash      = skip_cache ? std::string() : ("ADSF|" + GetHash(state));
             auto entry            = (skip_cache || NemesisInfo::IsRebuildCache())

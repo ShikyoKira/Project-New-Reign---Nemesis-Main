@@ -13,6 +13,8 @@
 #include "Logger.h"
 #include "NemesisInfo.h"
 
+extern std::atomic_bool StopProcessFlag;
+
 #include "Serialize/NemxDeserializer.h"
 #include "Serialize/PackfileSerializer.h"
 #include "Serialize/XmlSerializer.h"
@@ -172,6 +174,8 @@ std::future<void> nemesis::HkxFile::CompileToHkx(const std::string& hash,
          callback,
          is_default_cache]()
         {
+            if (StopProcessFlag) return;
+
             if (include_xml && !output_xml)
             {
                 std::filesystem::path nemx_path = hkx_path;
@@ -272,6 +276,8 @@ std::future<void> nemesis::HkxFile::CopyFromCache(const SPtr<const nemesis::Cach
     return std::async(
         [entry, output_path, callback = std::move(callback)]()
         {
+            if (StopProcessFlag) return;
+
             std::ofstream out(output_path, std::ios::binary);
 
             if (!out)

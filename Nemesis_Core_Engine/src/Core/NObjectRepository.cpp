@@ -435,56 +435,8 @@ void nemesis::NObjectRepository::Compile(nemesis::CompilationManager& manager,
     manager.ClearCheckSum();
     int TotalObjects = Characters.size() + Behaviors.size() + 1 + (AnimDataSingleFile != nullptr)
                        + (AnimSetDataSingleFile != nullptr);
-    std::atomic<int> CompiledObjectCounter(0);
-
-    // Ensure any scheduled async compile futures finish before CompiledObjectCounter/prgs_callback unwind on error
-    nemesis::OnScopeEnds drain_compile_futures(
-        [this]() noexcept
-        {
-            for (auto& character : Characters)
-            {
-                try
-                {
-                    character->WaitForCompleteCompilation();
-                }
-                catch (...)
-                {
-                }
-            }
-
-            for (auto& behavior : Behaviors)
-            {
-                try
-                {
-                    behavior->WaitForCompleteCompilation();
-                }
-                catch (...)
-                {
-                }
-            }
-
-            if (AnimDataSingleFile)
-            {
-                try
-                {
-                    AnimDataSingleFile->WaitForCompleteCompilation();
-                }
-                catch (...)
-                {
-                }
-            }
-
-            if (AnimSetDataSingleFile)
-            {
-                try
-                {
-                    AnimSetDataSingleFile->WaitForCompleteCompilation();
-                }
-                catch (...)
-                {
-                }
-            }
-        });
+    auto CompiledObjectCounter = std::make_shared<std::atomic<int>>(0);
+    auto safe_callback         = std::make_shared<std::function<void(int, int)>>(std::move(prgs_callback));
 
     nemesis::ThreadPool thread_pool;
 
@@ -493,13 +445,16 @@ void nemesis::NObjectRepository::Compile(nemesis::CompilationManager& manager,
         auto& state = manager.CreateCompileState(character->GetFilePath());
         thread_pool.priority_enqueue(
             character->GetSize(),
-            [&character, &state, &CompiledObjectCounter, &prgs_callback, TotalObjects]()
+            [&character, &state, CompiledObjectCounter, safe_callback, TotalObjects]()
             {
+                if (StopProcessFlag) return;
+
                 character->ScheduleCompileFile(state,
                                                NemesisInfo::OutputPlatform(),
                                                NemesisInfo::OutputVersion(),
                                                NemesisInfo::IsDebug());
-                prgs_callback(++CompiledObjectCounter, TotalObjects);
+
+                if (!StopProcessFlag) (*safe_callback)(++(*CompiledObjectCounter), TotalObjects);
             });
     }
 
@@ -518,13 +473,16 @@ void nemesis::NObjectRepository::Compile(nemesis::CompilationManager& manager,
         auto& state = manager.CreateCompileState(behavior->GetFilePath());
         thread_pool.priority_enqueue(
             behavior->GetSize(),
-            [&behavior, &state, &CompiledObjectCounter, &prgs_callback, TotalObjects]()
+            [&behavior, &state, CompiledObjectCounter, safe_callback, TotalObjects]()
             {
+                if (StopProcessFlag) return;
+
                 behavior->ScheduleCompileFile(state,
                                               NemesisInfo::OutputPlatform(),
                                               NemesisInfo::OutputVersion(),
                                               NemesisInfo::IsDebug());
-                prgs_callback(++CompiledObjectCounter, TotalObjects);
+
+                if (!StopProcessFlag) (*safe_callback)(++(*CompiledObjectCounter), TotalObjects);
             });
     }
 
@@ -534,14 +492,18 @@ void nemesis::NObjectRepository::Compile(nemesis::CompilationManager& manager,
             2000,
             [this,
              &adsf_state = manager.CreateCompileState(AnimDataSingleFile->GetFilePath()),
-             &CompiledObjectCounter,
-             &prgs_callback,
+             CompiledObjectCounter,
+             safe_callback,
              TotalObjects]()
             {
+                if (StopProcessFlag) return;
+
                 AnimDataSingleFile->ScheduleCompileFile(
                     adsf_state,
-                    [&CompiledObjectCounter, &prgs_callback, TotalObjects]()
-                    { prgs_callback(++CompiledObjectCounter, TotalObjects); });
+                    [CompiledObjectCounter, safe_callback, TotalObjects]()
+                    {
+                        if (!StopProcessFlag) (*safe_callback)(++(*CompiledObjectCounter), TotalObjects);
+                    });
             });
     }
 
@@ -551,14 +513,18 @@ void nemesis::NObjectRepository::Compile(nemesis::CompilationManager& manager,
             800,
             [this,
              &asdsf_state = manager.CreateCompileState(AnimSetDataSingleFile->GetFilePath()),
-             &CompiledObjectCounter,
-             &prgs_callback,
+             CompiledObjectCounter,
+             safe_callback,
              TotalObjects]()
             {
+                if (StopProcessFlag) return;
+
                 AnimSetDataSingleFile->ScheduleCompileFile(
                     asdsf_state,
-                    [&CompiledObjectCounter, &prgs_callback, TotalObjects]()
-                    { prgs_callback(++CompiledObjectCounter, TotalObjects); });
+                    [CompiledObjectCounter, safe_callback, TotalObjects]()
+                    {
+                        if (!StopProcessFlag) (*safe_callback)(++(*CompiledObjectCounter), TotalObjects);
+                    });
             });
     }
 
@@ -593,26 +559,26 @@ void nemesis::NObjectRepository::Compile(nemesis::CompilationManager& manager,
     if (build_info_bhv)
     {
         build_info_future = std::async(
-            [&manager, &prgs_callback, &CompiledObjectCounter, TotalObjects, build_info_bhv]()
+            [&manager, safe_callback, CompiledObjectCounter, TotalObjects, build_info_bhv]()
             {
                 auto& state = manager.CreateCompileState(build_info_bhv->GetFilePath());
                 build_info_bhv->CompileFile(state,
                                             NemesisInfo::OutputPlatform(),
                                             NemesisInfo::OutputVersion(),
                                             NemesisInfo::IsDebug());
-                prgs_callback(++CompiledObjectCounter, TotalObjects);
+                (*safe_callback)(++(*CompiledObjectCounter), TotalObjects);
             });
     }
 
     std::future<void> pex_future = std::async(
-        [&manager, &prgs_callback, &CompiledObjectCounter, TotalObjects]()
+        [&manager, safe_callback, CompiledObjectCounter, TotalObjects]()
         {
             nemesis::FNISaaPexFile pex_file(NemesisInfo::ExeDirectory() / LITERAL_PATH("alternate_animations")
                                             / LITERAL_PATH("AlternateAnimationsScript.pex"));
             pex_file.Patch(manager);
             pex_file.OutputPexFile(NemesisInfo::DataPath() / LITERAL_PATH("Scripts")
                                    / LITERAL_PATH("Nemesis_aa2.pex"));
-            prgs_callback(++CompiledObjectCounter, TotalObjects);
+            (*safe_callback)(++(*CompiledObjectCounter), TotalObjects);
         });
 
     if (build_info_bhv)
@@ -623,6 +589,6 @@ void nemesis::NObjectRepository::Compile(nemesis::CompilationManager& manager,
 
     pex_future.get();
 
-    auto count_str = std::to_string(CompiledObjectCounter);
+    auto count_str = std::to_string(CompiledObjectCounter->load());
     Logger::LogKey("engine.total_files_compiled", "Total Files Compiled: " + count_str, {count_str});
 }
