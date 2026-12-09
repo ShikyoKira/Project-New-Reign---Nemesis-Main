@@ -509,6 +509,18 @@ void nemesis::XmlDeserializer::ReadXmlDeclaration()
     throw std::runtime_error("Unsupported xml encoding: only ascii is supported");
 }
 
+bool nemesis::XmlDeserializer::HasReachableStringData() const
+{
+    for (const auto& bhv_graph : BehaviorGraphList)
+    {
+        auto* data = bhv_graph.second->GetData();
+
+        if (data && data->GetStringData()) return true;
+    }
+
+    return false;
+}
+
 void nemesis::XmlDeserializer::ValidateStringData()
 {
     for (auto& bhv_graph : BehaviorGraphList)

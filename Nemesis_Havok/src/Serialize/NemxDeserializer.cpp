@@ -162,7 +162,7 @@ void nemesis::NemxDeserializer::ValidateStringData()
 {
     XmlDeserializer::ValidateStringData();
 
-    if (UnresolvedMacroCount > 0)
+    if (UnresolvedMacroCount > 0 && !HasReachableStringData())
     {
         throw std::runtime_error("Unresolved macro(s) remaining (" + std::to_string(UnresolvedMacroCount)
                                  + "): no reachable hkbBehaviorGraphStringData");

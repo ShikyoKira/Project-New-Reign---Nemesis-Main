@@ -169,6 +169,7 @@ namespace nemesis
             return true;
         }
 
+        bool HasReachableStringData() const;
         virtual void ValidateStringData();
 
     private:
