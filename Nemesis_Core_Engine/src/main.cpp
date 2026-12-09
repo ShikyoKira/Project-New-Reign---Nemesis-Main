@@ -185,6 +185,7 @@ BOOL WINAPI console_ctrl_handler(DWORD ctrl_type)
 
 int wmain(int argc, wchar_t* argv[])
 {
+    SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
     SetConsoleOutputCP(CP_UTF8);
     SetConsoleCtrlHandler(console_ctrl_handler, TRUE);
 #else
@@ -365,7 +366,9 @@ int main(int argc, char* argv[])
     }
     catch (const nemesis::ThreadPool::ThreadException&)
     {
-        return 1;
+        std::cout.flush();
+        std::cerr.flush();
+        std::_Exit(1);
     }
     catch (const nemesis::Exception& ex)
     {
@@ -391,36 +394,48 @@ int main(int argc, char* argv[])
             std::cout << std::endl;
         }
 
-        return 1;
+        std::cout.flush();
+        std::cerr.flush();
+        std::_Exit(1);
     }
     catch (const std::exception& ex)
     {
         StopProcessFlag = true;
 
-        if (NemesisInfo::IsJsonOutput())
+        if (!NemesisInfo::IsJsonOutput())
         {
-            Logger::Log(std::string("[ERROR] ") + ex.what(), true);
-            return 1;
+            std::cout << std::endl;
         }
 
-        std::cout << std::endl;
         Logger::Log(std::string("[ERROR] ") + ex.what(), true);
-        std::cout << std::endl;
-        return 1;
+
+        if (!NemesisInfo::IsJsonOutput())
+        {
+            std::cout << std::endl;
+        }
+
+        std::cout.flush();
+        std::cerr.flush();
+        std::_Exit(1);
     }
     catch (...)
     {
         StopProcessFlag = true;
 
-        if (NemesisInfo::IsJsonOutput())
+        if (!NemesisInfo::IsJsonOutput())
         {
-            Logger::LogKey("engine.error_unknown", "[ERROR] Unknown exception captured");
-            return 1;
+            std::cout << std::endl;
         }
 
-        std::cout << std::endl;
         Logger::LogKey("engine.error_unknown", "[ERROR] Unknown exception captured");
-        std::cout << std::endl;
-        return 1;
+
+        if (!NemesisInfo::IsJsonOutput())
+        {
+            std::cout << std::endl;
+        }
+
+        std::cout.flush();
+        std::cerr.flush();
+        std::_Exit(1);
     }
 }

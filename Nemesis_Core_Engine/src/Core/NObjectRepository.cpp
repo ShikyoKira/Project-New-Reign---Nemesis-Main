@@ -15,6 +15,7 @@
 
 #include "Core/AnimationSetData/AnimationSetDataSingleFile.h"
 
+#include "Utilities/OnScopeEnds.h"
 #include "Utilities/StringExtension.h"
 #include "Utilities/ThreadPool.h"
 
@@ -432,10 +433,60 @@ void nemesis::NObjectRepository::Compile(nemesis::CompilationManager& manager,
     Logger::LogKey("engine.compiling_core", "Compiling Core Objects...");
 
     manager.ClearCheckSum();
-    nemesis::ThreadPool thread_pool;
     int TotalObjects = Characters.size() + Behaviors.size() + 1 + (AnimDataSingleFile != nullptr)
                        + (AnimSetDataSingleFile != nullptr);
     std::atomic<int> CompiledObjectCounter(0);
+
+    // Ensure any scheduled async compile futures finish before CompiledObjectCounter/prgs_callback unwind on error
+    nemesis::OnScopeEnds drain_compile_futures(
+        [this]() noexcept
+        {
+            for (auto& character : Characters)
+            {
+                try
+                {
+                    character->WaitForCompleteCompilation();
+                }
+                catch (...)
+                {
+                }
+            }
+
+            for (auto& behavior : Behaviors)
+            {
+                try
+                {
+                    behavior->WaitForCompleteCompilation();
+                }
+                catch (...)
+                {
+                }
+            }
+
+            if (AnimDataSingleFile)
+            {
+                try
+                {
+                    AnimDataSingleFile->WaitForCompleteCompilation();
+                }
+                catch (...)
+                {
+                }
+            }
+
+            if (AnimSetDataSingleFile)
+            {
+                try
+                {
+                    AnimSetDataSingleFile->WaitForCompleteCompilation();
+                }
+                catch (...)
+                {
+                }
+            }
+        });
+
+    nemesis::ThreadPool thread_pool;
 
     for (auto& character : Characters)
     {
