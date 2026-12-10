@@ -1,3 +1,6 @@
+#include <charconv>
+#include <cmath>
+
 #include "Core/NLine.h"
 #include "Core/CompileState.h"
 #include "Core/ModLine.h"
@@ -215,12 +218,36 @@ namespace
         return (IsStrictSignedInt(mid_a) && IsSymbolicIdMacro(mid_b))
                || (IsSymbolicIdMacro(mid_a) && IsStrictSignedInt(mid_b));
     }
+
+    bool IsFloatEquivalentLine(std::string_view a, std::string_view b)
+    {
+        auto trim = [](std::string_view sv)
+        {
+            while (!sv.empty() && (sv.front() == ' ' || sv.front() == '\t')) sv.remove_prefix(1);
+            while (!sv.empty() && (sv.back() == ' ' || sv.back() == '\t' || sv.back() == '\r')) sv.remove_suffix(1);
+            return sv;
+        };
+
+        a = trim(a);
+        b = trim(b);
+
+        if (a.empty() || b.empty()) return false;
+
+        float fa = 0.0f;
+        float fb = 0.0f;
+        auto [pa, eca] = std::from_chars(a.data(), a.data() + a.size(), fa);
+        auto [pb, ecb] = std::from_chars(b.data(), b.data() + b.size(), fb);
+
+        return eca == std::errc{} && ecb == std::errc{} && pa == a.data() + a.size()
+               && pb == b.data() + b.size() && std::isfinite(fa) && std::isfinite(fb) && fa == fb;
+    }
 }
 
 void nemesis::NLine::MatchAndUpdate(const std::string& mod_code, const nemesis::NLine& nline)
 {
     if (!nline.Value
-        || (*Value != *nline.Value && !IsMacroEquivalentLine(Value->ToString(), nline.Value->ToString())))
+        || (*Value != *nline.Value && !IsMacroEquivalentLine(Value->ToString(), nline.Value->ToString())
+            && !IsFloatEquivalentLine(Value->ToString(), nline.Value->ToString())))
     {
         throw nemesis::NObjectException(
             "Mod update line to line to does not match (Mod: " + mod_code
