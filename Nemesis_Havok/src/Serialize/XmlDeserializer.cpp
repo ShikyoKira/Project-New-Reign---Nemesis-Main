@@ -694,27 +694,11 @@ nemesis::hkPackfile nemesis::XmlDeserializer::Deserialize()
     ReadingVariableBinding = false;
     nemesis::hkPackfile packfile;
     PackfilePtr = &packfile;
+
     ReadXmlDeclaration();
-
-    {
-        auto& open_ele = OpenXmlTag("hkpackfile", {"classversion", "contentsversion", "toplevelobject"});
-        nemesis::OnScopeEnds on_ends([this]() { CurrentElement = nullptr; });
-
-        const std::string& cls_ver = open_ele.Attributes["classversion"];
-
-        if (cls_ver != "5" && cls_ver != "6" && cls_ver != "7" && cls_ver != "8" && cls_ver != "9"
-            && cls_ver != "10" && cls_ver != "11")
-        {
-            throw std::runtime_error("Unsupported class version: " + cls_ver);
-        }
-
-        ContentsVersionString = open_ele.Attributes["contentsversion"];
-        ContentsVersion       = nemesis::GetEnumVersion(ContentsVersionString);
-        TopLevelObject        = open_ele.Attributes["toplevelobject"];
-    }
-
+    OpenXmlTag("hkpackfile", {"classversion", "contentsversion", "toplevelobject"});
     packfile.DeserializeFrom(*this);
-
+    CurrentElement = nullptr;
     CloseXmlTag("hkpackfile");
     CurrentElement = nullptr;
     Stream         = nullptr;
@@ -723,7 +707,32 @@ nemesis::hkPackfile nemesis::XmlDeserializer::Deserialize()
 
 void nemesis::XmlDeserializer::ReadFileHeader(nemesis::hkPackfileHeader& header)
 {
+    bool self_open = CurrentElement == nullptr || CurrentElement->TagName != "hkpackfile";
+
+    if (self_open)
+    {
+        OpenXmlTag("hkpackfile", {"classversion", "contentsversion", "toplevelobject"});
+    }
+
+    auto open_ele              = std::move(CurrentElement);
+    const std::string& cls_ver = open_ele->Attributes["classversion"];
+
+    if (cls_ver != "5" && cls_ver != "6" && cls_ver != "7" && cls_ver != "8" && cls_ver != "9"
+        && cls_ver != "10" && cls_ver != "11")
+    {
+        throw std::runtime_error("Unsupported class version: " + cls_ver);
+    }
+
+    ContentsVersionString = open_ele->Attributes["contentsversion"];
+    ContentsVersion       = nemesis::GetEnumVersion(ContentsVersionString);
+    TopLevelObject        = open_ele->Attributes["toplevelobject"];
+
     header.Reset(nemesis::PlatformType::WIN32, ContentsVersion);
+
+    if (!self_open) return;
+
+    CloseXmlTag("hkpackfile");
+    CurrentElement = nullptr;
 }
 
 void nemesis::XmlDeserializer::Deserialize(nemesis::hkPackfileSection& section_data)
