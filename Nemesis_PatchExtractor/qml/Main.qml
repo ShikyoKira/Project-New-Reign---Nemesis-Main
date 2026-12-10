@@ -976,66 +976,508 @@ Window {
                 }
             }
 
-            // Signature centered EXTRACT button / progress bar
+            // Signature centered EXTRACT button / morphing Nemesis progress bar
             Item {
+                id: extractZoneContainer
                 Layout.fillWidth: true
-                Layout.preferredHeight: 46
-
-                NemesisButton {
-                    id: extractButton
-                    anchors.centerIn: parent
-                    width: 180
-                    height: 44
-                    buttonText: i18n.emptyString + i18n.t("nemesisx.extract")
-                    textBold: true
-                    textPixelSize: 18
-                    hoverEnabled: true
-                    visible: !extractor.extracting
-                    enabled: !extractor.scanning && extractor.diffModel.count > 0
-                    opacity: enabled ? theme.blurOpacity : 0.4
-                    borderColor: "white"
-
-                    onEntered: opacity = 1.0
-                    onExited: opacity = enabled ? theme.blurOpacity : 0.4
-                    onClicked: extractor.extractPatches()
-                }
+                Layout.preferredHeight: 54
 
                 Rectangle {
+                    id: extractZone
                     anchors.centerIn: parent
-                    width: parent.width
-                    height: 36
-                    radius: 10
-                    visible: extractor.extracting
-                    color: "#CC0A0A0C"
-                    border.color: "#33FFFFFF"
-                    border.width: 1
-                    clip: true
 
-                    Rectangle {
-                        anchors.left: parent.left
-                        anchors.top: parent.top
-                        anchors.bottom: parent.bottom
-                        width: parent.width * extractor.extractProgress
-                        radius: 10
+                    property int transitionTime: 250
 
-                        gradient: Gradient {
-                            orientation: Gradient.Horizontal
-                            GradientStop { position: 0.0; color: "#3B82F6" }
-                            GradientStop { position: 0.5; color: "#8B5CF6" }
-                            GradientStop { position: 1.0; color: "#38BDF8" }
-                        }
+                    width: extractButton.width
+                    height: extractButton.height
+                    color: "transparent"
+                    state: "DONE"
 
-                        Behavior on width {
-                            NumberAnimation { duration: 150 }
+                    function beginProcessing() {
+                        delayFinisher.stop();
+                        progressBarAnimation.stop();
+                        progressBarFill.width = 0;
+                        extractZone.state = "PROCESSING";
+                        progressLoader.start();
+                    }
+
+                    function finishProcessing() {
+                        delayFinisher.restart();
+                    }
+
+                    Timer {
+                        id: delayFinisher
+                        interval: 900
+                        running: false
+                        repeat: false
+                        onTriggered: {
+                            progressLoader.stop();
+                            extractZone.state = "DONE";
                         }
                     }
 
-                    Text {
-                        anchors.centerIn: parent
-                        text: i18n.emptyString + i18n.t("nemesisx.extracting", [Math.round(extractor.extractProgress * 100)])
-                        color: "#FFFFFF"
-                        font.pixelSize: 12
-                        font.bold: true
+                    NemesisButton {
+                        id: extractButton
+
+                        width: 180
+                        height: 50
+
+                        buttonText: i18n.emptyString + i18n.t("nemesisx.extract")
+                        textBold: true
+                        textPixelSize: 20
+                        hoverEnabled: true
+                        enabled: !extractor.scanning && !extractor.extracting && extractor.diffModel.count > 0
+                        opacity: enabled ? theme.blurOpacity : 0.4
+                        borderColor: buttonBorderColor
+
+                        property bool effective: extractZone.state === "DONE" && enabled
+                        property color buttonBorderColor: (extractZone.state === "DONE" && enabled) ? "white" : "transparent"
+
+                        onEntered: opacity = 1.0
+                        onExited: opacity = enabled ? theme.blurOpacity : 0.4
+                        onClicked: {
+                            if (!effective) return;
+
+                            extractor.extractPatches();
+                        }
+
+                        Rectangle {
+                            id: proxyBorder
+                            z: -1
+                            radius: 10
+
+                            anchors {
+                                fill: parent
+                                margins: -1
+                            }
+
+                            color: extractButton.buttonBorderColor
+                            opacity: 0
+                        }
+                    }
+
+                    states: [
+                        State {
+                            name: "DONE"
+
+                            PropertyChanges {
+                                target: progressBarText
+                                opacity: 1
+                            }
+
+                            PropertyChanges {
+                                target: progressBarFill
+                                opacity: 0
+                            }
+
+                            PropertyChanges {
+                                target: extractButton
+                                visible: true
+                            }
+
+                            PropertyChanges {
+                                target: progressBar
+                                width: extractButton.width
+                                radius: 10
+                            }
+
+                            PropertyChanges {
+                                target: progressBarOverlay
+                                anchors.margins: 0
+                            }
+
+                            PropertyChanges {
+                                target: innerProgressBlock
+                                anchors.margins: -1
+                            }
+                        },
+                        State {
+                            name: "PROCESSING"
+
+                            PropertyChanges {
+                                target: progressBarText
+                                opacity: 0
+                            }
+
+                            PropertyChanges {
+                                target: progressBarFill
+                                opacity: 1
+                            }
+
+                            PropertyChanges {
+                                target: progressBar
+                                width: extractZoneContainer.width
+                                visible: true
+                                radius: 30
+                            }
+
+                            PropertyChanges {
+                                target: proxyBorder
+                                opacity: 0
+                            }
+
+                            PropertyChanges {
+                                target: progressBarOverlay
+                                anchors.margins: 5
+                            }
+
+                            PropertyChanges {
+                                target: innerProgressBlock
+                                anchors.margins: -5
+                            }
+                        }
+                    ]
+
+                    transitions: [
+                        Transition {
+                            from: "PROCESSING"
+                            to: "DONE"
+
+                            SequentialAnimation {
+                                NumberAnimation {
+                                    target: progressBarText
+                                    property: "opacity"
+                                    duration: extractZone.transitionTime
+                                }
+                            }
+
+                            SequentialAnimation {
+                                NumberAnimation {
+                                    target: progressBar
+                                    property: "width"
+                                    duration: extractZone.transitionTime
+                                }
+
+                                PropertyAction {
+                                    target: progressBar
+                                    property: "visible"
+                                    value: false
+                                }
+
+                                PauseAnimation {
+                                    duration: 150
+                                }
+
+                                PropertyAnimation {
+                                    target: proxyBorder
+                                    property: "opacity"
+                                    to: 1
+                                    duration: 100
+                                }
+
+                                PropertyAction {
+                                    target: proxyBorder
+                                    property: "opacity"
+                                    value: 0
+                                }
+                            }
+                        },
+                        Transition {
+                            from: "DONE"
+                            to: "PROCESSING"
+
+                            PropertyAction {
+                                target: proxyBorder
+                                property: "opacity"
+                                value: 0
+                            }
+
+                            SequentialAnimation {
+                                NumberAnimation {
+                                    target: progressBarText
+                                    property: "opacity"
+                                    duration: extractZone.transitionTime
+                                }
+
+                                PropertyAction {
+                                    target: extractButton
+                                    property: "visible"
+                                    value: true
+                                }
+                            }
+
+                            NumberAnimation {
+                                target: progressBar
+                                property: "width"
+                                duration: extractZone.transitionTime
+                            }
+                        }
+                    ]
+
+                    Rectangle {
+                        id: progressBar
+
+                        anchors.centerIn: extractButton
+
+                        width: extractButton.width
+                        height: extractButton.height
+                        color: extractButton.buttonColor
+                        gradient: extractButton.gradient
+                        visible: false
+                        radius: 10
+
+                        Behavior on radius {
+                            NumberAnimation {
+                                duration: extractZone.transitionTime
+                            }
+                        }
+
+                        Rectangle {
+                            id: innerProgressBlock
+
+                            anchors.fill: parent
+                            anchors.margins: -1
+
+                            Behavior on anchors.margins {
+                                NumberAnimation {
+                                    duration: extractZone.transitionTime
+                                }
+                            }
+
+                            clip: true
+                            color: "white"
+                            opacity: 0
+                            radius: progressBar.radius
+                            z: 1
+
+                            property color solidColor: "#1B4D89"
+                            property real maxOpacity: 0.8
+                            property real minOpacity: 0.0
+                            property real fadeLength: 0.3
+                            property real timing: 0
+
+                            Rectangle {
+                                id: progressBarOverlay
+
+                                anchors.fill: parent
+                                anchors.margins: 0
+
+                                Behavior on anchors.margins {
+                                    NumberAnimation {
+                                        duration: extractZone.transitionTime
+                                    }
+                                }
+
+                                color: extractButton.buttonColor
+                                gradient: extractButton.gradient
+                                radius: progressBar.radius
+                                z: 3
+                            }
+
+                            Rectangle {
+                                id: progressLoading
+
+                                anchors.horizontalCenter: parent
+
+                                height: innerProgressBlock.height
+                                width: innerProgressBlock.fadeLength * innerProgressBlock.width
+
+                                x: ((innerProgressBlock.timing * (1 + innerProgressBlock.fadeLength)) - innerProgressBlock.fadeLength) * innerProgressBlock.width
+                                z: 2
+
+                                gradient: Gradient {
+                                    orientation: Gradient.Horizontal
+
+                                    GradientStop {
+                                        position: 0.0
+                                        color: "transparent"
+                                    }
+                                    GradientStop {
+                                        position: 1.0
+                                        color: innerProgressBlock.solidColor
+                                    }
+                                }
+                            }
+
+                            ShaderEffect {
+                                anchors.fill: parent
+
+                                z: 3
+
+                                property color cornerColor: progressBarOverlay.color
+                                property real radius: innerProgressBlock.radius
+                                property real itemWidth: width
+                                property real itemHeight: height
+                                property real backgroundOpacity: windowBackground.opacity
+
+                                fragmentShader: "qrc:/shaders/ProgressBarCorners.frag.qsb"
+                                vertexShader: "qrc:/shaders/ProgressBarCorners.vert.qsb"
+                            }
+
+                            SequentialAnimation {
+                                id: progressLoader
+                                loops: Animation.Infinite
+
+                                PropertyAction {
+                                    target: innerProgressBlock
+                                    property: "timing"
+                                    value: 0
+                                }
+
+                                NumberAnimation {
+                                    target: innerProgressBlock
+                                    property: "timing"
+                                    to: 1.0
+                                    duration: 1500
+                                    easing.type: Easing.InOutQuint
+                                }
+
+                                PauseAnimation {
+                                    duration: 200
+                                }
+
+                                SequentialAnimation {
+                                    loops: 2
+                                    running: true
+
+                                    PropertyAction {
+                                        target: innerProgressBlock
+                                        property: "timing"
+                                        value: 0
+                                    }
+
+                                    NumberAnimation {
+                                        target: innerProgressBlock
+                                        property: "timing"
+                                        to: 1.0
+                                        duration: 1000
+                                        easing.type: Easing.InOutQuint
+                                    }
+                                }
+
+                                PauseAnimation {
+                                    duration: 200
+                                }
+                            }
+                        }
+
+                        Component.onCompleted: {
+                            innerProgressBlock.opacity = 1;
+                            progressBarFill.opacity = 1;
+                        }
+
+                        Rectangle {
+                            id: progressBarFill
+
+                            anchors {
+                                left: parent.left
+                                top: parent.top
+                                bottom: parent.bottom
+                            }
+
+                            opacity: 0
+                            width: 0
+                            radius: innerProgressBlock.radius
+                            z: 4
+                            color: "transparent"
+
+                            ShaderEffect {
+                                id: fillShaderEffect
+
+                                anchors {
+                                    fill: parent
+                                    leftMargin: 7.5
+                                    rightMargin: 7.5
+                                    topMargin: 7.5
+                                    bottomMargin: 7.5
+                                }
+
+                                property color solidColor: "#4DA3FF"
+                                property real maxOpacity: 0.8
+                                property real minOpacity: 0.3
+                                property real fadeLength: 0.2 + 0.2 * (progressBarFill.width / Math.max(1, progressBar.width))
+                                property real widthRatio: progressBarFill.width / Math.max(1, progressBar.width)
+                                property real itemWidth: width
+                                property real itemHeight: height
+                                property real radius: 17.5
+
+                                fragmentShader: "qrc:/shaders/ProgressBarFill.frag.qsb"
+                                vertexShader: "qrc:/shaders/ProgressBarFill.vert.qsb"
+                            }
+
+                            PropertyAnimation {
+                                id: progressBarAnimation
+                                target: progressBarFill
+                                property: "width"
+                                duration: 600
+                                easing.type: Easing.InOutQuint
+
+                                onFinished: {
+                                    if (progressBarFill.width >= progressBar.width && !extractor.extracting) {
+                                        extractZone.finishProcessing();
+                                    }
+                                }
+                            }
+                        }
+
+                        Text {
+                            id: progressBarText
+
+                            anchors.centerIn: progressBar
+
+                            text: extractButton.buttonText
+                            color: extractButton.buttonTextColor
+                            z: 3
+
+                            font {
+                                pixelSize: 20
+                                bold: extractButton.textBold
+                            }
+                        }
+
+                        Text {
+                            anchors.centerIn: progressBar
+
+                            text: (progressBarFill.width / Math.max(1, progressBar.width) * 100).toFixed(2) + "%"
+                            color: "white"
+                            z: 3
+                            opacity: extractZone.state == "DONE" ? 0.0 : 1.0
+                            visible: extractZone.state != "DONE"
+
+                            font {
+                                pixelSize: 20
+                                bold: extractButton.textBold
+                            }
+
+                            Behavior on opacity {
+                                NumberAnimation {
+                                    duration: 500
+                                }
+                            }
+                        }
+                    }
+
+                    Connections {
+                        target: extractor
+
+                        function onExtractingChanged() {
+                            if (extractor.extracting) {
+                                extractZone.beginProcessing();
+                            }
+                        }
+
+                        function onExtractProgressChanged() {
+                            if (extractZone.state !== "PROCESSING") return;
+
+                            progressBarAnimation.stop();
+                            progressBarAnimation.to = extractZoneContainer.width * extractor.extractProgress;
+                            progressBarAnimation.duration = Math.min(
+                                Math.max(120, Math.abs(progressBarAnimation.to - progressBarFill.width) * 3),
+                                800
+                            );
+                            progressBarAnimation.start();
+                        }
+
+                        function onExtractionFinished(success, summary) {
+                            if (extractZone.state !== "PROCESSING") return;
+
+                            if (!success) {
+                                progressBarAnimation.stop();
+                                extractZone.finishProcessing();
+                            } else if (progressBarFill.width >= progressBar.width) {
+                                extractZone.finishProcessing();
+                            }
+                        }
                     }
                 }
             }

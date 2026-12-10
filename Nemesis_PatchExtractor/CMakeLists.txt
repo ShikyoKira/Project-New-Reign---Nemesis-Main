@@ -54,6 +54,16 @@ qt_add_executable(${PROJECT_NAME}
     "src/main.cpp"
 )
 
+qt_add_shaders(${PROJECT_NAME} "PatchExtractorShaders"
+    PREFIX "/"
+    BASE "${NEMESIS_APP_DIR}"
+    FILES
+        "${NEMESIS_APP_DIR}/shaders/ProgressBarCorners.frag"
+        "${NEMESIS_APP_DIR}/shaders/ProgressBarCorners.vert"
+        "${NEMESIS_APP_DIR}/shaders/ProgressBarFill.frag"
+        "${NEMESIS_APP_DIR}/shaders/ProgressBarFill.vert"
+)
+
 qt_add_resources(${PROJECT_NAME} "PatchExtractorResources"
     PREFIX "/"
     FILES
