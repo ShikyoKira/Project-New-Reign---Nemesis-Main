@@ -8,157 +8,6 @@
 
 #include "Utilities/Algorithm.h"
 
-std::string nemesis::XmlSerializer::ToString(const nemesis::hkVector4& vec4, bool skip_last)
-{
-    if (skip_last)
-    {
-        std::array<std::string, 3> values{
-            ToString(vec4.GetX(), 6), ToString(vec4.GetY(), 6), ToString(vec4.GetZ(), 6)};
-        return "(" + StringJoin(" ", values) + ")";
-    }
-
-    std::array<std::string, 4> values{ToString(vec4.GetX(), 6),
-                                      ToString(vec4.GetY(), 6),
-                                      ToString(vec4.GetZ(), 6),
-                                      ToString(vec4.GetW(), 6)};
-    return "(" + StringJoin(" ", values) + ")";
-}
-
-std::string nemesis::XmlSerializer::ToString(const nemesis::hkQuaternion& quaternion)
-{
-    std::array<std::string, 4> values{ToString(quaternion.GetX(), 6),
-                                      ToString(quaternion.GetY(), 6),
-                                      ToString(quaternion.GetZ(), 6),
-                                      ToString(quaternion.GetR(), 6)};
-    return "(" + StringJoin(" ", values) + ")";
-}
-
-std::string nemesis::XmlSerializer::ToString(const nemesis::hkMatrix3& matrix3)
-{
-    return ToString(matrix3.GetCol0(), true) + ToString(matrix3.GetCol1(), true)
-           + ToString(matrix3.GetCol2(), true);
-}
-
-std::string nemesis::XmlSerializer::ToString(const nemesis::hkMatrix4& matrix4)
-{
-    return ToString(matrix4.GetCol0()) + ToString(matrix4.GetCol1()) + ToString(matrix4.GetCol2())
-           + ToString(matrix4.GetCol3());
-}
-
-std::string nemesis::XmlSerializer::ToString(const nemesis::hkTransform& transform)
-{
-    auto& rotation = transform.GetRotation();
-    return ToString(rotation.GetCol0(), true) + ToString(rotation.GetCol1(), true)
-           + ToString(rotation.GetCol2(), true) + ToString(transform.GetTranslation(), true);
-}
-
-std::string nemesis::XmlSerializer::EncodeXmlValue(const std::string& val)
-{
-    if (val == "\u2400") return "&#9216;";
-
-    bool needs_encode = false;
-
-    for (char ch : val)
-    {
-        if (ch == '&' || ch == '<' || ch == '>' || ch == '"' || ch == '\'' || static_cast<unsigned char>(ch) > 127)
-        {
-            needs_encode = true;
-            break;
-        }
-    }
-
-    if (!needs_encode) return val;
-
-    std::string out;
-    out.reserve(val.size() + 16);
-
-    for (char ch : val)
-    {
-        switch (ch)
-        {
-            case '&':
-                out.append("&amp;");
-                continue;
-            case '<':
-                out.append("&lt;");
-                continue;
-            case '>':
-                out.append("&gt;");
-                continue;
-            case '"':
-                out.append("&quot;");
-                continue;
-            case '\'':
-                out.append("&apos;");
-                continue;
-            default:
-                break;
-        }
-
-        if (static_cast<unsigned char>(ch) <= 127)
-        {
-            out.push_back(ch);
-            continue;
-        }
-
-        out.append("&#");
-        out.append(std::to_string(static_cast<int>(ch)));
-        out.push_back(';');
-    }
-
-    return out;
-}
-
-std::string nemesis::XmlSerializer::FormatId(unsigned int id)
-{
-    char digits[16];
-    auto [ptr, ec] = std::to_chars(digits, digits + sizeof(digits), id);
-    size_t len     = static_cast<size_t>(ptr - digits);
-
-    std::string out;
-    out.reserve(1 + (len < 4 ? 4 : len));
-    out.push_back('#');
-
-    if (len < 4)
-    {
-        out.append(4 - len, '0');
-    }
-
-    out.append(digits, len);
-    return out;
-}
-
-std::string nemesis::XmlSerializer::GetId(const nemesis::HavokObject* hkx_ptr)
-{
-    if (hkx_ptr == nullptr) return "null";
-
-    if (CustomIdResolver)
-    {
-        std::string custom_id = CustomIdResolver(hkx_ptr);
-
-        if (!custom_id.empty())
-        {
-            ObjectIdMap.emplace(hkx_ptr, custom_id);
-            return custom_id;
-        }
-    }
-
-    auto itr = ObjectIdMap.find(hkx_ptr);
-
-    if (itr != ObjectIdMap.end()) return itr->second;
-
-    auto pit = PendingIdIndexMap.find(hkx_ptr);
-
-    if (pit == PendingIdIndexMap.end())
-    {
-        size_t idx = PendingIdObjects.size();
-        PendingIdObjects.push_back(hkx_ptr);
-        pit = PendingIdIndexMap.emplace(hkx_ptr, idx).first;
-    }
-
-    return "\x01" + std::to_string(pit->second) + "\x01";
-}
-
 void nemesis::XmlSerializer::CaptureNode(const nemesis::HavokObject* hkx_ptr,
                                          const std::function<void()>& serialize_body)
 {
@@ -166,52 +15,52 @@ void nemesis::XmlSerializer::CaptureNode(const nemesis::HavokObject* hkx_ptr,
     node_buf.reserve(512);
     Vec<const nemesis::HavokObject*> children;
 
-    RunScopedContainer(
-        LocalQueue,
-        [hkx_ptr, &node_buf, &children, &serialize_body, this]()
-        {
-            {
-                std::string* old_output              = Output;
-                auto* old_children                   = CurrentChildren;
-                const auto* old_string_data          = CurrentStringData;
-                nemesis::OnScopeEnds restore(
-                    [old_output, old_children, old_string_data, this]()
-                    {
-                        Output            = old_output;
-                        CurrentChildren   = old_children;
-                        CurrentStringData = old_string_data;
-                    });
-                Output          = &node_buf;
-                CurrentChildren = &children;
+    RunScopedContainer(LocalQueue,
+                       [hkx_ptr, &node_buf, &children, &serialize_body, this]()
+                       {
+                           {
+                               std::string* old_output     = Output;
+                               auto* old_children          = CurrentChildren;
+                               const auto* old_string_data = CurrentStringData;
+                               nemesis::OnScopeEnds restore(
+                                   [old_output, old_children, old_string_data, this]()
+                                   {
+                                       Output            = old_output;
+                                       CurrentChildren   = old_children;
+                                       CurrentStringData = old_string_data;
+                                   });
+                               Output          = &node_buf;
+                               CurrentChildren = &children;
 
-                if (auto* bhv_graph = dynamic_cast<const nemesis::hkbBehaviorGraph*>(hkx_ptr))
-                {
-                    if (auto* data = bhv_graph->GetData())
-                    {
-                        CurrentStringData = data->GetStringData();
-                    }
-                }
-                else if (auto* bhv_graph_data = dynamic_cast<const nemesis::hkbBehaviorGraphData*>(hkx_ptr))
-                {
-                    CurrentStringData = bhv_graph_data->GetStringData();
-                }
+                               if (auto* bhv_graph = dynamic_cast<const nemesis::hkbBehaviorGraph*>(hkx_ptr))
+                               {
+                                   if (auto* data = bhv_graph->GetData())
+                                   {
+                                       CurrentStringData = data->GetStringData();
+                                   }
+                               }
+                               else if (auto* bhv_graph_data
+                                        = dynamic_cast<const nemesis::hkbBehaviorGraphData*>(hkx_ptr))
+                               {
+                                   CurrentStringData = bhv_graph_data->GetStringData();
+                               }
 
-                auto* cls_ptr = hkx_ptr->GetClass(ContentsVersion);
+                               auto* cls_ptr = hkx_ptr->GetClass(ContentsVersion);
 
-                OpenXmlTag("hkobject",
-                           std::array<Pair<std::string, std::string>, 3>{
-                               std::make_pair("name", GetId(hkx_ptr)),
-                               {"class", cls_ptr->GetName()},
-                               {"signature", NumberToHex(cls_ptr->GetSignature())}});
-                serialize_body();
-                CloseXmlTag("hkobject");
-                Output->push_back('\n');
+                               OpenXmlTag("hkobject",
+                                          std::array<Pair<std::string, std::string>, 3>{
+                                              std::make_pair("name", GetId(hkx_ptr)),
+                                              {"class", cls_ptr->GetName()},
+                                              {"signature", NumberToHex(cls_ptr->GetSignature())}});
+                               serialize_body();
+                               CloseXmlTag("hkobject");
+                               Output->push_back('\n');
 
-                CurrentChildren = old_children;
-                Output          = old_output;
-                RunLocalQueue();
-            }
-        });
+                               CurrentChildren = old_children;
+                               Output          = old_output;
+                               RunLocalQueue();
+                           }
+                       });
 
     CapturedNodeXml.emplace(hkx_ptr, std::move(node_buf));
     NodeChildren.emplace(hkx_ptr, std::move(children));
@@ -410,9 +259,176 @@ std::string nemesis::XmlSerializer::ResolvePlaceholders(const std::string& text)
     return out;
 }
 
+std::string nemesis::XmlSerializer::ToString(const nemesis::hkVector4& vec4, bool skip_last)
+{
+    if (skip_last)
+    {
+        std::array<std::string, 3> values{
+            ToString(vec4.GetX(), 6), ToString(vec4.GetY(), 6), ToString(vec4.GetZ(), 6)};
+        return "(" + StringJoin(" ", values) + ")";
+    }
+
+    std::array<std::string, 4> values{ToString(vec4.GetX(), 6),
+                                      ToString(vec4.GetY(), 6),
+                                      ToString(vec4.GetZ(), 6),
+                                      ToString(vec4.GetW(), 6)};
+    return "(" + StringJoin(" ", values) + ")";
+}
+
+std::string nemesis::XmlSerializer::ToString(const nemesis::hkQuaternion& quaternion)
+{
+    std::array<std::string, 4> values{ToString(quaternion.GetX(), 6),
+                                      ToString(quaternion.GetY(), 6),
+                                      ToString(quaternion.GetZ(), 6),
+                                      ToString(quaternion.GetR(), 6)};
+    return "(" + StringJoin(" ", values) + ")";
+}
+
+std::string nemesis::XmlSerializer::ToString(const nemesis::hkMatrix3& matrix3)
+{
+    return ToString(matrix3.GetCol0(), true) + ToString(matrix3.GetCol1(), true)
+           + ToString(matrix3.GetCol2(), true);
+}
+
+std::string nemesis::XmlSerializer::ToString(const nemesis::hkMatrix4& matrix4)
+{
+    return ToString(matrix4.GetCol0()) + ToString(matrix4.GetCol1()) + ToString(matrix4.GetCol2())
+           + ToString(matrix4.GetCol3());
+}
+
+std::string nemesis::XmlSerializer::ToString(const nemesis::hkTransform& transform)
+{
+    auto& rotation = transform.GetRotation();
+    return ToString(rotation.GetCol0(), true) + ToString(rotation.GetCol1(), true)
+           + ToString(rotation.GetCol2(), true) + ToString(transform.GetTranslation(), true);
+}
+
+std::string nemesis::XmlSerializer::EncodeXmlValue(const std::string& val)
+{
+    if (val == "\u2400") return "&#9216;";
+
+    bool needs_encode = false;
+
+    for (char ch : val)
+    {
+        if (ch == '&' || ch == '<' || ch == '>' || ch == '"' || ch == '\'' || static_cast<unsigned char>(ch) > 127)
+        {
+            needs_encode = true;
+            break;
+        }
+    }
+
+    if (!needs_encode) return val;
+
+    std::string out;
+    out.reserve(val.size() + 16);
+
+    for (char ch : val)
+    {
+        switch (ch)
+        {
+            case '&':
+                out.append("&amp;");
+                continue;
+            case '<':
+                out.append("&lt;");
+                continue;
+            case '>':
+                out.append("&gt;");
+                continue;
+            case '"':
+                out.append("&quot;");
+                continue;
+            case '\'':
+                out.append("&apos;");
+                continue;
+            default:
+                break;
+        }
+
+        if (static_cast<unsigned char>(ch) <= 127)
+        {
+            out.push_back(ch);
+            continue;
+        }
+
+        out.append("&#");
+        out.append(std::to_string(static_cast<int>(ch)));
+        out.push_back(';');
+    }
+
+    return out;
+}
+
+std::string nemesis::XmlSerializer::FormatId(unsigned int id)
+{
+    char digits[16];
+    auto [ptr, ec] = std::to_chars(digits, digits + sizeof(digits), id);
+    size_t len     = static_cast<size_t>(ptr - digits);
+
+    std::string out;
+    out.reserve(1 + (len < 4 ? 4 : len));
+    out.push_back('#');
+
+    if (len < 4)
+    {
+        out.append(4 - len, '0');
+    }
+
+    out.append(digits, len);
+    return out;
+}
+
+std::string nemesis::XmlSerializer::GetId(const nemesis::HavokObject* hkx_ptr)
+{
+    if (hkx_ptr == nullptr) return "null";
+
+    if (CustomIdResolver)
+    {
+        std::string custom_id = CustomIdResolver(hkx_ptr);
+
+        if (!custom_id.empty())
+        {
+            ObjectIdMap.emplace(hkx_ptr, custom_id);
+            return custom_id;
+        }
+    }
+
+    auto itr = ObjectIdMap.find(hkx_ptr);
+
+    if (itr != ObjectIdMap.end()) return itr->second;
+
+    auto pit = PendingIdIndexMap.find(hkx_ptr);
+
+    if (pit == PendingIdIndexMap.end())
+    {
+        size_t idx = PendingIdObjects.size();
+        PendingIdObjects.push_back(hkx_ptr);
+        pit = PendingIdIndexMap.emplace(hkx_ptr, idx).first;
+    }
+
+    return "\x01" + std::to_string(pit->second) + "\x01";
+}
+
 void nemesis::XmlSerializer::WriteXmlDeclaration()
 {
     Output->append("<?xml version=\"1.0\" encoding=\"ascii\"?>\n");
+}
+
+void nemesis::XmlSerializer::OpenXmlTag(const std::string& name)
+{
+    Output->append(Indent++, '\t');
+    Output->push_back('<');
+    Output->append(name);
+    Output->append(">\n");
+}
+
+void nemesis::XmlSerializer::CloseXmlTag(const std::string& name)
+{
+    Output->append(--Indent, '\t');
+    Output->append("</");
+    Output->append(name);
+    Output->append(">\n");
 }
 
 void nemesis::XmlSerializer::WriteHkxParam(const std::string& name, const std::string& val, bool encode_xml)
@@ -456,22 +472,6 @@ void nemesis::XmlSerializer::WriteXmlElement(const std::string& name, const std:
     Output->append(name);
     Output->push_back('>');
     Output->append(EncodeXmlValue(val));
-    Output->append("</");
-    Output->append(name);
-    Output->append(">\n");
-}
-
-void nemesis::XmlSerializer::OpenXmlTag(const std::string& name)
-{
-    Output->append(Indent++, '\t');
-    Output->push_back('<');
-    Output->append(name);
-    Output->append(">\n");
-}
-
-void nemesis::XmlSerializer::CloseXmlTag(const std::string& name)
-{
-    Output->append(--Indent, '\t');
     Output->append("</");
     Output->append(name);
     Output->append(">\n");

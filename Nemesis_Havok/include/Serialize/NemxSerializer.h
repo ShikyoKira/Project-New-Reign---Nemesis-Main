@@ -28,6 +28,7 @@ namespace nemesis
                             const UMap<std::string, size_t>& counts,
                             std::string_view prefix,
                             const char* type_label);
+        void WriteMultilineFloats(const std::string& name, std::initializer_list<float> values);
 
     public:
         using nemesis::XmlSerializer::Serialize;
@@ -44,5 +45,13 @@ namespace nemesis
         void WriteValue(const std::string& name, const nemesis::hkAttributeId& attr_id) override;
         void WriteValue(const std::string& name, const nemesis::hkVariableId& var_id) override;
         void WriteValue(const std::string& name, const nemesis::hkCharacterPropertyId& prop_id) override;
+
+        void WriteValue(const std::string& name, const nemesis::hkVector4& vec4) override;
+        void WriteValue(const std::string& name, const nemesis::hkVector8& vec8) override;
+        void WriteValue(const std::string& name, const nemesis::hkQuaternion& quaternion) override;
+        void WriteValue(const std::string& name, const nemesis::hkQsTransform& qs_transform) override;
+        void WriteValue(const std::string& name, const nemesis::hkTransform& transform) override;
+        void WriteValue(const std::string& name, const nemesis::hkMatrix3& matrix3) override;
+        void WriteValue(const std::string& name, const nemesis::hkMatrix4& matrix4) override;
     };
 }

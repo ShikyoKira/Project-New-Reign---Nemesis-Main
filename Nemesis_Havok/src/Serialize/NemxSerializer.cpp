@@ -172,3 +172,141 @@ void nemesis::NemxSerializer::WriteValue(const std::string& name,
                    "$@PropertyID[",
                    "Character property");
 }
+
+void nemesis::NemxSerializer::WriteMultilineFloats(const std::string& name,
+                                                   std::initializer_list<float> values)
+{
+    OpenXmlTag("hkparam", std::array<Pair<std::string, std::string>, 1>{std::make_pair("name", name)});
+
+    for (float val : values)
+    {
+        WriteHkxParam("", ToString(val, 6), false);
+    }
+
+    CloseXmlTag("hkparam");
+}
+
+void nemesis::NemxSerializer::WriteValue(const std::string& name, const nemesis::hkVector4& vec4)
+{
+    if (name.empty())
+    {
+        XmlSerializer::WriteValue(name, vec4);
+        return;
+    }
+
+    WriteMultilineFloats(name, {vec4.GetX(), vec4.GetY(), vec4.GetZ(), vec4.GetW()});
+}
+
+void nemesis::NemxSerializer::WriteValue(const std::string& name, const nemesis::hkVector8& vec8)
+{
+    if (name.empty())
+    {
+        XmlSerializer::WriteValue(name, vec8);
+        return;
+    }
+
+    const auto& lin = vec8.GetLin();
+    const auto& ang = vec8.GetAng();
+    WriteMultilineFloats(
+        name, {lin.GetX(), lin.GetY(), lin.GetZ(), lin.GetW(), ang.GetX(), ang.GetY(), ang.GetZ(), ang.GetW()});
+}
+
+void nemesis::NemxSerializer::WriteValue(const std::string& name, const nemesis::hkQuaternion& quaternion)
+{
+    if (name.empty())
+    {
+        XmlSerializer::WriteValue(name, quaternion);
+        return;
+    }
+
+    WriteMultilineFloats(name, {quaternion.GetX(), quaternion.GetY(), quaternion.GetZ(), quaternion.GetR()});
+}
+
+void nemesis::NemxSerializer::WriteValue(const std::string& name, const nemesis::hkQsTransform& qs_transform)
+{
+    if (name.empty())
+    {
+        XmlSerializer::WriteValue(name, qs_transform);
+        return;
+    }
+
+    const auto& t = qs_transform.GetTranslation();
+    const auto& r = qs_transform.GetRotation();
+    const auto& s = qs_transform.GetScale();
+    WriteMultilineFloats(
+        name, {t.GetX(), t.GetY(), t.GetZ(), r.GetX(), r.GetY(), r.GetZ(), r.GetR(), s.GetX(), s.GetY(), s.GetZ()});
+}
+
+void nemesis::NemxSerializer::WriteValue(const std::string& name, const nemesis::hkTransform& transform)
+{
+    if (name.empty())
+    {
+        XmlSerializer::WriteValue(name, transform);
+        return;
+    }
+
+    const auto& rot = transform.GetRotation();
+    const auto& c0  = rot.GetCol0();
+    const auto& c1  = rot.GetCol1();
+    const auto& c2  = rot.GetCol2();
+    const auto& t   = transform.GetTranslation();
+    WriteMultilineFloats(name,
+                         {c0.GetX(),
+                          c0.GetY(),
+                          c0.GetZ(),
+                          c1.GetX(),
+                          c1.GetY(),
+                          c1.GetZ(),
+                          c2.GetX(),
+                          c2.GetY(),
+                          c2.GetZ(),
+                          t.GetX(),
+                          t.GetY(),
+                          t.GetZ()});
+}
+
+void nemesis::NemxSerializer::WriteValue(const std::string& name, const nemesis::hkMatrix3& matrix3)
+{
+    if (name.empty())
+    {
+        XmlSerializer::WriteValue(name, matrix3);
+        return;
+    }
+
+    const auto& c0 = matrix3.GetCol0();
+    const auto& c1 = matrix3.GetCol1();
+    const auto& c2 = matrix3.GetCol2();
+    WriteMultilineFloats(
+        name, {c0.GetX(), c0.GetY(), c0.GetZ(), c1.GetX(), c1.GetY(), c1.GetZ(), c2.GetX(), c2.GetY(), c2.GetZ()});
+}
+
+void nemesis::NemxSerializer::WriteValue(const std::string& name, const nemesis::hkMatrix4& matrix4)
+{
+    if (name.empty())
+    {
+        XmlSerializer::WriteValue(name, matrix4);
+        return;
+    }
+
+    const auto& c0 = matrix4.GetCol0();
+    const auto& c1 = matrix4.GetCol1();
+    const auto& c2 = matrix4.GetCol2();
+    const auto& c3 = matrix4.GetCol3();
+    WriteMultilineFloats(name,
+                         {c0.GetX(),
+                          c0.GetY(),
+                          c0.GetZ(),
+                          c0.GetW(),
+                          c1.GetX(),
+                          c1.GetY(),
+                          c1.GetZ(),
+                          c1.GetW(),
+                          c2.GetX(),
+                          c2.GetY(),
+                          c2.GetZ(),
+                          c2.GetW(),
+                          c3.GetX(),
+                          c3.GetY(),
+                          c3.GetZ(),
+                          c3.GetW()});
+}

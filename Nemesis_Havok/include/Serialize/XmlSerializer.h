@@ -36,6 +36,11 @@ namespace nemesis
         Vec<const nemesis::HavokObject*> PendingIdObjects;
         UMap<const nemesis::HavokObject*, size_t> PendingIdIndexMap;
 
+    protected:
+        const nemesis::hkbBehaviorGraphStringData* CurrentStringData = nullptr;
+        bool EmitSerializeIgnored                                    = true;
+        std::function<std::string(const nemesis::HavokObject*)> CustomIdResolver;
+
         std::string ResolvePlaceholders(const std::string& text) const;
         void CaptureNode(const nemesis::HavokObject* hkx_ptr, const std::function<void()>& serialize_body);
         void FinalizeHkxcmdOrderAndIds(const nemesis::hkRootLevelContainer& root);
@@ -73,8 +78,11 @@ namespace nemesis
         static std::string ToString(T val, size_t precision)
         {
             char buf[64];
-            auto [ptr, ec] = std::to_chars(
-                buf, buf + sizeof(buf), static_cast<double>(val), std::chars_format::fixed, static_cast<int>(precision));
+            auto [ptr, ec] = std::to_chars(buf,
+                                           buf + sizeof(buf),
+                                           static_cast<double>(val),
+                                           std::chars_format::fixed,
+                                           static_cast<int>(precision));
 
             if (ec == std::errc{})
             {
@@ -92,12 +100,55 @@ namespace nemesis
         static std::string ToString(const nemesis::hkMatrix4& matrix4);
         static std::string ToString(const nemesis::hkTransform& transform);
 
+        static void StringReplace(std::string& _ch, const std::string& oldvalue, const std::string& newvalue)
+        {
+            if (oldvalue.empty()) return;
+
+            size_t position = _ch.find(oldvalue);
+
+            while (position != NOT_FOUND)
+            {
+                _ch.replace(position, oldvalue.length(), newvalue);
+                position = _ch.find(oldvalue, position + newvalue.length());
+            }
+        }
+
         static std::string EncodeXmlValue(const std::string& val);
         static std::string FormatId(unsigned int id);
 
         std::string GetId(const nemesis::HavokObject* hkx_ptr);
 
         void WriteXmlDeclaration();
+
+        void OpenXmlTag(const std::string& name);
+
+        template <size_t N>
+        void OpenXmlTag(const std::string& name, std::array<Pair<std::string, std::string>, N> xml_attributes)
+        {
+            if constexpr (N == 0)
+            {
+                OpenXmlTag(name);
+                return;
+            }
+
+            Output->append(Indent++, '\t');
+            Output->push_back('<');
+            Output->append(name);
+
+            for (const Pair<std::string, std::string>& xml_attr : xml_attributes)
+            {
+                Output->push_back(' ');
+                Output->append(xml_attr.first);
+                Output->append("=\"");
+                Output->append(xml_attr.second);
+                Output->push_back('"');
+            }
+
+            Output->append(">\n");
+        }
+
+        void CloseXmlTag(const std::string& name);
+        void WriteHkxParam(const std::string& name, const std::string& val, bool encode_xml = true);
 
         void WriteSerializeIgnoredXml(const std::string& name);
         void WriteXmlElement(const std::string& name);
@@ -161,53 +212,8 @@ namespace nemesis
             Output->append(">\n");
         }
 
-        void OpenXmlTag(const std::string& name);
-
-        template <size_t N>
-        void OpenXmlTag(const std::string& name, std::array<Pair<std::string, std::string>, N> xml_attributes)
-        {
-            if constexpr (N == 0)
-            {
-                OpenXmlTag(name);
-                return;
-            }
-
-            Output->append(Indent++, '\t');
-            Output->push_back('<');
-            Output->append(name);
-
-            for (const Pair<std::string, std::string>& xml_attr : xml_attributes)
-            {
-                Output->push_back(' ');
-                Output->append(xml_attr.first);
-                Output->append("=\"");
-                Output->append(xml_attr.second);
-                Output->push_back('"');
-            }
-
-            Output->append(">\n");
-        }
-
-        void CloseXmlTag(const std::string& name);
-
         void RunNodeQueue();
         void RunLocalQueue();
-
-        template <typename T>
-        void WriteArrayObject(const std::string& name, const T& array)
-        {
-            std::array<Pair<std::string, std::string>, 2> xml_attrs{
-                std::make_pair("name", name), std::make_pair("numelements", std::to_string(array.GetSize()))};
-
-            OpenXmlTag("hkparam", xml_attrs);
-
-            if (array.GetSize() > 0)
-            {
-                array.SerializeTo(*this);
-            }
-
-            CloseXmlTag("hkparam");
-        }
 
         template <typename Container, typename Func>
         static void RunScopedContainer(UPtr<Container>& container, Func func)
@@ -235,17 +241,20 @@ namespace nemesis
             return new_cont;
         }
 
-        static void StringReplace(std::string& _ch, const std::string& oldvalue, const std::string& newvalue)
+        template <typename T>
+        void WriteArrayObject(const std::string& name, const T& array)
         {
-            if (oldvalue.empty()) return;
+            std::array<Pair<std::string, std::string>, 2> xml_attrs{
+                std::make_pair("name", name), std::make_pair("numelements", std::to_string(array.GetSize()))};
 
-            size_t position = _ch.find(oldvalue);
+            OpenXmlTag("hkparam", xml_attrs);
 
-            while (position != NOT_FOUND)
+            if (array.GetSize() > 0)
             {
-                _ch.replace(position, oldvalue.length(), newvalue);
-                position = _ch.find(oldvalue, position + newvalue.length());
+                array.SerializeTo(*this);
             }
+
+            CloseXmlTag("hkparam");
         }
 
         template <typename T>
@@ -313,13 +322,6 @@ namespace nemesis
 
             WriteHkxParam(name, str);
         }
-
-    protected:
-        const nemesis::hkbBehaviorGraphStringData* CurrentStringData = nullptr;
-        bool EmitSerializeIgnored                                    = true;
-        std::function<std::string(const nemesis::HavokObject*)> CustomIdResolver;
-
-        void WriteHkxParam(const std::string& name, const std::string& val, bool encode_xml = true);
 
     public:
         XmlSerializer(nemesis::HavokVersion version);
