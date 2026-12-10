@@ -161,9 +161,66 @@ void nemesis::NLine::MatchAndUpdate(const nemesis::NLine& nline)
     }
 }
 
+namespace
+{
+    bool IsStrictSignedInt(std::string_view sv)
+    {
+        if (sv.empty()) return false;
+
+        size_t i = (sv[0] == '-') ? 1 : 0;
+
+        if (i == sv.size()) return false;
+
+        for (; i < sv.size(); ++i)
+        {
+            if (sv[i] < '0' || sv[i] > '9') return false;
+        }
+
+        return true;
+    }
+
+    bool IsSymbolicIdMacro(std::string_view sv)
+    {
+        if (sv.size() < 6 || sv.substr(0, 2) != "$@" || sv.substr(sv.size() - 2) != "]$") return false;
+
+        size_t lb = sv.find('[');
+
+        if (lb == std::string_view::npos || lb < 4) return false;
+
+        std::string_view kind = sv.substr(2, lb - 2);
+        return kind == "EventID" || kind == "VariableID" || kind == "AttributeID" || kind == "PropertyID"
+               || kind == "CharacterPropertyID";
+    }
+
+    bool IsMacroEquivalentLine(std::string_view a, std::string_view b)
+    {
+        size_t min_len = std::min(a.size(), b.size());
+        size_t prefix  = 0;
+
+        while (prefix < min_len && a[prefix] == b[prefix])
+        {
+            ++prefix;
+        }
+
+        size_t suffix = 0;
+
+        while (suffix < (min_len - prefix) && a[a.size() - 1 - suffix] == b[b.size() - 1 - suffix])
+        {
+            ++suffix;
+        }
+
+        std::string_view mid_a = a.substr(prefix, a.size() - prefix - suffix);
+        std::string_view mid_b = b.substr(prefix, b.size() - prefix - suffix);
+
+        return (IsStrictSignedInt(mid_a) && IsSymbolicIdMacro(mid_b))
+               || (IsSymbolicIdMacro(mid_a) && IsStrictSignedInt(mid_b));
+    }
+}
+
 void nemesis::NLine::MatchAndUpdate(const std::string& mod_code, const nemesis::NLine& nline)
 {
-    if (!nline.Value || *Value != *nline.Value)
+    if (!nline.Value
+        || (*Value != *nline.Value && !IsMacroEquivalentLine(Value->ToString(), nline.Value->ToString())))
     {
         throw nemesis::NObjectException(
             "Mod update line to line to does not match (Mod: " + mod_code
