@@ -253,6 +253,7 @@ namespace nemesis
         nemesis::hkPackfile Deserialize() override;
         void Deserialize(nemesis::hkPackfileSection& section_data) override;
         void Deserialize(nemesis::hkRootLevelContainer& root) override;
+        void ReadFileHeader(nemesis::hkPackfileHeader& header) override;
 
         std::streampos GetCurrentPosition() const override;
         void GoToPosition(std::streampos address) override;

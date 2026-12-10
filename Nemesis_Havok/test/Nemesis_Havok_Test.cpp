@@ -1275,6 +1275,9 @@ namespace
                   != std::string::npos);
 
             auto pf_from_xml = LoadFromXml(xml_out);
+            CHECK(pf_from_xml.GetHeader().GetFileVersion() == nemesis::GetFileVersion(ver));
+            CHECK(pf_from_xml.GetHeader().GetContentsVersionString() == nemesis::GetStringVersion(ver));
+
             nemesis::PackfileSerializer bin_ser(nemesis::PlatformType::AMD64, ver);
             bin_ser.Serialize(pf_from_xml);
             std::string bin_data = bin_ser.RawData();

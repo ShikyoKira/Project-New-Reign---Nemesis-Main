@@ -721,6 +721,11 @@ nemesis::hkPackfile nemesis::XmlDeserializer::Deserialize()
     return packfile;
 }
 
+void nemesis::XmlDeserializer::ReadFileHeader(nemesis::hkPackfileHeader& header)
+{
+    header.Reset(nemesis::PlatformType::WIN32, ContentsVersion);
+}
+
 void nemesis::XmlDeserializer::Deserialize(nemesis::hkPackfileSection& section_data)
 {
     nemesis::hkDataSection* data_section = dynamic_cast<nemesis::hkDataSection*>(&section_data);
