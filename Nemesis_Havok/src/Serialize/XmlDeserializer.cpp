@@ -700,9 +700,12 @@ nemesis::hkPackfile nemesis::XmlDeserializer::Deserialize()
         auto& open_ele = OpenXmlTag("hkpackfile", {"classversion", "contentsversion", "toplevelobject"});
         nemesis::OnScopeEnds on_ends([this]() { CurrentElement = nullptr; });
 
-        if (open_ele.Attributes["classversion"] != "8")
+        const std::string& cls_ver = open_ele.Attributes["classversion"];
+
+        if (cls_ver != "5" && cls_ver != "6" && cls_ver != "7" && cls_ver != "8" && cls_ver != "9"
+            && cls_ver != "10" && cls_ver != "11")
         {
-            throw std::runtime_error("Unsupported class version: only version 8 is supported");
+            throw std::runtime_error("Unsupported class version: " + cls_ver);
         }
 
         ContentsVersionString = open_ele.Attributes["contentsversion"];

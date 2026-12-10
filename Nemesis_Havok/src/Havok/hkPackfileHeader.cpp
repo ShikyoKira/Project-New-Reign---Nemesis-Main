@@ -17,7 +17,7 @@ void nemesis::hkPackfileHeader::Reset(nemesis::PlatformType platform, nemesis::H
     m_magic[0]                       = 0x57E0E057;
     m_magic[1]                       = 0x10C0C010;
     m_userTag                        = 0;
-    m_fileVersion                    = 8;
+    m_fileVersion                    = nemesis::GetFileVersion(version);
 
     switch (platform)
     {
@@ -44,7 +44,7 @@ void nemesis::hkPackfileHeader::Reset(nemesis::PlatformType platform, nemesis::H
     m_contentsVersion                = nemesis::GetStringVersion(version);
     m_flags                          = 0;
     m_maxPredicate                   = 65535;
-    m_predicateArraySizePlusPadding  = 65535;
+    m_predicateArraySizePlusPadding  = version > nemesis::HavokVersion::HK_2013_1_0 ? 16 : 65535;
     m_unknown40                      = 0;
     m_unknown42                      = 0;
     m_unknown44                      = 0;
@@ -99,17 +99,17 @@ int nemesis::hkPackfileHeader::GetSectionCount() const noexcept
 
 int nemesis::hkPackfileHeader::GetContentsSectionIndex() const noexcept
 {
-    return m_contentsSectionOffset;
+    return m_contentsSectionIndex;
 }
 
 int nemesis::hkPackfileHeader::GetContentsSectionOffset() const noexcept
 {
-    return m_contentsClassNameSectionIndex;
+    return m_contentsSectionOffset;
 }
 
 int nemesis::hkPackfileHeader::GetContentsClassNameSectionIndex() const noexcept
 {
-    return m_contentsClassNameSectionOffset;
+    return m_contentsClassNameSectionIndex;
 }
 
 int nemesis::hkPackfileHeader::GetContentsClassNameSectionOffset() const noexcept
@@ -203,7 +203,7 @@ void nemesis::hkPackfileHeader::DeserializeFrom(nemesis::Deserializer& deseriali
     deserializer.AssertValue<unsigned int>(m_magic[1], {0x10C0C010});
 
     deserializer.ReadValue("", m_userTag);
-    deserializer.AssertValue<int>(m_fileVersion, {0x08});
+    deserializer.AssertValue<int>(m_fileVersion, {5, 6, 7, 8, 9, 10, 11});
 
     deserializer.AssertValue<unsigned char>(m_layoutRules[0], {0x04, 0x08});
     deserializer.AssertValue<unsigned char>(m_layoutRules[1], {0x00, 0x01});

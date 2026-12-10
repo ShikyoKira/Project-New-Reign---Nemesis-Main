@@ -165,9 +165,11 @@ void nemesis::HkxCharacter::ScheduleCompileFileAs(const std::filesystem::path& f
 
 void nemesis::HkxCharacter::CompileTo(DeqNstr& lines, nemesis::CompileState& state) const
 {
+    const auto out_ver = NemesisInfo::OutputVersion();
     lines.emplace_back(R"(<?xml version="1.0" encoding="ascii"?>)", 1);
-    lines.emplace_back(R"(<hkpackfile classversion="8" contentsversion="hk_2010.2.0-r1" toplevelobject=")"
-                           + RootNode->GetNodeId() + R"(">)",
+    lines.emplace_back(R"(<hkpackfile classversion=")" + std::to_string(nemesis::GetFileVersion(out_ver))
+                           + R"(" contentsversion=")" + nemesis::GetStringVersion(out_ver)
+                           + R"(" toplevelobject=")" + RootNode->GetNodeId() + R"(">)",
                        2);
     lines.emplace_back("", 3);
     lines.emplace_back(R"(	<hksection name="__data__">)", 4);
@@ -272,9 +274,11 @@ void nemesis::HkxCharacter::CompileTo(DeqNstr& lines, nemesis::CompileState& sta
 
 void nemesis::HkxCharacter::SerializeTo(DeqNstr& lines) const
 {
+    const auto out_ver = NemesisInfo::OutputVersion();
     lines.emplace_back(R"(<?xml version="1.0" encoding="ascii"?>)", 1);
-    lines.emplace_back(R"(<hkpackfile classversion="8" contentsversion="hk_2010.2.0-r1" toplevelobject=")"
-                           + RootNode->GetNodeId() + R"(">)",
+    lines.emplace_back(R"(<hkpackfile classversion=")" + std::to_string(nemesis::GetFileVersion(out_ver))
+                           + R"(" contentsversion=")" + nemesis::GetStringVersion(out_ver)
+                           + R"(" toplevelobject=")" + RootNode->GetNodeId() + R"(">)",
                        2);
     lines.emplace_back("", 3);
     lines.emplace_back(R"(	<hksection name="__data__">)", 4);

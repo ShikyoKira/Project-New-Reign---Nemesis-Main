@@ -1215,6 +1215,78 @@ namespace
         CHECK(ThrowsRuntimeError([&oob_xml]() { LoadFromXml(oob_xml); }));
         CHECK(ThrowsRuntimeError([&oob_xml]() { LoadFromNemx(oob_xml); }));
     }
+
+    void TestHavokVersionHeaders()
+    {
+        // All non-LEGACY HavokVersion enum values must round-trip through GetStringVersion / GetEnumVersion
+        const nemesis::HavokVersion all_versions[] = {
+            nemesis::HavokVersion::HK_660,
+            nemesis::HavokVersion::HK_700,
+            nemesis::HavokVersion::HK_710,
+            nemesis::HavokVersion::HK_2010_1_0,
+            nemesis::HavokVersion::HK_2010_2_0,
+            nemesis::HavokVersion::HK_2011_1_0,
+            nemesis::HavokVersion::HK_2011_2_0,
+            nemesis::HavokVersion::HK_2011_3_0,
+            nemesis::HavokVersion::HK_2011_3_1,
+            nemesis::HavokVersion::HK_2012_1_0,
+            nemesis::HavokVersion::HK_2012_2_0,
+            nemesis::HavokVersion::HK_2012_2_1,
+            nemesis::HavokVersion::HK_2013_1_0,
+            nemesis::HavokVersion::HK_2013_1_1,
+            nemesis::HavokVersion::HK_2013_2_0,
+            nemesis::HavokVersion::HK_2013_2_5,
+            nemesis::HavokVersion::HK_2013_3_0,
+            nemesis::HavokVersion::HK_2014_1_0,
+        };
+
+        for (nemesis::HavokVersion ver : all_versions)
+        {
+            std::string ver_str = nemesis::GetStringVersion(ver);
+            CHECK(nemesis::GetEnumVersion(ver_str) == ver);
+            CHECK(nemesis::GetFileVersion(ver) >= 7);
+        }
+
+        CHECK(nemesis::GetFileVersion(nemesis::HavokVersion::HK_660) == 7);
+        CHECK(nemesis::GetFileVersion(nemesis::HavokVersion::HK_2010_2_0) == 8);
+        CHECK(nemesis::GetFileVersion(nemesis::HavokVersion::HK_2012_2_0) == 9);
+        CHECK(nemesis::GetFileVersion(nemesis::HavokVersion::HK_2014_1_0) == 11);
+
+        // Verify hkPackfileHeader getters are not shifted
+        nemesis::hkPackfileHeader hdr(nemesis::PlatformType::AMD64, nemesis::HavokVersion::HK_2014_1_0);
+        CHECK(hdr.GetFileVersion() == 11);
+        CHECK(hdr.GetContentsSectionIndex() == 2);
+        CHECK(hdr.GetContentsSectionOffset() == 0);
+        CHECK(hdr.GetContentsClassNameSectionIndex() == 0);
+        CHECK(hdr.GetContentsClassNameSectionOffset() == 0x4B);
+        CHECK(hdr.GetPredicateArraySizePlusPadding() == 16);
+
+        // XML + binary round-trip on non-HK_2010_2_0 versions (classversion 9 and 11)
+        auto pf = LoadFromXml(kBaseBehaviorXml);
+
+        for (nemesis::HavokVersion ver : {nemesis::HavokVersion::HK_2012_2_0, nemesis::HavokVersion::HK_2014_1_0})
+        {
+            nemesis::XmlSerializer xml_ser(ver);
+            xml_ser.Serialize(pf);
+            std::string xml_out = xml_ser.RawData();
+            CHECK(xml_out.find("classversion=\"" + std::to_string(nemesis::GetFileVersion(ver)) + "\"")
+                  != std::string::npos);
+            CHECK(xml_out.find("contentsversion=\"" + nemesis::GetStringVersion(ver) + "\"")
+                  != std::string::npos);
+
+            auto pf_from_xml = LoadFromXml(xml_out);
+            nemesis::PackfileSerializer bin_ser(nemesis::PlatformType::AMD64, ver);
+            bin_ser.Serialize(pf_from_xml);
+            std::string bin_data = bin_ser.RawData();
+
+            Vec<unsigned char> bytes(bin_data.begin(), bin_data.end());
+            nemesis::PackfileDeserializer bin_deser;
+            bin_deser.LoadData(bytes);
+            auto pf_from_bin = bin_deser.Deserialize();
+            CHECK(pf_from_bin.GetHeader().GetFileVersion() == nemesis::GetFileVersion(ver));
+            CHECK(pf_from_bin.GetHeader().GetContentsVersionString() == nemesis::GetStringVersion(ver));
+        }
+    }
 }
 
 int main()
@@ -1230,6 +1302,7 @@ int main()
         TestDeltaSerializerShiftedIndices();
         TestBehaviorGraphCycleValidation();
         TestOmittedRootVariableIndexWithEmptyTable();
+        TestHavokVersionHeaders();
     }
     catch (const std::exception& ex)
     {

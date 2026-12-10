@@ -70,38 +70,37 @@ bool nemesis::HkxNode::IsNodeHeader(std::string_view line) noexcept
 
 bool nemesis::HkxNode::ClassHasVecf(const std::string& class_name)
 {
-    static USet<std::string> coordinate_class_list
-        = {"hkbPoseMatchingGenerator",
-           "hkbCharacterData",
-           "hkbFootIkDriverInfo",
-           "hkbHandIkDriverInfo",
-           "hkbMirroredSkeletonInfo",
-           "BSComputeAddBoneAnimModifier",
-           "BSDecomposeVectorModifier",
-           "BSDirectAtModifier",
-           "BSDistTriggerModifier",
-           "BSLookAtModifier",
-           "BSPassByTargetTriggerModifier",
-           "BSTweenerModifier",
-           "hkbCombineTransformsModifier",
-           "hkbComputeDirectionModifier",
-           "hkbComputeRotationFromAxisAngleModifier",
-           "hkbComputeRotationToTargetModifier",
-           "hkbDampingModifier",
-           "hkbEvaluateHandleModifier",
-           "hkbFootIkControlsModifier",
-           "hkbFootIkModifier",
-           "hkbGetUpModifier",
-           "hkbGetWorldFromModelModifier",
-           "hkbHandIkControlsModifier",
-           "hkbKeyframeBonesModifier",
-           "hkbLookAtModifier",
-           "hkbMoveCharacterModifier",
-           "hkbProxyModifier",
-           "hkbRotateCharacterModifier",
-           "hkbSenseHandleModifier",
-           "hkbTransformVectorModifier",
-           "hkbTwistModifier"};
+    static USet<std::string> coordinate_class_list = {"hkbPoseMatchingGenerator",
+                                                      "hkbCharacterData",
+                                                      "hkbFootIkDriverInfo",
+                                                      "hkbHandIkDriverInfo",
+                                                      "hkbMirroredSkeletonInfo",
+                                                      "BSComputeAddBoneAnimModifier",
+                                                      "BSDecomposeVectorModifier",
+                                                      "BSDirectAtModifier",
+                                                      "BSDistTriggerModifier",
+                                                      "BSLookAtModifier",
+                                                      "BSPassByTargetTriggerModifier",
+                                                      "BSTweenerModifier",
+                                                      "hkbCombineTransformsModifier",
+                                                      "hkbComputeDirectionModifier",
+                                                      "hkbComputeRotationFromAxisAngleModifier",
+                                                      "hkbComputeRotationToTargetModifier",
+                                                      "hkbDampingModifier",
+                                                      "hkbEvaluateHandleModifier",
+                                                      "hkbFootIkControlsModifier",
+                                                      "hkbFootIkModifier",
+                                                      "hkbGetUpModifier",
+                                                      "hkbGetWorldFromModelModifier",
+                                                      "hkbHandIkControlsModifier",
+                                                      "hkbKeyframeBonesModifier",
+                                                      "hkbLookAtModifier",
+                                                      "hkbMoveCharacterModifier",
+                                                      "hkbProxyModifier",
+                                                      "hkbRotateCharacterModifier",
+                                                      "hkbSenseHandleModifier",
+                                                      "hkbTransformVectorModifier",
+                                                      "hkbTwistModifier"};
     return coordinate_class_list.find(class_name) != coordinate_class_list.end();
 }
 
@@ -335,11 +334,11 @@ void nemesis::HkxNode::CompileTo(DeqNstr& lines, nemesis::CompileState& state) c
 
     if (ClassName != "hkbClipGenerator" || !HkxDocument) return;
 
-    auto& target           = HkxDocument->GetTargetPath();
-    auto& alter_anim_repo  = state.GetAlterAnimRepository();
-    const bool supports_aa = !alter_anim_repo.GetPrefixList().empty()
-                             && alter_anim_repo.IsSupportedBehavior(target);
-    auto proj              = state.GetExAnimationRepository().GetProjectByBehavior(target);
+    auto& target          = HkxDocument->GetTargetPath();
+    auto& alter_anim_repo = state.GetAlterAnimRepository();
+    const bool supports_aa
+        = !alter_anim_repo.GetPrefixList().empty() && alter_anim_repo.IsSupportedBehavior(target);
+    auto proj = state.GetExAnimationRepository().GetProjectByBehavior(target);
 
     if (!supports_aa && !proj) return;
 
@@ -688,10 +687,9 @@ void nemesis::HkxNode::Deserialize(nemesis::HkxNode& hkx_node,
 
     auto add_line = [col_ptr, &stream, &manager](const nemesis::LineStream::Token& token)
     {
-        Vec<UPtr<nemesis::NObject>> objects
-            = token.Type != nemesis::LineStream::TokenType::MOD_OPEN
-                  ? nemesis::NObject::ParseHkxObjects(stream, manager)
-                  : nemesis::NObject::ParseHkxModObjects(stream, manager);
+        Vec<UPtr<nemesis::NObject>> objects = token.Type != nemesis::LineStream::TokenType::MOD_OPEN
+                                                  ? nemesis::NObject::ParseHkxObjects(stream, manager)
+                                                  : nemesis::NObject::ParseHkxModObjects(stream, manager);
 
         for (auto& object : objects)
         {

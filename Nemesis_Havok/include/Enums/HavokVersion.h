@@ -31,4 +31,5 @@ namespace nemesis
 
 	nemesis::HavokVersion GetEnumVersion(const std::string& version_str);
     std::string GetStringVersion(nemesis::HavokVersion version);
+    int GetFileVersion(nemesis::HavokVersion version);
 }
