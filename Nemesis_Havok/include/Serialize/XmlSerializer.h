@@ -20,6 +20,9 @@ namespace nemesis
         unsigned int IdCounter = 50;
         UMap<const nemesis::HavokObject*, std::string> ObjectIdMap;
         USet<const nemesis::HavokObject*> VisitedObjects;
+        UMap<const nemesis::HavokObject*, std::string> CapturedNodeXml;
+        UMap<const nemesis::HavokObject*, Vec<const nemesis::HavokObject*>> NodeChildren;
+        Vec<const nemesis::HavokObject*>* CurrentChildren = nullptr;
 
         nemesis::hkPackfileHeader Header;
 
@@ -28,14 +31,14 @@ namespace nemesis
         std::string XmlBuffer;
         std::string* Output = &XmlBuffer;
 
-        std::function<std::string(const nemesis::HavokObject*)> CustomIdResolver;
         Vec<Pair<const nemesis::HavokObject*, std::string>>* NodeXmlCapture = nullptr;
 
         Vec<const nemesis::HavokObject*> PendingIdObjects;
         UMap<const nemesis::HavokObject*, size_t> PendingIdIndexMap;
 
         std::string ResolvePlaceholders(const std::string& text) const;
-        void FinalizePostOrderIds(const nemesis::hkRootLevelContainer& root);
+        void CaptureNode(const nemesis::HavokObject* hkx_ptr, const std::function<void()>& serialize_body);
+        void FinalizeHkxcmdOrderAndIds(const nemesis::hkRootLevelContainer& root);
 
         template <typename Container>
         static std::string StringJoin(const std::string& separator, const Container& items)
@@ -313,6 +316,8 @@ namespace nemesis
 
     protected:
         const nemesis::hkbBehaviorGraphStringData* CurrentStringData = nullptr;
+        bool EmitSerializeIgnored                                    = true;
+        std::function<std::string(const nemesis::HavokObject*)> CustomIdResolver;
 
         void WriteHkxParam(const std::string& name, const std::string& val, bool encode_xml = true);
 

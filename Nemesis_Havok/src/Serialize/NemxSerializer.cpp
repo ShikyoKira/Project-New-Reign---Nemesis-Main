@@ -21,6 +21,7 @@ nemesis::NemxSerializer::NemxSerializer(nemesis::HavokVersion version, bool emit
     : XmlSerializer(version)
     , EmitMacros(emit_macros)
 {
+    EmitSerializeIgnored = false;
 }
 
 void nemesis::NemxSerializer::SetEmitMacros(bool emit_macros) noexcept

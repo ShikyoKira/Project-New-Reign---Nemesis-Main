@@ -712,10 +712,12 @@ namespace
         xml_ser.Serialize(pf_mod);
         CHECK(xml_ser.RawData().find("$@") == std::string::npos);
 
-        // NemxSerializer defaults to macros for id >= 0 and keeps -1 as -1
+        // NemxSerializer defaults to macros for id >= 0, keeps -1 as -1,
+        // omits SERIALIZE_IGNORED comments, and calculates hkxcmd-matching node IDs
         nemesis::NemxSerializer nemx_ser(nemesis::HavokVersion::HK_2010_2_0);
         nemx_ser.Serialize(pf_events);
         std::string nemx_out = nemx_ser.RawData();
+        CHECK(nemx_out.find("SERIALIZE_IGNORED") == std::string::npos);
         CHECK(nemx_out.find("<hkparam name=\"variableIndex\">$@VariableID[iState]$</hkparam>")
               != std::string::npos);
         CHECK(nemx_out.find("<hkparam name=\"variableIndex\">$@PropertyID[bAllowTwist]$</hkparam>")

@@ -159,29 +159,209 @@ std::string nemesis::XmlSerializer::GetId(const nemesis::HavokObject* hkx_ptr)
     return "\x01" + std::to_string(pit->second) + "\x01";
 }
 
-void nemesis::XmlSerializer::FinalizePostOrderIds(const nemesis::hkRootLevelContainer& root)
+void nemesis::XmlSerializer::CaptureNode(const nemesis::HavokObject* hkx_ptr,
+                                         const std::function<void()>& serialize_body)
 {
-    // Assign root first (matching hkxcmd's toplevelobject), then remaining nodes in post-order (NodeQueue order)
-    if (ObjectIdMap.find(&root) == ObjectIdMap.end())
-    {
-        ObjectIdMap.emplace(&root, FormatId(IdCounter++));
-    }
+    std::string node_buf;
+    node_buf.reserve(512);
+    Vec<const nemesis::HavokObject*> children;
 
-    NodeQueue.for_each(
-        [this](const nemesis::HavokObject* obj_ptr, std::function<void()>)
+    RunScopedContainer(
+        LocalQueue,
+        [hkx_ptr, &node_buf, &children, &serialize_body, this]()
         {
-            if (obj_ptr && ObjectIdMap.find(obj_ptr) == ObjectIdMap.end())
             {
-                ObjectIdMap.emplace(obj_ptr, FormatId(IdCounter++));
+                std::string* old_output              = Output;
+                auto* old_children                   = CurrentChildren;
+                const auto* old_string_data          = CurrentStringData;
+                nemesis::OnScopeEnds restore(
+                    [old_output, old_children, old_string_data, this]()
+                    {
+                        Output            = old_output;
+                        CurrentChildren   = old_children;
+                        CurrentStringData = old_string_data;
+                    });
+                Output          = &node_buf;
+                CurrentChildren = &children;
+
+                if (auto* bhv_graph = dynamic_cast<const nemesis::hkbBehaviorGraph*>(hkx_ptr))
+                {
+                    if (auto* data = bhv_graph->GetData())
+                    {
+                        CurrentStringData = data->GetStringData();
+                    }
+                }
+                else if (auto* bhv_graph_data = dynamic_cast<const nemesis::hkbBehaviorGraphData*>(hkx_ptr))
+                {
+                    CurrentStringData = bhv_graph_data->GetStringData();
+                }
+
+                auto* cls_ptr = hkx_ptr->GetClass(ContentsVersion);
+
+                OpenXmlTag("hkobject",
+                           std::array<Pair<std::string, std::string>, 3>{
+                               std::make_pair("name", GetId(hkx_ptr)),
+                               {"class", cls_ptr->GetName()},
+                               {"signature", NumberToHex(cls_ptr->GetSignature())}});
+                serialize_body();
+                CloseXmlTag("hkobject");
+                Output->push_back('\n');
+
+                CurrentChildren = old_children;
+                Output          = old_output;
+                RunLocalQueue();
             }
         });
 
+    CapturedNodeXml.emplace(hkx_ptr, std::move(node_buf));
+    NodeChildren.emplace(hkx_ptr, std::move(children));
+}
+
+void nemesis::XmlSerializer::FinalizeHkxcmdOrderAndIds(const nemesis::hkRootLevelContainer& root)
+{
+    // Compute total incoming pointer reference counts across all reachable objects
+    UMap<const nemesis::HavokObject*, size_t> rem_ref;
+    rem_ref.reserve(NodeChildren.size());
+
+    for (auto& [parent, children] : NodeChildren)
+    {
+        for (const nemesis::HavokObject* child : children)
+        {
+            if (CapturedNodeXml.find(child) != CapturedNodeXml.end())
+            {
+                ++rem_ref[child];
+            }
+        }
+
+        std::reverse(children.begin(), children.end());
+    }
+
+    auto assign_id = [this](const nemesis::HavokObject* obj)
+    {
+        if (obj && ObjectIdMap.find(obj) == ObjectIdMap.end())
+        {
+            ObjectIdMap.emplace(obj, FormatId(IdCounter++));
+        }
+    };
+
+    // Root is always assigned the first ID (matching hkxcmd's toplevelobject)
+    assign_id(&root);
+
+    USet<const nemesis::HavokObject*> visited;
+    visited.reserve(CapturedNodeXml.size());
+    visited.insert(&root);
+
+    Vec<const nemesis::HavokObject*> emit_order;
+    emit_order.reserve(CapturedNodeXml.size());
+
+    std::function<void(const nemesis::HavokObject*, bool)> visit
+        = [&](const nemesis::HavokObject* u, bool shared)
+    {
+        visited.insert(u);
+        auto ch_it = NodeChildren.find(u);
+
+        if (!shared)
+        {
+            if (ch_it != NodeChildren.end())
+            {
+                for (const nemesis::HavokObject* c : ch_it->second)
+                {
+                    auto rit = rem_ref.find(c);
+
+                    if (rit == rem_ref.end()) continue;
+
+                    --rit->second;
+
+                    if (visited.find(c) == visited.end() && rit->second == 0)
+                    {
+                        visit(c, false);
+                    }
+                }
+            }
+
+            assign_id(u);
+
+            if (ch_it != NodeChildren.end())
+            {
+                for (const nemesis::HavokObject* c : ch_it->second)
+                {
+                    if (CapturedNodeXml.find(c) != CapturedNodeXml.end() && visited.find(c) == visited.end())
+                    {
+                        visit(c, true);
+                    }
+                }
+            }
+
+            emit_order.push_back(u);
+        }
+        else
+        {
+            assign_id(u);
+
+            if (ch_it != NodeChildren.end())
+            {
+                for (const nemesis::HavokObject* c : ch_it->second)
+                {
+                    if (CapturedNodeXml.find(c) != CapturedNodeXml.end() && visited.find(c) == visited.end())
+                    {
+                        visit(c, true);
+                    }
+                }
+            }
+
+            emit_order.push_back(u);
+        }
+    };
+
+    auto root_ch_it = NodeChildren.find(&root);
+
+    if (root_ch_it != NodeChildren.end())
+    {
+        for (const nemesis::HavokObject* c : root_ch_it->second)
+        {
+            auto rit = rem_ref.find(c);
+
+            if (rit == rem_ref.end()) continue;
+
+            --rit->second;
+
+            if (visited.find(c) == visited.end() && rit->second == 0)
+            {
+                visit(c, false);
+            }
+        }
+
+        for (const nemesis::HavokObject* c : root_ch_it->second)
+        {
+            if (CapturedNodeXml.find(c) != CapturedNodeXml.end() && visited.find(c) == visited.end())
+            {
+                visit(c, true);
+            }
+        }
+    }
+
+    emit_order.push_back(&root);
+
+    // Ensure any remaining pending objects get IDs
     for (const nemesis::HavokObject* obj_ptr : PendingIdObjects)
     {
-        if (obj_ptr && ObjectIdMap.find(obj_ptr) == ObjectIdMap.end())
+        assign_id(obj_ptr);
+    }
+
+    for (const nemesis::HavokObject* u : emit_order)
+    {
+        auto xml_it = CapturedNodeXml.find(u);
+
+        if (xml_it == CapturedNodeXml.end()) continue;
+
+        std::string resolved = ResolvePlaceholders(xml_it->second);
+
+        if (NodeXmlCapture)
         {
-            ObjectIdMap.emplace(obj_ptr, FormatId(IdCounter++));
+            NodeXmlCapture->emplace_back(u, resolved);
         }
+
+        XmlBuffer.append(resolved);
     }
 }
 
@@ -253,6 +433,8 @@ void nemesis::XmlSerializer::WriteHkxParam(const std::string& name, const std::s
 
 void nemesis::XmlSerializer::WriteSerializeIgnoredXml(const std::string& name)
 {
+    if (!EmitSerializeIgnored) return;
+
     Output->append(Indent, '\t');
     Output->append("<!-- ");
     Output->append(name);
@@ -331,6 +513,9 @@ void nemesis::XmlSerializer::Serialize(const nemesis::hkPackfile& packfile)
     CurrentStringData = nullptr;
     ObjectIdMap.clear();
     VisitedObjects.clear();
+    CapturedNodeXml.clear();
+    NodeChildren.clear();
+    CurrentChildren = nullptr;
     PendingIdObjects.clear();
     PendingIdIndexMap.clear();
     LocalQueue->clear();
@@ -383,39 +568,8 @@ void nemesis::XmlSerializer::Serialize(const nemesis::hkPackfileSection& section
 void nemesis::XmlSerializer::Serialize(const nemesis::hkRootLevelContainer& root)
 {
     VisitedObjects.insert(&root);
-    std::string node_buf;
-    node_buf.reserve(512);
-    auto* old_output = Output;
-    Output           = &node_buf;
-    auto* cls_ptr    = root.GetClass(ContentsVersion);
-
-    OpenXmlTag(
-        "hkobject",
-        std::array<Pair<std::string, std::string>, 3>{std::make_pair("name", GetId(&root)),
-                                                      {"class", cls_ptr->GetName()},
-                                                      {"signature", NumberToHex(cls_ptr->GetSignature())}});
-    root.SerializeTo(*this);
-    CloseXmlTag("hkobject");
-    Output->push_back('\n');
-
-    RunLocalQueue();
-
-    NodeQueue.emplace_back(&root,
-                           [str = std::move(node_buf), &root, this]
-                           {
-                               std::string resolved = ResolvePlaceholders(str);
-
-                               if (NodeXmlCapture)
-                               {
-                                   NodeXmlCapture->emplace_back(&root, resolved);
-                               }
-
-                               XmlBuffer.append(resolved);
-                           });
-    FinalizePostOrderIds(root);
-    RunNodeQueue();
-
-    Output = old_output;
+    CaptureNode(&root, [&root, this]() { root.SerializeTo(*this); });
+    FinalizeHkxcmdOrderAndIds(root);
 }
 
 Vec<Pair<const nemesis::HavokObject*, std::string>> nemesis::XmlSerializer::SerializeToNodeMap(
@@ -747,62 +901,17 @@ void nemesis::XmlSerializer::WriteObject(const std::string& name, const nemesis:
     auto& hkx_obj = ref_obj.GetReference();
     WriteHkxParam(name, GetId(&hkx_obj), false);
 
-    LocalQueue->emplace_front(
+    if (CurrentChildren)
+    {
+        CurrentChildren->push_back(&hkx_obj);
+    }
+
+    LocalQueue->emplace_back(
         [&ref_obj, &hkx_obj, this]()
         {
             if (!VisitedObjects.insert(&hkx_obj).second) return;
 
-            std::string node_buf;
-            node_buf.reserve(512);
-            RunScopedContainer(LocalQueue,
-                               [&ref_obj, &node_buf, this]()
-                               {
-                                   {
-                                       std::string* old_output = Output;
-                                       nemesis::OnScopeEnds restore([old_output, this]() { Output = old_output; });
-                                       Output = &node_buf;
-
-                                       auto& hkx_obj = ref_obj.GetReference();
-
-                                       if (auto* bhv_graph
-                                           = dynamic_cast<const nemesis::hkbBehaviorGraph*>(&hkx_obj))
-                                       {
-                                           if (auto* data = bhv_graph->GetData())
-                                           {
-                                               CurrentStringData = data->GetStringData();
-                                           }
-                                       }
-                                       else if (auto* bhv_graph_data
-                                                = dynamic_cast<const nemesis::hkbBehaviorGraphData*>(&hkx_obj))
-                                       {
-                                           CurrentStringData = bhv_graph_data->GetStringData();
-                                       }
-
-                                       auto* cls_ptr = hkx_obj.GetClass(ContentsVersion);
-
-                                       OpenXmlTag("hkobject",
-                                                  std::array<Pair<std::string, std::string>, 3>{
-                                                      std::make_pair("name", GetId(&hkx_obj)),
-                                                      {"class", cls_ptr->GetName()},
-                                                      {"signature", NumberToHex(cls_ptr->GetSignature())}});
-                                       ref_obj.SerializeTo(*this);
-                                       CloseXmlTag("hkobject");
-                                       Output->push_back('\n');
-                                   }
-                                   RunLocalQueue();
-                               });
-            NodeQueue.emplace_back(&hkx_obj,
-                                   [str = std::move(node_buf), &hkx_obj, this]
-                                   {
-                                       std::string resolved = ResolvePlaceholders(str);
-
-                                       if (NodeXmlCapture)
-                                       {
-                                           NodeXmlCapture->emplace_back(&hkx_obj, resolved);
-                                       }
-
-                                       XmlBuffer.append(resolved);
-                                   });
+            CaptureNode(&hkx_obj, [&ref_obj, this]() { ref_obj.SerializeTo(*this); });
         });
 }
 
@@ -835,60 +944,17 @@ void nemesis::XmlSerializer::WriteObject(const std::string& name,
     auto* hkx_ptr = *ptr_obj_ptr;
     WriteHkxParam(name, GetId(hkx_ptr), false);
 
-    LocalQueue->emplace_front(
+    if (CurrentChildren)
+    {
+        CurrentChildren->push_back(hkx_ptr);
+    }
+
+    LocalQueue->emplace_back(
         [hkx_ptr, this]()
         {
             if (!VisitedObjects.insert(hkx_ptr).second) return;
 
-            std::string node_buf;
-            node_buf.reserve(512);
-            RunScopedContainer(LocalQueue,
-                               [hkx_ptr, &node_buf, this]()
-                               {
-                                   {
-                                       std::string* old_output = Output;
-                                       nemesis::OnScopeEnds restore([old_output, this]() { Output = old_output; });
-                                       Output = &node_buf;
-
-                                       if (auto* bhv_graph
-                                           = dynamic_cast<const nemesis::hkbBehaviorGraph*>(hkx_ptr))
-                                       {
-                                           if (auto* data = bhv_graph->GetData())
-                                           {
-                                               CurrentStringData = data->GetStringData();
-                                           }
-                                       }
-                                       else if (auto* bhv_graph_data
-                                                = dynamic_cast<const nemesis::hkbBehaviorGraphData*>(hkx_ptr))
-                                       {
-                                           CurrentStringData = bhv_graph_data->GetStringData();
-                                       }
-
-                                       auto* cls_ptr = hkx_ptr->GetClass(ContentsVersion);
-
-                                       OpenXmlTag("hkobject",
-                                                  std::array<Pair<std::string, std::string>, 3>{
-                                                      std::make_pair("name", GetId(hkx_ptr)),
-                                                      {"class", cls_ptr->GetName()},
-                                                      {"signature", NumberToHex(cls_ptr->GetSignature())}});
-                                       hkx_ptr->SerializeTo(*this);
-                                       CloseXmlTag("hkobject");
-                                       Output->push_back('\n');
-                                   }
-                                   RunLocalQueue();
-                               });
-            NodeQueue.emplace_back(hkx_ptr,
-                                   [str = std::move(node_buf), hkx_ptr, this]
-                                   {
-                                       std::string resolved = ResolvePlaceholders(str);
-
-                                       if (NodeXmlCapture)
-                                       {
-                                           NodeXmlCapture->emplace_back(hkx_ptr, resolved);
-                                       }
-
-                                       XmlBuffer.append(resolved);
-                                   });
+            CaptureNode(hkx_ptr, [hkx_ptr, this]() { hkx_ptr->SerializeTo(*this); });
         });
 }
 
