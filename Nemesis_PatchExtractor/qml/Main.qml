@@ -1264,41 +1264,18 @@ Window {
                                 z: 3
                             }
 
-                            Rectangle {
+                            ShaderEffect {
                                 id: progressLoading
 
-                                anchors.horizontalCenter: parent
-
-                                height: innerProgressBlock.height
-                                width: innerProgressBlock.fadeLength * innerProgressBlock.width
-
-                                x: ((innerProgressBlock.timing * (1 + innerProgressBlock.fadeLength)) - innerProgressBlock.fadeLength) * innerProgressBlock.width
+                                anchors.fill: parent
                                 z: 2
 
-                                gradient: Gradient {
-                                    orientation: Gradient.Horizontal
-
-                                    GradientStop {
-                                        position: 0.0
-                                        color: "transparent"
-                                    }
-                                    GradientStop {
-                                        position: 1.0
-                                        color: innerProgressBlock.solidColor
-                                    }
-                                }
-                            }
-
-                            ShaderEffect {
-                                anchors.fill: parent
-
-                                z: 3
-
-                                property color cornerColor: progressBarOverlay.color
+                                property color solidColor: innerProgressBlock.solidColor
                                 property real radius: innerProgressBlock.radius
                                 property real itemWidth: width
                                 property real itemHeight: height
-                                property real backgroundOpacity: windowBackground.opacity
+                                property real timing: innerProgressBlock.timing
+                                property real fadeLength: innerProgressBlock.fadeLength
 
                                 fragmentShader: "qrc:/shaders/ProgressBarCorners.frag.qsb"
                                 vertexShader: "qrc:/shaders/ProgressBarCorners.vert.qsb"
