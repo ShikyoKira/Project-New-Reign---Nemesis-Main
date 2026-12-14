@@ -330,6 +330,7 @@ int main(int argc, char* argv[])
         std::mutex step_mtx;
 
         if (cache_future.valid()) cache_future.get();
+
         auto check_sum = context.Compile(mods,
                                          [&progress_meter, &cur_step, &step_mtx](int step, int max)
                                          {
