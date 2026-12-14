@@ -26,7 +26,15 @@ std::string nemesis::AttributeIdStatement::GetValue(nemesis::CompileState& state
 
     if (state.TryGetAttributeID(component, out)) return "$@AttributeID[" + component + "]$";
 
-    throw nemesis::StatementException("Invalid Value: Attribute id not found (Name: " + component
-                                      + ", Line: " + std::to_string(LineNum)
-                                      + ", File: " + nemesis::to_utf8_string(FilePath) + ") ");
+    std::string err = "Invalid Value: Attribute id not found (Name: " + component
+                      + ", Line: " + std::to_string(LineNum)
+                      + ", File: " + nemesis::to_utf8_string(FilePath) + ") ";
+
+    if (state.ShouldDeferMissingIdErrors())
+    {
+        state.AddDeferredIdError(err);
+        return "$@AttributeID[" + component + "]$";
+    }
+
+    throw nemesis::StatementException(err);
 }

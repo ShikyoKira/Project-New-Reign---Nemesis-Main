@@ -1023,6 +1023,41 @@ void nemesis::CompileState::AddCheckSum(const std::filesystem::path& target_path
     Manager.AddCheckSum(target_path, checksum);
 }
 
+void nemesis::CompileState::SetDeferMissingIdErrors(bool defer) noexcept
+{
+    DeferMissingIdErrors = defer;
+}
+
+bool nemesis::CompileState::ShouldDeferMissingIdErrors() const noexcept
+{
+    return DeferMissingIdErrors && !CurrentNodeId.empty();
+}
+
+void nemesis::CompileState::SetCurrentNodeId(const std::string& node_id)
+{
+    CurrentNodeId = node_id;
+}
+
+const std::string& nemesis::CompileState::GetCurrentNodeId() const noexcept
+{
+    return CurrentNodeId;
+}
+
+void nemesis::CompileState::AddDeferredIdError(const std::string& error_message)
+{
+    DeferredIdErrors.emplace_back(CurrentNodeId, error_message);
+}
+
+const Vec<Pair<std::string, std::string>>& nemesis::CompileState::GetDeferredIdErrors() const noexcept
+{
+    return DeferredIdErrors;
+}
+
+void nemesis::CompileState::ClearDeferredIdErrors() noexcept
+{
+    DeferredIdErrors.clear();
+}
+
 UPtr<nemesis::CompileState> nemesis::CompileState::Clone()
 {
     UPtr<nemesis::CompileState> state = std::make_unique<nemesis::CompileState>(Manager);

@@ -5,11 +5,199 @@
 #include "Core/CompilationManager.h"
 #include "Core/CompileState.h"
 #include "Core/IfObject.h"
+#include "Core/Statement/Statement.h"
 
 #include "Logger.h"
 #include "NemesisInfo.h"
 
+#include "Utilities/OnScopeEnds.h"
 #include "Utilities/StringExtension.h"
+
+namespace
+{
+    struct CompiledObjectBlock
+    {
+        std::string Id;
+        size_t StartLine = 0;
+        size_t EndLine   = 0;
+        VecStr Refs;
+    };
+
+    bool IsNodeRefChar(unsigned char c) noexcept
+    {
+        return std::isalnum(c) != 0 || c == '_' || c == '$' || c == '~' || c == '-';
+    }
+
+    void ScanObjectLine(std::string_view line, int& depth, VecStr& refs)
+    {
+        size_t i = 0;
+
+        while (i < line.size())
+        {
+            if (line.substr(i, 4) == "<!--")
+            {
+                size_t end_comment = line.find("-->", i + 4);
+
+                if (end_comment == std::string_view::npos) break;
+
+                i = end_comment + 3;
+                continue;
+            }
+
+            if (line[i] == '<')
+            {
+                if (line.substr(i, 9) == "<hkobject"
+                    && (i + 9 == line.size() || line[i + 9] == '>' || line[i + 9] == ' '
+                        || line[i + 9] == '\t'))
+                {
+                    ++depth;
+                    i += 9;
+                    continue;
+                }
+
+                if (line.substr(i, 11) == "</hkobject>")
+                {
+                    --depth;
+                    i += 11;
+                    continue;
+                }
+            }
+            else if (line[i] == '#')
+            {
+                size_t start = i++;
+
+                while (i < line.size() && IsNodeRefChar(static_cast<unsigned char>(line[i])))
+                {
+                    ++i;
+                }
+
+                if (i - start > 1)
+                {
+                    refs.emplace_back(line.substr(start, i - start));
+                }
+
+                continue;
+            }
+
+            ++i;
+        }
+    }
+
+    void ValidateAndPruneDeferredIdErrors(DeqNstr& lines,
+                                          const std::string& root_id,
+                                          nemesis::CompileState& state)
+    {
+        const auto& deferred = state.GetDeferredIdErrors();
+
+        if (deferred.empty()) return;
+
+        Vec<CompiledObjectBlock> blocks;
+        UMap<std::string, size_t> id_to_block;
+
+        bool in_object = false;
+        int depth      = 0;
+        CompiledObjectBlock current;
+
+        for (size_t idx = 0; idx < lines.size(); ++idx)
+        {
+            std::string_view sv = lines[idx].ToString();
+
+            if (!in_object)
+            {
+                std::string_view node_id;
+                std::string_view class_name;
+
+                if (!nemesis::HkxNode::TryParseNodeHeader(sv, node_id, class_name)) continue;
+
+                in_object         = true;
+                depth             = 1;
+                current           = CompiledObjectBlock{};
+                current.Id        = std::string(node_id);
+                current.StartLine = idx;
+                current.EndLine   = idx;
+
+                if (sv.find("</hkobject>") == NOT_FOUND) continue;
+
+                --depth;
+
+                if (depth > 0) continue;
+
+                id_to_block[current.Id] = blocks.size();
+                blocks.emplace_back(std::move(current));
+                in_object = false;
+                continue;
+            }
+
+            ScanObjectLine(sv, depth, current.Refs);
+
+            if (depth <= 0)
+            {
+                current.EndLine         = idx;
+                id_to_block[current.Id] = blocks.size();
+                blocks.emplace_back(std::move(current));
+                in_object = false;
+            }
+        }
+
+        if (id_to_block.find(root_id) == id_to_block.end())
+        {
+            throw nemesis::StatementException(deferred.front().second);
+        }
+
+        USet<std::string> reachable;
+        Deq<std::string> queue;
+        reachable.insert(root_id);
+        queue.push_back(root_id);
+
+        while (!queue.empty())
+        {
+            std::string cur = std::move(queue.front());
+            queue.pop_front();
+
+            auto it = id_to_block.find(cur);
+
+            if (it == id_to_block.end()) continue;
+
+            for (const auto& ref : blocks[it->second].Refs)
+            {
+                if (id_to_block.find(ref) == id_to_block.end() || !reachable.insert(ref).second) continue;
+
+                queue.push_back(ref);
+            }
+        }
+
+        for (const auto& [node_id, error_msg] : deferred)
+        {
+            if (reachable.find(node_id) == reachable.end()) continue;
+
+            throw nemesis::StatementException(error_msg);
+        }
+
+        Vec<bool> keep(lines.size(), true);
+
+        for (const auto& block : blocks)
+        {
+            if (reachable.find(block.Id) != reachable.end()) continue;
+
+            for (size_t i = block.StartLine; i <= block.EndLine && i < keep.size(); ++i)
+            {
+                keep[i] = false;
+            }
+        }
+
+        DeqNstr filtered;
+
+        for (size_t i = 0; i < lines.size(); ++i)
+        {
+            if (!keep[i]) continue;
+
+            filtered.emplace_back(std::move(lines[i]));
+        }
+
+        lines = std::move(filtered);
+        state.ClearDeferredIdErrors();
+    }
+}
 
 UPtr<nemesis::CollectionObject> nemesis::HkxBehavior::ParseDataNodes(nemesis::LineStream& stream,
                                                                      nemesis::SemanticManager& manager,
@@ -514,6 +702,10 @@ void nemesis::HkxBehavior::CompileTo(DeqNstr& lines, nemesis::CompileState& stat
         std::scoped_lock<std::mutex> lock(NodeMutex);
         DataNodes->CompileTo(lines, state);
 
+        state.ClearDeferredIdErrors();
+        state.SetDeferMissingIdErrors(true);
+        nemesis::OnScopeEnds restore_defer([&state]() { state.SetDeferMissingIdErrors(false); });
+
         for (auto& node : NewNodes)
         {
             node.second->CompileTo(lines, state);
@@ -539,6 +731,8 @@ void nemesis::HkxBehavior::CompileTo(DeqNstr& lines, nemesis::CompileState& stat
     {
         lines.emplace_back(std::move(line));
     }
+
+    ValidateAndPruneDeferredIdErrors(lines, RootNode->GetNodeId(), state);
 
     lines.emplace_back("	</hksection>", lines.size() + 1);
     lines.emplace_back("", lines.size() + 1);

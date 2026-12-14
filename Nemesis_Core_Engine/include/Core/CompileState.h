@@ -72,6 +72,10 @@ namespace nemesis
 
         int StateRunningID = -1852516352;
 
+        bool DeferMissingIdErrors = false;
+        std::string CurrentNodeId;
+        Vec<Pair<std::string, std::string>> DeferredIdErrors;
+
         mutable std::mutex AnimationOrderMapMutex;
         mutable std::mutex SubTemplateRequestsMutex;
 
@@ -231,6 +235,14 @@ namespace nemesis
         void ClearAllStatementValueCache();
 
         void AddCheckSum(const std::filesystem::path& target_path, const std::string& checksum);
+
+        void SetDeferMissingIdErrors(bool defer) noexcept;
+        bool ShouldDeferMissingIdErrors() const noexcept;
+        void SetCurrentNodeId(const std::string& node_id);
+        const std::string& GetCurrentNodeId() const noexcept;
+        void AddDeferredIdError(const std::string& error_message);
+        const Vec<Pair<std::string, std::string>>& GetDeferredIdErrors() const noexcept;
+        void ClearDeferredIdErrors() noexcept;
 
         UPtr<nemesis::CompileState> Clone();
     };

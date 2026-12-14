@@ -26,7 +26,15 @@ std::string nemesis::VariableIdStatement::GetValue(nemesis::CompileState& state)
 
     if (state.TryGetVariableID(component, out)) return "$@VariableID[" + component + "]$";
 
-    throw nemesis::StatementException("Invalid Value: Variable id not found (Name: " + component
-                                      + ", Line: " + std::to_string(LineNum)
-                                      + ", File: " + nemesis::to_utf8_string(FilePath) + ") ");
+    std::string err = "Invalid Value: Variable id not found (Name: " + component
+                      + ", Line: " + std::to_string(LineNum)
+                      + ", File: " + nemesis::to_utf8_string(FilePath) + ") ";
+
+    if (state.ShouldDeferMissingIdErrors())
+    {
+        state.AddDeferredIdError(err);
+        return "$@VariableID[" + component + "]$";
+    }
+
+    throw nemesis::StatementException(err);
 }

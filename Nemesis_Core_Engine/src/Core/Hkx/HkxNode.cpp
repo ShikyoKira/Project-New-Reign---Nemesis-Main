@@ -324,6 +324,10 @@ bool nemesis::HkxNode::TryInjectVariableNames(DeqNstr& lines,
 
 void nemesis::HkxNode::CompileTo(DeqNstr& lines, nemesis::CompileState& state) const
 {
+    std::string prev_node_id = state.GetCurrentNodeId();
+    state.SetCurrentNodeId(NodeId);
+    nemesis::OnScopeEnds restore_node_id([&state, &prev_node_id]() { state.SetCurrentNodeId(prev_node_id); });
+
     size_t size = lines.size();
     Data->CompileTo(lines, state);
 
