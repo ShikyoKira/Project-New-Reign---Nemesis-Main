@@ -62,6 +62,7 @@ namespace nemesis
         UMap<std::string, std::string> PropertyNameMap;
         UMap<std::string, std::string> StateMap;
         UMap<std::string, size_t> AnimationOrderMap;
+        VecStr AnimationOrderList;
 
         UMap<std::string, int*> CounterMap;
 
@@ -213,6 +214,7 @@ namespace nemesis
         bool TryGetAnimationOrder(const std::string& name, size_t& value) const;
         size_t GetAnimationOrder(const std::filesystem::path& char_path, const std::string& anim_path) const;
         size_t AddAnimationToOrder(const std::string& name);
+        VecStr GetAnimationOrderList() const;
 
         const std::string& GetStateID(const std::string& unique_key);
 

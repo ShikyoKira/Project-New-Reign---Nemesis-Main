@@ -48,4 +48,7 @@ void GetFileLines(const std::filesystem::path& filename, VecNwstr& functionlines
 void GetFileLines(const std::filesystem::path& filename, VecStr& functionlines, bool emptylast = true);
 void GetFileLines(const std::filesystem::path& filename, VecWstr& functionlines, bool emptylast = true);
 
-bool WriteFileIfChanged(const std::filesystem::path& filepath, const char* data, size_t size);
+bool WriteFileIfChanged(const std::filesystem::path& filepath,
+                        const char* data,
+                        size_t size,
+                        uint64_t crc32 = 0);

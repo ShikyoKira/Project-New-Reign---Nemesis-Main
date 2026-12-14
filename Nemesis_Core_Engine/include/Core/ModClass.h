@@ -21,8 +21,10 @@ namespace nemesis
     private:
         nemesis::ModInfo Info;
         std::regex ModRgx;
+        bool LazyHkx = false;
 
         Vec<UPtr<nemesis::ModPatch<nemesis::HkxNode>>> NodeList;
+        Vec<std::filesystem::path> PendingHkxPatchPaths;
         Vec<UPtr<nemesis::ModPatch<nemesis::AnimationSetDataState>>> StateList;
         Vec<UPtr<nemesis::ModPatch<nemesis::AnimationDataProject::Headers>>> AnimDataHeaderList;
         Vec<UPtr<nemesis::ModPatch<nemesis::AnimationDataClipData>>> ClipDataList;
@@ -46,13 +48,16 @@ namespace nemesis
                                               nemesis::ThreadPool& threadpool);
 
     public:
-        ModClass(const std::filesystem::path& ini_file, nemesis::ThreadPool& threadpool);
+        ModClass(const std::filesystem::path& ini_file,
+                 nemesis::ThreadPool& threadpool,
+                 bool lazy_hkx = false);
 
         void FinalizeInitialization();
 
         const std::string& GetCode() const noexcept;
         const nemesis::ModInfo& GetModInfo() const;
         Vec<const nemesis::ModPatch<nemesis::HkxNode>*> GetNodeList() const;
+        const Vec<std::filesystem::path>& GetPendingHkxPatchPaths() const noexcept;
         Vec<const nemesis::ModPatch<nemesis::AnimationSetDataState>*> GetStateList() const;
         Vec<const nemesis::ModPatch<nemesis::AnimationDataProject::Headers>*> GetAnimDataHeaderList() const;
         Vec<const nemesis::ModPatch<nemesis::AnimationDataClipData>*> GetClipDataList() const;

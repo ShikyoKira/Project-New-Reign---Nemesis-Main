@@ -15,6 +15,7 @@ namespace nemesis
 {
     struct HkxNode;
     struct SemanticManager;
+    struct TemplateClass;
 
     struct HkxFile : public nemesis::NObject
     {
@@ -31,6 +32,12 @@ namespace nemesis
         USetStr ModInUsedList;
         UMap<std::string, SetStr> ModPatchFiles;
         mutable std::mutex ModInUsedListMutex;
+
+        Vec<Pair<std::filesystem::path, const nemesis::TemplateClass*>> PendingTemplateNodes;
+        Vec<Pair<std::string, std::filesystem::path>> PendingModPatches;
+        UMap<std::string, Vec<std::filesystem::path>> PendingModPatchMap;
+        mutable bool IsParsed = true;
+        mutable std::mutex ParseMutex;
 
         std::filesystem::path FilePath;
         std::filesystem::path TargetPath;
@@ -55,7 +62,11 @@ namespace nemesis
                               bool include_xml,
                               const DeqNstr* source_lines,
                               std::function<void()> callback,
-                              bool is_default_cache = false) const;
+                              bool is_default_cache    = false,
+                              VecStr animation_order   = {}) const;
+
+        virtual void PopulateFromDisk() const;
+        void EnsureParsedAndPatched(const VecStr& selected_mods) const;
 
         void CopyFromCacheSync(const SPtr<const nemesis::CacheEntry>& entry,
                                const std::filesystem::path& output_path,
@@ -99,6 +110,10 @@ namespace nemesis
         void WaitForCompleteCompilation() const;
 
         void AddTemplate(const SPtr<nemesis::TemplateObject>& templt_obj);
+        void AddPendingTemplateNode(const std::filesystem::path& templt_path,
+                                    const nemesis::TemplateClass* templt_class);
+        void AddPendingModPatch(const std::string& modcode, const std::filesystem::path& patch_path);
+        bool IsFileParsed() const noexcept { return IsParsed; }
 
         void AddModNode(const std::string& modcode, const std::filesystem::path& patch_path = {});
         nemesis::HkxNode* AddModNode(const std::string& modcode, UPtr<nemesis::HkxNode>&& node);

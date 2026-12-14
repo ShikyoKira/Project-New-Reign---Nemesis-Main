@@ -10,6 +10,7 @@ namespace nemesis
     {
     private:
         static void PopulateContentsFromFile(nemesis::HkxCharacter& character);
+        void PopulateFromDisk() const override;
         void PopulateAnimationOrder(nemesis::CompileState& state) const;
 
         HkxCharacter() = default;
@@ -33,8 +34,9 @@ namespace nemesis
         UPtr<nemesis::NObject> CloneNObject() const override;
         UPtr<nemesis::HkxCharacter> Clone() const;
 
+        static UPtr<nemesis::HkxCharacter> CreateLazy(const std::filesystem::path& filepath);
         static UPtr<nemesis::HkxCharacter> ParseFromFile(const std::filesystem::path& filepath);
         static UPtr<nemesis::HkxCharacter> ParseFromFile(const std::filesystem::path& filepath,
-                                                        nemesis::ThreadPool& thread_pool);
+                                                         nemesis::ThreadPool& thread_pool);
     };
 }

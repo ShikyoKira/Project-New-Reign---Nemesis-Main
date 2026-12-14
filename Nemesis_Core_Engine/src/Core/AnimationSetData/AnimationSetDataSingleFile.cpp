@@ -74,7 +74,7 @@ std::future<void> nemesis::AnimationSetDataSingleFile::CompileFileCore(const std
 
             if (entry)
             {
-                WriteFileIfChanged(filepath, entry->Data.data(), entry->Data.size());
+                WriteFileIfChanged(filepath, entry->Data.data(), entry->Data.size(), entry->Crc32);
                 state.AddCheckSum(TargetPath, std::to_string(entry->Crc32));
                 callback();
                 return;
@@ -97,19 +97,21 @@ std::future<void> nemesis::AnimationSetDataSingleFile::CompileFileCore(const std
                 content.push_back('\n');
             }
 
-            WriteFileIfChanged(filepath, content.data(), content.size());
+            uint64_t checksum = 0;
 
             if (!skip_cache)
             {
                 auto new_entry = nemesis::CacheManager::AddEntry(hash, content);
-                state.AddCheckSum(TargetPath, std::to_string(new_entry->Crc32));
+                checksum       = new_entry->Crc32;
             }
             else
             {
                 static nemesis::CRC32 crc32;
-                size_t checksum = crc32.FullCRC(content);
-                state.AddCheckSum(TargetPath, std::to_string(checksum));
+                checksum = static_cast<uint64_t>(crc32.FullCRC(content));
             }
+
+            WriteFileIfChanged(filepath, content.data(), content.size(), checksum);
+            state.AddCheckSum(TargetPath, std::to_string(checksum));
 
             callback();
         });

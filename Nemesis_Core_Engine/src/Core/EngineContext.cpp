@@ -51,7 +51,7 @@ void nemesis::EngineContext::LoadRepositories(const std::filesystem::path& exe_d
         auto repo_future = std::async(std::launch::async,
                                       [data_dir, &progress_meter]
                                       {
-                                          auto ptr = std::make_unique<nemesis::NObjectRepository>(data_dir);
+                                          auto ptr = std::make_unique<nemesis::NObjectRepository>(data_dir, true);
                                           progress_meter.ProgressUp(10);
                                           return ptr;
                                       });
@@ -70,7 +70,7 @@ void nemesis::EngineContext::LoadRepositories(const std::filesystem::path& exe_d
                                           [exe_dir, &progress_meter]
                                           {
                                               auto ptr = std::make_unique<nemesis::ModRepository>(
-                                                  exe_dir / LITERAL_PATH("mods"));
+                                                  exe_dir / LITERAL_PATH("mods"), true);
                                               progress_meter.ProgressUp(10);
                                               return ptr;
                                           });
@@ -106,14 +106,14 @@ void nemesis::EngineContext::LoadRepositories(const std::filesystem::path& exe_d
         ExAnimRepo = std::make_unique<nemesis::ExAnimationRepository>(data_dir / LITERAL_PATH("meshes"));
         progress_meter.ProgressUp(10);
 
-        ObjectRepo = std::make_unique<nemesis::NObjectRepository>(data_dir);
+        ObjectRepo = std::make_unique<nemesis::NObjectRepository>(data_dir, true);
         progress_meter.ProgressUp(10);
 
         AlterAnimRepo = std::make_unique<nemesis::AlterAnimRepository>(
             exe_dir / LITERAL_PATH("alternate_animations") / LITERAL_PATH("AlternateAnimations.json"));
         progress_meter.ProgressUp(10);
 
-        ModRepo = std::make_unique<nemesis::ModRepository>(exe_dir / LITERAL_PATH("mods"));
+        ModRepo = std::make_unique<nemesis::ModRepository>(exe_dir / LITERAL_PATH("mods"), true);
         progress_meter.ProgressUp(10);
 
         TemplateRepo = std::make_unique<nemesis::TemplateRepository>(

@@ -108,6 +108,12 @@ void nemesis::TemplateClass::AddTemplateToHkxFile(const std::filesystem::path& t
                                                   nemesis::TemplateClass& templt_class,
                                                   nemesis::HkxFile& hkx_file)
 {
+    if (!hkx_file.IsFileParsed())
+    {
+        hkx_file.AddPendingTemplateNode(templt_path, &templt_class);
+        return;
+    }
+
     auto filename = nemesis::to_utf8_string(templt_path.stem());
     auto* node    = hkx_file.GetNodeById(filename);
 

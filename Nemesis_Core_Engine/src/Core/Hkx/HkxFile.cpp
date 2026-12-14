@@ -1,8 +1,10 @@
 #include "Core/Hkx/HkxFile.h"
+#include "Core/Hkx/HkxNode.h"
 
 #include <chrono>
 
 #include "Core/CoreObject.h"
+#include "Core/Template/TemplateClass.h"
 
 #include "Utilities/Algorithm.h"
 #include "Utilities/Crc32.h"
@@ -149,7 +151,8 @@ void nemesis::HkxFile::CompileToHkxSync(const std::string& hash,
                                         bool include_xml,
                                         const DeqNstr* source_lines,
                                         std::function<void()> callback,
-                                        bool is_default_cache) const
+                                        bool is_default_cache,
+                                        VecStr animation_order) const
 {
     if (StopProcessFlag) return;
 
@@ -201,7 +204,6 @@ void nemesis::HkxFile::CompileToHkxSync(const std::string& hash,
 
         ser.Serialize(packfile);
         data = ser.RawData();
-        WriteFileIfChanged(hkx_path, data.data(), data.size());
     }
     catch (const std::exception& ex)
     {
@@ -225,17 +227,33 @@ void nemesis::HkxFile::CompileToHkxSync(const std::string& hash,
                                         + nemesis::to_utf8_string(hkx_path) + ")");
     }
 
+    uint64_t checksum = 0;
+
     if (!hash.empty())
     {
-        nemesis::CacheManager::AddEntry(hash, data, is_default_cache);
+        auto new_entry
+            = nemesis::CacheManager::AddEntry(hash, data, is_default_cache, std::move(animation_order));
+        checksum = new_entry->Crc32;
+    }
+    else
+    {
+        static nemesis::CRC32 crc32;
+        checksum = static_cast<uint64_t>(crc32.FullCRC(data));
+    }
+
+    try
+    {
+        WriteFileIfChanged(hkx_path, data.data(), data.size(), checksum);
+    }
+    catch (const std::exception& ex)
+    {
+        throw nemesis::NObjectException(ex.what());
     }
 
     if (std::filesystem::exists(hkx_path))
     {
         if (!nemesis::iequals(PATH_TO_STRING(hkx_path.filename()), LITERAL_PATH("build_info.hkx")))
         {
-            static nemesis::CRC32 crc32;
-            size_t checksum = crc32.FullCRC(data);
             state.AddCheckSum(hkx_path, std::to_string(checksum));
         }
 
@@ -260,7 +278,7 @@ void nemesis::HkxFile::CopyFromCacheSync(const SPtr<const nemesis::CacheEntry>& 
 
     try
     {
-        WriteFileIfChanged(output_path, entry->Data.data(), entry->Data.size());
+        WriteFileIfChanged(output_path, entry->Data.data(), entry->Data.size(), entry->Crc32);
     }
     catch (const std::exception& ex)
     {
@@ -294,6 +312,13 @@ bool nemesis::HkxFile::IsUnmodified(nemesis::CompileState& state) const
     for (const auto& templt_list : TemplateMap)
     {
         if (state.GetRequests(templt_list.first).empty()) continue;
+
+        return false;
+    }
+
+    for (const auto& [templt_path, templt_class] : PendingTemplateNodes)
+    {
+        if (!templt_class || state.GetRequests(templt_class->GetName()).empty()) continue;
 
         return false;
     }
@@ -407,6 +432,7 @@ void nemesis::HkxFile::CompileFileAsXml(const std::filesystem::path& filepath,
 {
     Logger::Log(LITERAL_PATH("Compiling Target File: ") + PATH_TO_STRING(filepath));
 
+    EnsureParsedAndPatched(state.GetSelectedMods());
     DeqNstr lines = Compile(state);
     std::ostringstream stream;
 
@@ -474,6 +500,7 @@ void nemesis::HkxFile::CompileFileAsHkx(const std::filesystem::path& filepath,
     }
     else
     {
+        EnsureParsedAndPatched(state.GetSelectedMods());
         DeqNstr lines       = Compile(state);
         std::string content = FlattenCompiledLines(lines);
 
@@ -545,6 +572,7 @@ void nemesis::HkxFile::ScheduleCompileFileAs(const std::filesystem::path& filepa
     }
     else
     {
+        EnsureParsedAndPatched(state.GetSelectedMods());
         DeqNstr lines;
         CompileTo(lines, state);
 
@@ -588,6 +616,76 @@ void nemesis::HkxFile::AddTemplate(const SPtr<nemesis::TemplateObject>& templt_o
 {
     std::scoped_lock<std::mutex> lock(TemplateMutex);
     TemplateMap[templt_obj->GetClassName()] = templt_obj;
+}
+
+void nemesis::HkxFile::AddPendingTemplateNode(const std::filesystem::path& templt_path,
+                                              const nemesis::TemplateClass* templt_class)
+{
+    std::scoped_lock<std::mutex> lock(ParseMutex);
+    PendingTemplateNodes.emplace_back(templt_path, templt_class);
+}
+
+void nemesis::HkxFile::AddPendingModPatch(const std::string& modcode,
+                                          const std::filesystem::path& patch_path)
+{
+    {
+        std::scoped_lock<std::mutex> lock(ParseMutex);
+        PendingModPatches.emplace_back(modcode, patch_path);
+        PendingModPatchMap[modcode].emplace_back(patch_path);
+    }
+
+    std::scoped_lock<std::mutex> lock(ModInUsedListMutex);
+    ModInUsedList.insert(modcode);
+}
+
+void nemesis::HkxFile::PopulateFromDisk() const
+{
+}
+
+void nemesis::HkxFile::EnsureParsedAndPatched(const VecStr& selected_mods) const
+{
+    std::scoped_lock<std::mutex> lock(ParseMutex);
+
+    if (IsParsed) return;
+
+    auto* self = const_cast<nemesis::HkxFile*>(this);
+    PopulateFromDisk();
+
+    for (const auto& [templt_path, templt_class] : PendingTemplateNodes)
+    {
+        auto filename = nemesis::to_utf8_string(templt_path.stem());
+        auto* node    = self->GetNodeById(filename);
+
+        if (!node)
+        {
+            throw nemesis::Exception("Node id does not exist in behavior (Behavior: "
+                                     + nemesis::to_utf8_string(templt_path) + ", Node Id: " + filename + ")");
+        }
+
+        auto m_node = nemesis::HkxNode::DeserializeHkxNodeFromFile(templt_path, templt_class);
+        node->MatchAndUpdate(*m_node);
+    }
+
+    USetStr selected_set(selected_mods.begin(), selected_mods.end());
+
+    for (const auto& [mod_code, patch_path] : PendingModPatches)
+    {
+        if (selected_set.find(mod_code) == selected_set.end()) continue;
+
+        auto m_node  = nemesis::HkxNode::DeserializeHkxNodeFromFile(patch_path);
+        auto node_id = nemesis::to_utf8_string(patch_path.stem());
+        auto* o_node = self->GetNodeById(node_id);
+
+        if (o_node)
+        {
+            o_node->MatchAndUpdate(mod_code, *m_node);
+            continue;
+        }
+
+        self->AddModNode(mod_code, std::move(m_node));
+    }
+
+    IsParsed = true;
 }
 
 void nemesis::HkxFile::AddModNode(const std::string& modcode, const std::filesystem::path& patch_path)
@@ -690,6 +788,13 @@ bool nemesis::HkxFile::IsSameAsCached(nemesis::CompileState& state) const
 
 size_t nemesis::HkxFile::GetSize() const
 {
+    if (!IsParsed)
+    {
+        std::error_code ec;
+        auto sz = std::filesystem::file_size(FilePath, ec);
+        return ec ? 0 : static_cast<size_t>(sz);
+    }
+
     return NodeMap.size() + RegularNodes->Size();
 }
 
@@ -715,6 +820,24 @@ std::string nemesis::HkxFile::GetHash(nemesis::CompileState& state) const
                 {
                     oss << "Patch:" << fp << "\n";
                 }
+
+                continue;
+            }
+
+            auto pend_itr = PendingModPatchMap.find(mod);
+
+            if (pend_itr == PendingModPatchMap.end()) continue;
+
+            SetStr fps;
+
+            for (const auto& p : pend_itr->second)
+            {
+                fps.insert(GetFileFingerprint(p));
+            }
+
+            for (const auto& fp : fps)
+            {
+                oss << "Patch:" << fp << "\n";
             }
         }
     }
@@ -729,6 +852,18 @@ std::string nemesis::HkxFile::GetHash(nemesis::CompileState& state) const
 
         hash_set.insert(requests.get_hash());
         hash_set.insert(templt_obj.first + ":" + templt_obj.second->GetHash());
+    }
+
+    for (const auto& [templt_path, templt_class] : PendingTemplateNodes)
+    {
+        if (!templt_class) continue;
+
+        auto& requests = state.GetRequests(templt_class->GetName());
+
+        if (requests.empty()) continue;
+
+        hash_set.insert(requests.get_hash());
+        hash_set.insert("TmpltNode:" + GetFileFingerprint(templt_path));
     }
 
     for (auto& sub_templt_obj : state.GetManager().GetTemplateRepository().GetSubTemplateList())

@@ -79,7 +79,19 @@ void nemesis::HkxCharacter::CompileFileAsHkx(const std::filesystem::path& filepa
     if (entry)
     {
         CopyFromCacheSync(entry, filepath);
-        PopulateAnimationOrder(state);
+
+        if (!entry->AnimationOrder.empty())
+        {
+            for (const auto& anim : entry->AnimationOrder)
+            {
+                state.AddAnimationToOrder(anim);
+            }
+        }
+        else
+        {
+            EnsureParsedAndPatched(state.GetSelectedMods());
+            PopulateAnimationOrder(state);
+        }
 
         if (!is_build_info)
         {
@@ -88,11 +100,21 @@ void nemesis::HkxCharacter::CompileFileAsHkx(const std::filesystem::path& filepa
     }
     else
     {
+        EnsureParsedAndPatched(state.GetSelectedMods());
         DeqNstr lines       = Compile(state);
         std::string content = FlattenCompiledLines(lines);
 
-        CompileToHkxSync(
-            hash, filepath, std::move(content), state, platform, version, include_xml, &lines, nullptr, is_default);
+        CompileToHkxSync(hash,
+                         filepath,
+                         std::move(content),
+                         state,
+                         platform,
+                         version,
+                         include_xml,
+                         &lines,
+                         nullptr,
+                         is_default,
+                         state.GetAnimationOrderList());
     }
 
     Logger::Log(LITERAL_PATH("Compiled Target File: ") + PATH_TO_STRING(filepath));
@@ -124,7 +146,19 @@ void nemesis::HkxCharacter::ScheduleCompileFileAs(const std::filesystem::path& f
     if (entry)
     {
         CopyFromCacheSync(entry, filepath, std::move(callback));
-        PopulateAnimationOrder(state);
+
+        if (!entry->AnimationOrder.empty())
+        {
+            for (const auto& anim : entry->AnimationOrder)
+            {
+                state.AddAnimationToOrder(anim);
+            }
+        }
+        else
+        {
+            EnsureParsedAndPatched(state.GetSelectedMods());
+            PopulateAnimationOrder(state);
+        }
 
         if (!is_build_info)
         {
@@ -133,6 +167,7 @@ void nemesis::HkxCharacter::ScheduleCompileFileAs(const std::filesystem::path& f
     }
     else
     {
+        EnsureParsedAndPatched(state.GetSelectedMods());
         DeqNstr lines;
         CompileTo(lines, state);
 
@@ -147,7 +182,8 @@ void nemesis::HkxCharacter::ScheduleCompileFileAs(const std::filesystem::path& f
                          include_xml,
                          &lines,
                          std::move(callback),
-                         is_default);
+                         is_default,
+                         state.GetAnimationOrderList());
     }
 }
 
@@ -361,6 +397,36 @@ UPtr<nemesis::NObject> nemesis::HkxCharacter::CloneNObject() const
 UPtr<nemesis::HkxCharacter> nemesis::HkxCharacter::Clone() const
 {
     throw nemesis::NObjectException("nemesis::HkxCharacter cannot be cloned");
+}
+
+void nemesis::HkxCharacter::PopulateFromDisk() const
+{
+    PopulateContentsFromFile(*const_cast<nemesis::HkxCharacter*>(this));
+}
+
+UPtr<nemesis::HkxCharacter> nemesis::HkxCharacter::CreateLazy(const std::filesystem::path& filepath)
+{
+    Logger::Log(LITERAL_PATH("HkxCharacter: ") + PATH_TO_STRING(filepath));
+
+    UPtr<nemesis::HkxCharacter> hkxfile_uptr(new nemesis::HkxCharacter());
+    auto filename            = PATH_TO_STRING(filepath.filename());
+    hkxfile_uptr->FilePath   = filepath;
+    hkxfile_uptr->TargetPath = filepath.parent_path()
+                               / ((nemesis::istarts_with(filename, LITERAL_PATH("nemesis_"))
+                                       ? PATH_TO_STRING(filepath.stem()).substr(8)
+                                       : PATH_TO_STRING(filepath.stem()))
+                                  + LITERAL_PATH(".hkx"));
+    hkxfile_uptr->RelativePath = PATH_TO_STRING(hkxfile_uptr->TargetPath)
+                                     .substr(PATH_TO_STRING(NemesisInfo::DataPath()).length() + 1);
+    hkxfile_uptr->IsParsed = false;
+
+    auto cache_path = filepath;
+    cache_path.replace_extension(LITERAL_PATH(".cache"));
+
+    if (!std::filesystem::exists(cache_path)) return hkxfile_uptr;
+
+    hkxfile_uptr->CachedFilePath = cache_path;
+    return hkxfile_uptr;
 }
 
 UPtr<nemesis::HkxCharacter> nemesis::HkxCharacter::ParseFromFile(const std::filesystem::path& filepath)

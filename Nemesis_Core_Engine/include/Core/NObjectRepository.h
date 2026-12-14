@@ -34,8 +34,12 @@ namespace nemesis
         UPtr<nemesis::AnimationDataSingleFile> AnimDataSingleFile;
         UPtr<nemesis::AnimationSetDataSingleFile> AnimSetDataSingleFile;
 
-        void ParseHkxFilesFromDirectory(const std::filesystem::path& dir, nemesis::ThreadPool& threadpool);
+        void ParseHkxFilesFromDirectory(const std::filesystem::path& dir,
+                                        nemesis::ThreadPool& threadpool,
+                                        bool lazy_hkx);
 
+        void PatchPendingHkxPaths(const std::string& mod_code,
+                                  const Vec<std::filesystem::path>& patch_paths);
         void PatchNodeList(const Vec<const nemesis::ModPatch<nemesis::HkxNode>*> node_list,
                            nemesis::ThreadPool& thread_pool);
         void PatchHeaderList(
@@ -50,7 +54,7 @@ namespace nemesis
                             nemesis::ThreadPool& thread_pool);
 
     public:
-        NObjectRepository(const std::filesystem::path& data_path);
+        NObjectRepository(const std::filesystem::path& data_path, bool lazy_hkx = false);
         ~NObjectRepository();
 
         nemesis::HkxBehavior* GetBehavior(const std::filesystem::path& relative_path) noexcept;

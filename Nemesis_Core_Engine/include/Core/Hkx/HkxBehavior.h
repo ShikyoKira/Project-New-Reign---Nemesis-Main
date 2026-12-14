@@ -18,6 +18,7 @@ namespace nemesis
                                                                  nemesis::SemanticManager& manager,
                                                                  nemesis::HkxBehavior& behavior);
         static void PopulateContentsFromFile(nemesis::HkxBehavior& behavior);
+        void PopulateFromDisk() const override;
 
         HkxBehavior() = default;
 
@@ -30,6 +31,7 @@ namespace nemesis
 
         size_t GetSize() const override;
 
+        static UPtr<nemesis::HkxBehavior> CreateLazy(const std::filesystem::path& filepath);
         static UPtr<nemesis::HkxBehavior> ParseFromFile(const std::filesystem::path& filepath);
         static UPtr<nemesis::HkxBehavior> ParseFromFile(const std::filesystem::path& filepath,
                                                         nemesis::ThreadPool& thread_pool);

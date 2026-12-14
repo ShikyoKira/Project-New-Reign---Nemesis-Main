@@ -27,7 +27,8 @@ namespace sf = std::filesystem;
 nemesis::NObjectRepository::~NObjectRepository() = default;
 
 void nemesis::NObjectRepository::ParseHkxFilesFromDirectory(const std::filesystem::path& dir,
-                                                            nemesis::ThreadPool& thread_pool)
+                                                            nemesis::ThreadPool& thread_pool,
+                                                            bool lazy_hkx)
 {
     if (!std::filesystem::exists(dir)) return;
 
@@ -37,7 +38,7 @@ void nemesis::NObjectRepository::ParseHkxFilesFromDirectory(const std::filesyste
 
         if (entry.is_directory())
         {
-            ParseHkxFilesFromDirectory(path, thread_pool);
+            ParseHkxFilesFromDirectory(path, thread_pool, lazy_hkx);
             continue;
         }
 
@@ -45,17 +46,45 @@ void nemesis::NObjectRepository::ParseHkxFilesFromDirectory(const std::filesyste
 
         if (nemesis::istarts_with(PATH_TO_STRING(path.parent_path().stem()), LITERAL_PATH("characters")))
         {
-            auto character = nemesis::HkxCharacter::ParseFromFile(path, thread_pool);
+            auto character = lazy_hkx ? nemesis::HkxCharacter::CreateLazy(path)
+                                      : nemesis::HkxCharacter::ParseFromFile(path, thread_pool);
             CharactersPathMap.insert(
                 {nemesis::to_lower_copy(PATH_TO_STRING(character->GetFilePath())), character.get()});
             Characters.emplace_back(std::move(character));
             continue;
         }
 
-        auto behavior = nemesis::HkxBehavior::ParseFromFile(path, thread_pool);
+        auto behavior = lazy_hkx ? nemesis::HkxBehavior::CreateLazy(path)
+                                 : nemesis::HkxBehavior::ParseFromFile(path, thread_pool);
         BehaviorsPathMap.insert(
             {nemesis::to_lower_copy(PATH_TO_STRING(behavior->GetFilePath())), behavior.get()});
         Behaviors.emplace_back(std::move(behavior));
+    }
+}
+
+void nemesis::NObjectRepository::PatchPendingHkxPaths(const std::string& mod_code,
+                                                      const Vec<std::filesystem::path>& patch_paths)
+{
+    if (patch_paths.empty()) return;
+
+    size_t mod_dir_length = PATH_TO_STRING(NemesisInfo::ExeDirectory() / LITERAL_PATH("mods")).length();
+    size_t dir_length     = mod_dir_length + mod_code.length() + 1;
+
+    for (const auto& filepath : patch_paths)
+    {
+        std::filesystem::path relative_path
+            = PATH_TO_STRING(filepath.parent_path()).substr(dir_length + 1) + LITERAL_PATH(".nemx");
+
+        if (auto* behavior = GetBehavior(relative_path))
+        {
+            behavior->AddPendingModPatch(mod_code, filepath);
+            continue;
+        }
+
+        if (auto* character = GetCharacter(relative_path))
+        {
+            character->AddPendingModPatch(mod_code, filepath);
+        }
     }
 }
 
@@ -313,14 +342,14 @@ void nemesis::NObjectRepository::PatchStateData(
     }
 }
 
-nemesis::NObjectRepository::NObjectRepository(const std::filesystem::path& data_path)
+nemesis::NObjectRepository::NObjectRepository(const std::filesystem::path& data_path, bool lazy_hkx)
 {
     Logger::LogKey("engine.processing_core", "Processing Core Objects...");
 
     nemesis::ThreadPool thread_pool;
 
     sf::path meshes_path = data_path / LITERAL_PATH("meshes");
-    ParseHkxFilesFromDirectory(meshes_path, thread_pool);
+    ParseHkxFilesFromDirectory(meshes_path, thread_pool, lazy_hkx);
 
     sf::path adsf_path = meshes_path / LITERAL_PATH("nemesis_animationdatasinglefile.txt");
 
@@ -413,6 +442,7 @@ void nemesis::NObjectRepository::Patch(const nemesis::ModRepository& mod_repo)
 
     for (auto& mod_class : mod_class_list)
     {
+        PatchPendingHkxPaths(mod_class->GetCode(), mod_class->GetPendingHkxPatchPaths());
         PatchNodeList(mod_class->GetNodeList(), thread_pool);
         PatchStateData(mod_class->GetStateList(), thread_pool);
         PatchHeaderList(mod_class->GetAnimDataHeaderList(), thread_pool);

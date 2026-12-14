@@ -8,7 +8,7 @@
 
 #include "Logger.h"
 
-nemesis::ModRepository::ModRepository(const std::filesystem::path& mods_dir_path)
+nemesis::ModRepository::ModRepository(const std::filesystem::path& mods_dir_path, bool lazy_hkx)
 {
     Logger::LogKey("engine.processing_mods", "Processing Mod Objects...");
 
@@ -24,7 +24,8 @@ nemesis::ModRepository::ModRepository(const std::filesystem::path& mods_dir_path
 
         if (!std::filesystem::exists(ini_path)) continue;
 
-        auto& mod_cls = ModClassList.emplace_back(std::make_unique<nemesis::ModClass>(ini_path, thread_pool));
+        auto& mod_cls
+            = ModClassList.emplace_back(std::make_unique<nemesis::ModClass>(ini_path, thread_pool, lazy_hkx));
         mod_cls->FinalizeInitialization();
     }
 

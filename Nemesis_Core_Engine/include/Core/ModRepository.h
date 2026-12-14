@@ -12,7 +12,7 @@ namespace nemesis
         mutable UPtr<Vec<const nemesis::ModClass*>> ModClassListCache;
 
     public:
-        ModRepository(const std::filesystem::path& mods_dir_path);
+        ModRepository(const std::filesystem::path& mods_dir_path, bool lazy_hkx = false);
 
         Vec<const nemesis::ModClass*> GetModClassList() const;
         VecStr PatchSelectedMods(const VecStr& selected_mods) const;

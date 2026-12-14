@@ -780,7 +780,41 @@ UPtr<nemesis::HkxBehavior> nemesis::HkxBehavior::Clone() const
 
 size_t nemesis::HkxBehavior::GetSize() const
 {
-    return DataNodes->Size() + NewNodes.size() + RegularNodes->Size();
+    if (IsParsed) return DataNodes->Size() + NewNodes.size() + RegularNodes->Size();
+
+    std::error_code ec;
+    auto sz = std::filesystem::file_size(FilePath, ec);
+    return ec ? 0 : static_cast<size_t>(sz);
+}
+
+void nemesis::HkxBehavior::PopulateFromDisk() const
+{
+    PopulateContentsFromFile(*const_cast<nemesis::HkxBehavior*>(this));
+}
+
+UPtr<nemesis::HkxBehavior> nemesis::HkxBehavior::CreateLazy(const std::filesystem::path& filepath)
+{
+    Logger::Log(LITERAL_PATH("HkxBehavior: ") + PATH_TO_STRING(filepath));
+
+    UPtr<nemesis::HkxBehavior> hkxfile_uptr(new nemesis::HkxBehavior());
+    auto filename            = PATH_TO_STRING(filepath.filename());
+    hkxfile_uptr->FilePath   = filepath;
+    hkxfile_uptr->TargetPath = filepath.parent_path()
+                               / ((nemesis::istarts_with(filename, LITERAL_PATH("nemesis_"))
+                                       ? PATH_TO_STRING(filepath.stem()).substr(8)
+                                       : PATH_TO_STRING(filepath.stem()))
+                                  + LITERAL_PATH(".hkx"));
+    hkxfile_uptr->RelativePath = PATH_TO_STRING(hkxfile_uptr->TargetPath)
+                                     .substr(PATH_TO_STRING(NemesisInfo::DataPath()).length() + 1);
+    hkxfile_uptr->IsParsed = false;
+
+    auto cache_path = filepath;
+    cache_path.replace_extension(LITERAL_PATH(".cache"));
+
+    if (!std::filesystem::exists(cache_path)) return hkxfile_uptr;
+
+    hkxfile_uptr->CachedFilePath = cache_path;
+    return hkxfile_uptr;
 }
 
 UPtr<nemesis::HkxBehavior> nemesis::HkxBehavior::ParseFromFile(const std::filesystem::path& filepath)

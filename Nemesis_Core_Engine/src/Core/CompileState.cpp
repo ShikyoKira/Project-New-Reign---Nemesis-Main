@@ -902,7 +902,15 @@ size_t nemesis::CompileState::GetAnimationOrder(const std::filesystem::path& fil
 size_t nemesis::CompileState::AddAnimationToOrder(const std::string& name)
 {
     std::scoped_lock<std::mutex> lock(AnimationOrderMapMutex);
-    return AnimationOrderMap[nemesis::to_lower_copy(name)] = AnimationOrderMap.size();
+    auto lower = nemesis::to_lower_copy(name);
+    AnimationOrderList.emplace_back(lower);
+    return AnimationOrderMap[lower] = AnimationOrderMap.size();
+}
+
+VecStr nemesis::CompileState::GetAnimationOrderList() const
+{
+    std::scoped_lock<std::mutex> lock(AnimationOrderMapMutex);
+    return AnimationOrderList;
 }
 
 const std::string& nemesis::CompileState::GetStateID(const std::string& unique_key)
@@ -1087,9 +1095,10 @@ UPtr<nemesis::CompileState> nemesis::CompileState::Clone()
     state->EventMap          = EventMap;
     state->VariableMap       = VariableMap;
     state->AttributeMap      = AttributeMap;
-    state->PropertyMap       = PropertyMap;
-    state->StateMap          = StateMap;
-    state->AnimationOrderMap = AnimationOrderMap;
+    state->PropertyMap        = PropertyMap;
+    state->StateMap           = StateMap;
+    state->AnimationOrderMap  = AnimationOrderMap;
+    state->AnimationOrderList = AnimationOrderList;
 
     state->CounterMap = CounterMap;
 

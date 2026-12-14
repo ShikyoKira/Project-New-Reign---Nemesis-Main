@@ -18,6 +18,12 @@ void nemesis::ModClass::ParseModFromMeshesDirectory(const std::filesystem::path&
         {
             if (!nemesis::iequals(PATH_TO_STRING(path.extension()), LITERAL_PATH(".nemx"))) continue;
 
+            if (LazyHkx)
+            {
+                PendingHkxPatchPaths.emplace_back(path);
+                continue;
+            }
+
             auto node = nemesis::HkxNode::DeserializeHkxNodeFromFile(path, threadpool);
             NodeList.emplace_back(
                 std::make_unique<nemesis::ModPatch<nemesis::HkxNode>>(*this, std::move(node)));
@@ -50,6 +56,12 @@ void nemesis::ModClass::ParseModHkxFromDirectory(const std::filesystem::path& di
         if (entry.is_directory())
         {
             ParseModHkxFromDirectory(entry.path(), threadpool);
+            continue;
+        }
+
+        if (LazyHkx)
+        {
+            PendingHkxPatchPaths.emplace_back(entry.path());
             continue;
         }
 
@@ -134,7 +146,10 @@ void nemesis::ModClass::ParseModAnimSetDataFromDirectory(const std::filesystem::
     }
 }
 
-nemesis::ModClass::ModClass(const std::filesystem::path& ini_file, nemesis::ThreadPool& threadpool)
+nemesis::ModClass::ModClass(const std::filesystem::path& ini_file,
+                            nemesis::ThreadPool& threadpool,
+                            bool lazy_hkx)
+    : LazyHkx(lazy_hkx)
 {
     auto parent_path = ini_file.parent_path();
     Info.ReadFile(ini_file);
@@ -184,6 +199,11 @@ Vec<const nemesis::ModPatch<nemesis::HkxNode>*> nemesis::ModClass::GetNodeList()
     }
 
     return *NodeListCache;
+}
+
+const Vec<std::filesystem::path>& nemesis::ModClass::GetPendingHkxPatchPaths() const noexcept
+{
+    return PendingHkxPatchPaths;
 }
 
 Vec<const nemesis::ModPatch<nemesis::AnimationSetDataState>*> nemesis::ModClass::GetStateList() const

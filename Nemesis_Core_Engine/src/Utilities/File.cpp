@@ -2,10 +2,13 @@
 #include <cstring>
 #include <fstream>
 
+#include "Core/CacheManager.h"
+
 #include "Utilities/File.h"
 #include "Utilities/Line.h"
 #include "Utilities/SharableWrapper.h"
 #include "Utilities/Algorithm.h"
+#include "Utilities/Crc32.h"
 
 namespace sf = std::filesystem;
 
@@ -358,39 +361,20 @@ void GetFileLines(const sf::path& filepath, VecWstr& lines, bool emptylast)
     GetFileSLines<std::wfstream>(filepath, lines, emptylast, wcondend);
 }
 
-bool WriteFileIfChanged(const std::filesystem::path& filepath, const char* data, size_t size)
+bool WriteFileIfChanged(const std::filesystem::path& filepath,
+                        const char* data,
+                        size_t size,
+                        uint64_t crc32)
 {
-    std::error_code ec;
-    auto existing_size = std::filesystem::file_size(filepath, ec);
-
-    if (!ec && existing_size == size)
+    if (crc32 == 0 && size > 0)
     {
-        std::ifstream existing(filepath, std::ios::binary);
-
-        if (existing.is_open())
-        {
-            char buf[65536];
-            size_t offset = 0;
-            bool identical = true;
-
-            while (offset < size)
-            {
-                size_t chunk = std::min(sizeof(buf), size - offset);
-                existing.read(buf, static_cast<std::streamsize>(chunk));
-
-                if (existing.gcount() != static_cast<std::streamsize>(chunk)
-                    || std::memcmp(buf, data + offset, chunk) != 0)
-                {
-                    identical = false;
-                    break;
-                }
-
-                offset += chunk;
-            }
-
-            if (identical) return false;
-        }
+        static nemesis::CRC32 crc_calc;
+        crc32 = static_cast<uint64_t>(crc_calc.FullCRC(reinterpret_cast<const unsigned char*>(data), size));
     }
+
+    if (nemesis::CacheManager::IsOutputFileUpToDate(filepath, size, crc32)) return false;
+
+    std::error_code ec;
 
     if (filepath.has_parent_path())
     {
@@ -414,5 +398,6 @@ bool WriteFileIfChanged(const std::filesystem::path& filepath, const char* data,
     }
 
     out.close();
+    nemesis::CacheManager::RecordOutputFile(filepath, size, crc32);
     return true;
 }
