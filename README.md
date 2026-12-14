@@ -56,7 +56,7 @@ flowchart TD
 
     subgraph Output["3. Generated Output (Data/ or Staging -o)"]
         OutHKX["Compiled .hkx Behaviors and Characters"]
-        OutDebug["Debug .nemx (-db) or .xml (-db -xml via XmlSerializer)"]
+        OutDebug["Debug .debug.xml (-db raw .nemx, -db -xml resolved XML)"]
         OutAnimData["animationdatasinglefile.txt and\nanimationsetdatasinglefile.txt"]
         OutPex["Scripts/Nemesis_aa2.pex"]
     end
@@ -117,8 +117,8 @@ Nemesis_Engine -p amd64 -v hk_2010.2.0-r1 \
 | `-pi` | Output progress indicator |
 | `-json` | Emit structured NDJSON events on `stdout` for GUI/IPC consumers |
 | `-nc` | Disable cache loading/saving (`nemesis.cache`) |
-| `-db` | Enable debug mode (writes `.nemx` alongside `.hkx`) |
-| `-xml` | With `-db`, write resolved `.xml` instead of `.nemx` |
+| `-db` | Enable debug mode (writes `.debug.xml` alongside `.hkx`; cleared on every run) |
+| `-xml` | With `-db`, write resolved Havok XML instead of raw `.nemx` into `.debug.xml` |
 | `-s` | Run synchronously (for debugging) |
 | `-pr` | Preload core assets and read mod codes from `stdin` |
 | `-h` | Show help |
