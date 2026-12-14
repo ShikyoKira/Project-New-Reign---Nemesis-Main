@@ -156,14 +156,19 @@ std::future<void> nemesis::HkxFile::CompileToHkx(const std::string& hash,
         std::filesystem::create_directories(hkx_path.parent_path(), ec);
     }
 
+    std::filesystem::path debug_xml_path = hkx_path;
+    debug_xml_path.replace_extension(".debug.xml");
+
     std::error_code rm_ec;
     std::filesystem::remove(hkx_path, rm_ec);
+    std::filesystem::remove(debug_xml_path, rm_ec);
 
     bool output_xml = NemesisInfo::IsXmlOutput();
 
     return std::async(
         [hash,
          hkx_path,
+         debug_xml_path,
          contents,
          platform,
          version,
@@ -178,15 +183,13 @@ std::future<void> nemesis::HkxFile::CompileToHkx(const std::string& hash,
 
             if (include_xml && !output_xml)
             {
-                std::filesystem::path nemx_path = hkx_path;
-                nemx_path.replace_extension(".nemx");
-                std::ofstream file(nemx_path);
+                std::ofstream file(debug_xml_path);
 
                 if (!file.is_open())
                 {
                     std::error_code ec(errno, std::system_category());
                     throw nemesis::NObjectException("Failed to open file: \""
-                                                    + nemesis::to_utf8_string(nemx_path)
+                                                    + nemesis::to_utf8_string(debug_xml_path)
                                                     + "\"\nMessage: " + ec.message());
                 }
 
@@ -204,11 +207,9 @@ std::future<void> nemesis::HkxFile::CompileToHkx(const std::string& hash,
 
                 if (include_xml && output_xml)
                 {
-                    std::filesystem::path xml_path = hkx_path;
-                    xml_path.replace_extension(".xml");
                     nemesis::XmlSerializer xml_ser(version);
                     xml_ser.Serialize(packfile);
-                    xml_ser.Save(xml_path);
+                    xml_ser.Save(debug_xml_path);
                 }
 
                 ser.Serialize(packfile);
@@ -272,6 +273,11 @@ std::future<void> nemesis::HkxFile::CopyFromCache(const SPtr<const nemesis::Cach
         std::error_code ec;
         std::filesystem::create_directories(output_path.parent_path(), ec);
     }
+
+    std::filesystem::path debug_xml_path = output_path;
+    debug_xml_path.replace_extension(".debug.xml");
+    std::error_code rm_ec;
+    std::filesystem::remove(debug_xml_path, rm_ec);
 
     return std::async(
         [entry, output_path, callback = std::move(callback)]()
