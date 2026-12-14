@@ -13,7 +13,7 @@ Nemesis Unlimited Behavior Engine is an open-source, multithreaded Skyrim animat
 - **ExAnimation / Alternate Animations & Custom Behaviors:** Full support for custom behaviors, Exclusive/Alternate Animations, and independent male/female animation counting.
 - **Python 3.12 Scripting:** Supports pre-run and post-run Python hooks (`scripts/start` and `scripts/end`), initialized lazily only when scripts are present.
 - **Behavior Priority & Diagnostics:** Mod priority ordering, staging output directory support, structured NDJSON IPC (`-json`), detailed error attribution (mod author / template author / engine), and CLI automation.
-- **Modern Qt 6 / QML Launcher (`Nemesis`):** Cross-platform desktop launcher with shader-backed UI, backdrop blur, and background engine preloading.
+- **Modern Qt 6 / QML Launcher (`Nemesis`):** Cross-platform desktop launcher with shader-backed UI, backdrop blur, runtime JSON localization (`English`, `日本語`, `简体中文`), and background engine preloading.
 
 ---
 
@@ -90,13 +90,13 @@ The repository is organized into four CMake subprojects plus shared runtime asse
 ### For Users (GUI)
 1. Launch **Nemesis Unlimited Behavior Engine** (`Nemesis` / `Nemesis.exe`).
 2. Check the behavior mods you want to enable and set their priority order.
-3. Click **Launch Nemesis Behavior Engine** to generate behavior files.
+3. Click **START** to generate behavior files.
 4. Launch Skyrim.
 
 - Video guide: [YouTube Tutorial](https://www.youtube.com/watch?v=mug-KFBwJTo)
 
 ### For Mod Authors (Patch Extraction)
-- **GUI:** Launch `NemesisX` (`NemesisX.exe`), select your **Original** and **Modified** behavior directories, enter your mod metadata (`Mod Code`, `Mod Name`, `Author`), choose an **Output Directory**, and click **Extract Patches**.
+- **GUI:** Launch `NemesisX` (`NemesisX.exe`), select your **Original** and **Modified** behavior directories, enter your mod metadata (`Mod Code`, `Mod Name`, `Author`), choose an **Output Directory**, and click **EXTRACT**.
 - **CLI:** Use `Nemesis_Havok -t:xpatch` (see below).
 
 ### Core Engine CLI (`Nemesis_Engine`)
