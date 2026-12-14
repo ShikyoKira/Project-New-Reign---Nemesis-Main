@@ -987,6 +987,7 @@ Window {
                     anchors.centerIn: parent
 
                     property int transitionTime: 250
+                    property bool readyForExtract: true
 
                     width: extractButton.width
                     height: extractButton.height
@@ -994,9 +995,11 @@ Window {
                     state: "DONE"
 
                     function beginProcessing() {
+                        cooldownTimer.stop();
                         delayFinisher.stop();
                         progressBarAnimation.stop();
                         progressBarFill.width = 0;
+                        extractZone.readyForExtract = false;
                         extractZone.state = "PROCESSING";
                         progressLoader.start();
                     }
@@ -1016,6 +1019,16 @@ Window {
                         }
                     }
 
+                    Timer {
+                        id: cooldownTimer
+                        interval: 400
+                        running: false
+                        repeat: false
+                        onTriggered: {
+                            extractZone.readyForExtract = true;
+                        }
+                    }
+
                     NemesisButton {
                         id: extractButton
 
@@ -1026,12 +1039,12 @@ Window {
                         textBold: true
                         textPixelSize: 20
                         hoverEnabled: true
-                        enabled: !extractor.scanning && !extractor.extracting && extractor.diffModel.count > 0
+                        enabled: extractZone.state === "DONE" && !progressBar.visible && !extractor.scanning && !extractor.extracting && extractor.diffModel.count > 0
                         opacity: enabled ? theme.blurOpacity : 0.4
                         borderColor: buttonBorderColor
 
-                        property bool effective: extractZone.state === "DONE" && enabled
-                        property color buttonBorderColor: (extractZone.state === "DONE" && enabled) ? "white" : "transparent"
+                        property bool effective: extractZone.readyForExtract && extractZone.state === "DONE" && !progressBar.visible && enabled
+                        property color buttonBorderColor: effective ? "white" : "transparent"
 
                         onEntered: opacity = 1.0
                         onExited: opacity = enabled ? theme.blurOpacity : 0.4
@@ -1169,6 +1182,10 @@ Window {
                                     target: proxyBorder
                                     property: "opacity"
                                     value: 0
+                                }
+
+                                ScriptAction {
+                                    script: cooldownTimer.restart()
                                 }
                             }
                         },

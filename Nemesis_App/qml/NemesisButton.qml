@@ -67,7 +67,7 @@ Item {
         states: [
             State {
                 name: "pressed"
-                when: buttonMouseArea.pressed
+                when: customButton.enabled && buttonMouseArea.pressed
 
                 PropertyChanges {
                     target: buttonText
@@ -82,7 +82,7 @@ Item {
             },
             State {
                 name: "released"
-                when: !buttonMouseArea.pressed
+                when: !customButton.enabled || !buttonMouseArea.pressed
 
                 PropertyChanges {
                     target: buttonText
@@ -112,6 +112,7 @@ Item {
     MouseArea {
         id: buttonMouseArea
         anchors.fill: parent
+        enabled: customButton.enabled
         hoverEnabled: customButton.hoverEnabled
 
         onEntered: {
