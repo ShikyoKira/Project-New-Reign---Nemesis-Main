@@ -78,25 +78,21 @@ void nemesis::HkxCharacter::CompileFileAsHkx(const std::filesystem::path& filepa
 
     if (entry)
     {
-        auto future = CopyFromCache(entry, filepath);
-        Compile(state);
+        CopyFromCacheSync(entry, filepath);
+        PopulateAnimationOrder(state);
 
         if (!is_build_info)
         {
             state.AddCheckSum(filepath, std::to_string(entry->Crc32));
         }
-
-        future.get();
     }
     else
     {
-        DeqNstr lines = Compile(state);
-        UMap<size_t, const nemesis::Line*> modded_lines;
-        std::string content = FlattenCompiledLines(lines, modded_lines);
+        DeqNstr lines       = Compile(state);
+        std::string content = FlattenCompiledLines(lines);
 
-        CompileToHkx(
-            hash, filepath, content, state, platform, version, include_xml, modded_lines, []() {}, is_default)
-            .get();
+        CompileToHkxSync(
+            hash, filepath, std::move(content), state, platform, version, include_xml, &lines, nullptr, is_default);
     }
 
     Logger::Log(LITERAL_PATH("Compiled Target File: ") + PATH_TO_STRING(filepath));
@@ -124,12 +120,11 @@ void nemesis::HkxCharacter::ScheduleCompileFileAs(const std::filesystem::path& f
 
     auto entry
         = (skip_cache || NemesisInfo::IsRebuildCache()) ? nullptr : nemesis::CacheManager::GetEntry(hash);
-    std::future<void> future;
 
     if (entry)
     {
-        future = CopyFromCache(entry, filepath, callback);
-        Compile(state);
+        CopyFromCacheSync(entry, filepath, std::move(callback));
+        PopulateAnimationOrder(state);
 
         if (!is_build_info)
         {
@@ -138,29 +133,87 @@ void nemesis::HkxCharacter::ScheduleCompileFileAs(const std::filesystem::path& f
     }
     else
     {
-        SPtr<DeqNstr> lines = std::make_shared<DeqNstr>();
-        CompileTo(*lines, state);
+        DeqNstr lines;
+        CompileTo(lines, state);
 
-        UMap<size_t, const nemesis::Line*> modded_lines;
-        std::string content = FlattenCompiledLines(*lines, modded_lines);
+        std::string content = FlattenCompiledLines(lines);
 
-        future = CompileToHkx(hash,
-                              filepath,
-                              content,
-                              state,
-                              platform,
-                              version,
-                              include_xml,
-                              modded_lines,
-                              // lines is required to be included to keep it alive throughout
-                              // the whole async process for modded_lines reference when
-                              // there is an error during compilation
-                              [hash, lines, callback]() { callback(); },
-                              is_default);
+        CompileToHkxSync(hash,
+                         filepath,
+                         std::move(content),
+                         state,
+                         platform,
+                         version,
+                         include_xml,
+                         &lines,
+                         std::move(callback),
+                         is_default);
     }
+}
 
-    std::scoped_lock<std::mutex> lock(CompileFutureMutex);
-    CompileFuture.emplace_back(std::move(future));
+void nemesis::HkxCharacter::PopulateAnimationOrder(nemesis::CompileState& state) const
+{
+    auto uhandler_add = std::make_unique<void*>(nullptr);
+    auto handler_add  = uhandler_add.get();
+
+    auto animation_add = std::make_shared<std::function<void(nemesis::Line&, const nemesis::NObject&)>>(
+        [handler_add, &state, this](nemesis::Line& line, const nemesis::NObject&)
+        {
+            if (line.find("</hkparam>") != NOT_FOUND)
+            {
+                state.RemoveAddLineHandler(*handler_add);
+                auto& alter_anim_repo = state.GetAlterAnimRepository();
+                auto alter_anim_list  = alter_anim_repo.GetAlterAnimationList();
+
+                auto& ex_anim_repo = state.GetExAnimationRepository();
+                auto anim_list     = ex_anim_repo.GetExAnimationList(TargetPath);
+
+                for (auto& anim : anim_list)
+                {
+                    state.AddAnimationToOrder(anim->string());
+                }
+
+                if (alter_anim_repo.IsSupportedCharacter(TargetPath))
+                {
+                    for (auto& alter_anim : alter_anim_list)
+                    {
+                        state.AddAnimationToOrder(nemesis::to_utf8_string(alter_anim));
+                    }
+                }
+
+                return;
+            }
+
+            std::string str_value;
+
+            if (!TryGetValueInHkcString(line, str_value)) return;
+
+            state.AddAnimationToOrder(str_value);
+        });
+
+    (*handler_add) = state.InsertAddLineHandler(
+        [handler_add, &state, animation_add](nemesis::Line& line)
+        {
+            if (line.find(R"(<hkparam name="animationNames" numelements=)") == NOT_FOUND) return;
+
+            auto address = *handler_add;
+            *handler_add = state.InsertAddLineHandler(*animation_add);
+            state.RemoveAddLineHandler(address);
+        });
+
+    DeqNstr scratch;
+
+    {
+        std::scoped_lock<std::mutex> lock(NodeMutex);
+
+        for (const auto& [id, node_ptr] : NodeMap)
+        {
+            if (node_ptr->GetClassName() != "hkbCharacterStringData") continue;
+
+            node_ptr->CompileTo(scratch, state);
+            break;
+        }
+    }
 }
 
 void nemesis::HkxCharacter::CompileTo(DeqNstr& lines, nemesis::CompileState& state) const

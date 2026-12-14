@@ -56,9 +56,9 @@ void nemesis::NLine::CompileTo(DeqNstr& lines, nemesis::CompileState& state) con
     {
         if (!ModLines.empty())
         {
-            auto mods = state.GetSelectedMods();
+            const auto& mods = state.GetSelectedMods();
 
-            for (auto& mod : mods)
+            for (const auto& mod : mods)
             {
                 auto modline = ModLines.find(mod);
 
@@ -78,32 +78,34 @@ void nemesis::NLine::CompileTo(DeqNstr& lines, nemesis::CompileState& state) con
             return;
         }
 
-        VecStr tokens;
-        tokens.reserve(Value->length());
-        std::string merged;
-        merged.reserve(Value->length() + 16);
+        thread_local VecStr tokens;
+        const size_t val_len = Value->length();
+        tokens.resize(val_len);
 
-        for (size_t i = 0; i < Value->length(); ++i)
+        for (size_t i = 0; i < val_len; ++i)
         {
-            tokens.emplace_back(1, (*Value)[i]);
+            tokens[i].assign(1, (*Value)[i]);
         }
 
-        for (auto& modifier_list : Modifiers)
+        for (const auto& modifier_list : Modifiers)
         {
-            for (auto& mod : modifier_list.second)
+            for (const auto& mod : modifier_list.second)
             {
                 mod->Apply(tokens, state);
             }
         }
 
-        for (size_t i = 0; i < tokens.size(); ++i)
+        std::string merged;
+        merged.reserve(val_len + 16);
+
+        for (size_t i = 0; i < val_len; ++i)
         {
             merged.append(tokens[i]);
         }
 
         if (merged.find(ns::DeleteLine()) != NOT_FOUND) return;
 
-        auto& line_ref = lines.emplace_back(merged, Value->GetLineNumber(), Value->GetFilePath());
+        auto& line_ref = lines.emplace_back(merged, Value->GetLineNumber(), Value->GetFilePathPtr());
         state.RaiseAddLineEvent(line_ref, *this);
     }
     catch (const nemesis::Exception&)

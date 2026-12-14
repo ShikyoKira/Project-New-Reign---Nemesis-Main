@@ -46,28 +46,28 @@ namespace nemesis
         DeqNstr CompileAllTemplates(nemesis::CompileState& state) const;
         DeqNstr CompileAllSubTemplates(nemesis::CompileState& state) const;
 
-        std::future<void> CompileToHkx(const std::string& hash,
-                                       const std::filesystem::path& hkx_path,
-                                       const std::string& contents,
-                                       nemesis::CompileState& state,
-                                       nemesis::PlatformType platform,
-                                       nemesis::HavokVersion version,
-                                       bool include_xml,
-                                       const UMap<size_t, const nemesis::Line*>& modded_lines,
-                                       std::function<void()> callback,
-                                       bool is_default_cache = false) const;
+        void CompileToHkxSync(const std::string& hash,
+                              const std::filesystem::path& hkx_path,
+                              std::string&& contents,
+                              nemesis::CompileState& state,
+                              nemesis::PlatformType platform,
+                              nemesis::HavokVersion version,
+                              bool include_xml,
+                              const DeqNstr* source_lines,
+                              std::function<void()> callback,
+                              bool is_default_cache = false) const;
 
-        std::future<void> CopyFromCache(const SPtr<const nemesis::CacheEntry>& entry,
-                                        const std::filesystem::path& output_path,
-                                        std::function<void()> callback = nullptr) const;
+        void CopyFromCacheSync(const SPtr<const nemesis::CacheEntry>& entry,
+                               const std::filesystem::path& output_path,
+                               std::function<void()> callback = nullptr) const;
 
         bool IsUnmodified(nemesis::CompileState& state) const;
         std::string GetDefaultCacheKey(nemesis::PlatformType platform,
                                        nemesis::HavokVersion version) const;
 
         static std::string GetFileFingerprint(const std::filesystem::path& filepath);
-        static std::string FlattenCompiledLines(const DeqNstr& lines,
-                                                UMap<size_t, const nemesis::Line*>& modded_lines);
+        static std::string FlattenCompiledLines(const DeqNstr& lines);
+        static const nemesis::Line* FindSourceLine(const DeqNstr& lines, size_t target_line) noexcept;
 
     public:
         virtual std::filesystem::path CompileFile(nemesis::CompileState& state,

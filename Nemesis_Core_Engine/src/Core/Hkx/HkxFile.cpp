@@ -139,17 +139,19 @@ DeqNstr nemesis::HkxFile::CompileAllSubTemplates(nemesis::CompileState& state) c
     return lines;
 }
 
-std::future<void> nemesis::HkxFile::CompileToHkx(const std::string& hash,
-                                                 const std::filesystem::path& hkx_path,
-                                                 const std::string& contents,
-                                                 nemesis::CompileState& state,
-                                                 nemesis::PlatformType platform,
-                                                 nemesis::HavokVersion version,
-                                                 bool include_xml,
-                                                 const UMap<size_t, const nemesis::Line*>& modded_lines,
-                                                 std::function<void()> callback,
-                                                 bool is_default_cache) const
+void nemesis::HkxFile::CompileToHkxSync(const std::string& hash,
+                                        const std::filesystem::path& hkx_path,
+                                        std::string&& contents,
+                                        nemesis::CompileState& state,
+                                        nemesis::PlatformType platform,
+                                        nemesis::HavokVersion version,
+                                        bool include_xml,
+                                        const DeqNstr* source_lines,
+                                        std::function<void()> callback,
+                                        bool is_default_cache) const
 {
+    if (StopProcessFlag) return;
+
     if (hkx_path.has_parent_path())
     {
         std::error_code ec;
@@ -165,109 +167,91 @@ std::future<void> nemesis::HkxFile::CompileToHkx(const std::string& hash,
 
     bool output_xml = NemesisInfo::IsXmlOutput();
 
-    return std::async(
-        [hash,
-         hkx_path,
-         debug_xml_path,
-         contents,
-         platform,
-         version,
-         include_xml,
-         output_xml,
-         &state,
-         modded_lines,
-         callback,
-         is_default_cache]()
+    if (include_xml && !output_xml)
+    {
+        std::ofstream file(debug_xml_path);
+
+        if (!file.is_open())
         {
-            if (StopProcessFlag) return;
+            std::error_code ec(errno, std::system_category());
+            throw nemesis::NObjectException("Failed to open file: \""
+                                            + nemesis::to_utf8_string(debug_xml_path)
+                                            + "\"\nMessage: " + ec.message());
+        }
 
-            if (include_xml && !output_xml)
+        file << contents;
+        file.close();
+    }
+
+    nemesis::PackfileSerializer ser(platform, version);
+
+    try
+    {
+        nemesis::NemxDeserializer des;
+        des.LoadXml(std::move(contents));
+        auto packfile = des.Deserialize();
+
+        if (include_xml && output_xml)
+        {
+            nemesis::XmlSerializer xml_ser(version);
+            xml_ser.Serialize(packfile);
+            xml_ser.Save(debug_xml_path);
+        }
+
+        ser.Serialize(packfile);
+        ser.Save(hkx_path);
+    }
+    catch (const std::exception& ex)
+    {
+        std::regex rgx(R"(([,\s\(]Line\:)\s([0-9]+))");
+        std::smatch match;
+        std::string msg(ex.what());
+
+        if (source_lines && std::regex_search(msg, match, rgx))
+        {
+            if (const nemesis::Line* src = FindSourceLine(*source_lines, std::stoul(match[2])))
             {
-                std::ofstream file(debug_xml_path);
-
-                if (!file.is_open())
-                {
-                    std::error_code ec(errno, std::system_category());
-                    throw nemesis::NObjectException("Failed to open file: \""
-                                                    + nemesis::to_utf8_string(debug_xml_path)
-                                                    + "\"\nMessage: " + ec.message());
-                }
-
-                file << contents;
-                file.close();
+                msg = std::regex_replace(msg,
+                                         rgx,
+                                         "$1 " + std::to_string(src->GetLineNumber())
+                                             + ", File: " + nemesis::to_utf8_string(src->GetFilePath()));
             }
+        }
 
-            nemesis::PackfileSerializer ser(platform, version);
+        throw nemesis::NObjectException(msg + "\nFailed to output hkx file (File: "
+                                        + nemesis::to_utf8_string(hkx_path) + ")");
+    }
 
-            try
-            {
-                nemesis::NemxDeserializer des;
-                des.LoadXml(contents);
-                auto packfile = des.Deserialize();
+    std::string data = ser.RawData();
 
-                if (include_xml && output_xml)
-                {
-                    nemesis::XmlSerializer xml_ser(version);
-                    xml_ser.Serialize(packfile);
-                    xml_ser.Save(debug_xml_path);
-                }
+    if (!hash.empty())
+    {
+        nemesis::CacheManager::AddEntry(hash, data, is_default_cache);
+    }
 
-                ser.Serialize(packfile);
-                ser.Save(hkx_path);
-            }
-            catch (const std::exception& ex)
-            {
-                std::regex rgx(R"(([,\s\(]Line\:)\s([0-9]+))");
-                std::smatch match;
-                std::string msg(ex.what());
+    if (std::filesystem::exists(hkx_path))
+    {
+        if (!nemesis::iequals(PATH_TO_STRING(hkx_path.filename()), LITERAL_PATH("build_info.hkx")))
+        {
+            static nemesis::CRC32 crc32;
+            size_t checksum = crc32.FullCRC(data);
+            state.AddCheckSum(hkx_path, std::to_string(checksum));
+        }
 
-                if (std::regex_search(msg, match, rgx))
-                {
-                    auto itr = modded_lines.find(std::stoul(match[2]));
+        if (callback) callback();
+        return;
+    }
 
-                    if (itr != modded_lines.end())
-                    {
-                        msg = std::regex_replace(msg,
-                                                 rgx,
-                                                 "$1 " + std::to_string(itr->second->GetLineNumber())
-                                                     + ", File: "
-                                                     + nemesis::to_utf8_string(itr->second->GetFilePath()));
-                    }
-                }
-
-                throw nemesis::NObjectException(
-                    msg + "\nFailed to output hkx file (File: " + nemesis::to_utf8_string(hkx_path) + ")");
-            }
-
-            std::string data = ser.RawData();
-
-            if (!hash.empty())
-            {
-                nemesis::CacheManager::AddEntry(hash, data, is_default_cache);
-            }
-
-            if (std::filesystem::exists(hkx_path))
-            {
-                if (!nemesis::iequals(PATH_TO_STRING(hkx_path.filename()), LITERAL_PATH("build_info.hkx")))
-                {
-                    static nemesis::CRC32 crc32;
-                    size_t checksum = crc32.FullCRC(data);
-                    state.AddCheckSum(hkx_path, std::to_string(checksum));
-                }
-
-                callback();
-                return;
-            }
-
-            throw nemesis::NObjectException(
-                "Failed to output hkx file (File: " + nemesis::to_utf8_string(hkx_path) + ")");
-        });
+    throw nemesis::NObjectException("Failed to output hkx file (File: " + nemesis::to_utf8_string(hkx_path)
+                                    + ")");
 }
 
-std::future<void> nemesis::HkxFile::CopyFromCache(const SPtr<const nemesis::CacheEntry>& entry,
-                                                  const std::filesystem::path& output_path,
-                                                  std::function<void()> callback) const
+void nemesis::HkxFile::CopyFromCacheSync(const SPtr<const nemesis::CacheEntry>& entry,
+                                         const std::filesystem::path& output_path,
+                                         std::function<void()> callback) const
 {
+    if (StopProcessFlag) return;
+
     if (output_path.has_parent_path())
     {
         std::error_code ec;
@@ -279,28 +263,20 @@ std::future<void> nemesis::HkxFile::CopyFromCache(const SPtr<const nemesis::Cach
     std::error_code rm_ec;
     std::filesystem::remove(debug_xml_path, rm_ec);
 
-    return std::async(
-        [entry, output_path, callback = std::move(callback)]()
-        {
-            if (StopProcessFlag) return;
+    std::ofstream out(output_path, std::ios::binary);
 
-            std::ofstream out(output_path, std::ios::binary);
+    if (!out)
+    {
+        std::error_code ec(errno, std::system_category());
+        throw nemesis::NObjectException("Failed to open file: \""
+                                        + nemesis::to_utf8_string(output_path)
+                                        + "\"\nMessage: " + ec.message());
+    }
 
-            if (!out)
-            {
-                std::error_code ec(errno, std::system_category());
-                throw nemesis::NObjectException("Failed to open file: \""
-                                                + nemesis::to_utf8_string(output_path)
-                                                + "\"\nMessage: " + ec.message());
-            }
+    out.write(entry->Data.data(), entry->Data.size());
+    out.close();
 
-            out.write(entry->Data.data(), entry->Data.size());
-            out.close();
-
-            if (!callback) return;
-
-            callback();
-        });
+    if (callback) callback();
 }
 
 bool nemesis::HkxFile::IsUnmodified(nemesis::CompileState& state) const
@@ -367,8 +343,7 @@ std::string nemesis::HkxFile::GetFileFingerprint(const std::filesystem::path& fi
     return nemesis::to_utf8_string(filepath) + "|" + std::to_string(fsize) + "|" + std::to_string(mtime);
 }
 
-std::string nemesis::HkxFile::FlattenCompiledLines(const DeqNstr& lines,
-                                                   UMap<size_t, const nemesis::Line*>& modded_lines)
+std::string nemesis::HkxFile::FlattenCompiledLines(const DeqNstr& lines)
 {
     size_t total_size = 0;
 
@@ -379,21 +354,31 @@ std::string nemesis::HkxFile::FlattenCompiledLines(const DeqNstr& lines,
 
     std::string content;
     content.reserve(total_size);
-    size_t line_counter = 0;
 
     for (const auto& line : lines)
     {
         content.append(line.ToString());
         content.push_back('\n');
-        line_counter += std::count(line.begin(), line.end(), '\n') + 1;
-        auto* file_ptr = line.GetFilePathPtr();
-
-        if (!file_ptr) continue;
-
-        modded_lines.insert({line_counter, &line});
     }
 
     return content;
+}
+
+const nemesis::Line* nemesis::HkxFile::FindSourceLine(const DeqNstr& lines, size_t target_line) noexcept
+{
+    size_t line_counter = 0;
+
+    for (const auto& line : lines)
+    {
+        line_counter += std::count(line.begin(), line.end(), '\n') + 1;
+
+        if (line_counter == target_line)
+        {
+            return line.GetFilePathPtr() ? &line : nullptr;
+        }
+    }
+
+    return nullptr;
 }
 
 std::string nemesis::HkxFile::GetDefaultCacheKey(nemesis::PlatformType platform,
@@ -489,7 +474,7 @@ void nemesis::HkxFile::CompileFileAsHkx(const std::filesystem::path& filepath,
 
     if (entry)
     {
-        CopyFromCache(entry, filepath).get();
+        CopyFromCacheSync(entry, filepath);
 
         if (!is_build_info)
         {
@@ -498,13 +483,11 @@ void nemesis::HkxFile::CompileFileAsHkx(const std::filesystem::path& filepath,
     }
     else
     {
-        DeqNstr lines = Compile(state);
-        UMap<size_t, const nemesis::Line*> modded_lines;
-        std::string content = FlattenCompiledLines(lines, modded_lines);
+        DeqNstr lines       = Compile(state);
+        std::string content = FlattenCompiledLines(lines);
 
-        CompileToHkx(
-            hash, filepath, content, state, platform, version, include_xml, modded_lines, []() {}, is_default)
-            .get();
+        CompileToHkxSync(
+            hash, filepath, std::move(content), state, platform, version, include_xml, &lines, nullptr, is_default);
     }
 
     Logger::Log(LITERAL_PATH("Compiled Target File: ") + PATH_TO_STRING(filepath));
@@ -559,11 +542,10 @@ void nemesis::HkxFile::ScheduleCompileFileAs(const std::filesystem::path& filepa
 
     auto entry
         = (skip_cache || NemesisInfo::IsRebuildCache()) ? nullptr : nemesis::CacheManager::GetEntry(hash);
-    std::future<void> future;
 
     if (entry)
     {
-        future = CopyFromCache(entry, filepath, callback);
+        CopyFromCacheSync(entry, filepath, std::move(callback));
 
         if (!is_build_info)
         {
@@ -572,29 +554,22 @@ void nemesis::HkxFile::ScheduleCompileFileAs(const std::filesystem::path& filepa
     }
     else
     {
-        SPtr<DeqNstr> lines = std::make_shared<DeqNstr>();
-        CompileTo(*lines, state);
+        DeqNstr lines;
+        CompileTo(lines, state);
 
-        UMap<size_t, const nemesis::Line*> modded_lines;
-        std::string content = FlattenCompiledLines(*lines, modded_lines);
+        std::string content = FlattenCompiledLines(lines);
 
-        future = CompileToHkx(hash,
-                              filepath,
-                              content,
-                              state,
-                              platform,
-                              version,
-                              include_xml,
-                              modded_lines,
-                              // lines is required to be included to keep it alive throughout
-                              // the whole async process for modded_lines reference when
-                              // there is an error during compilation
-                              [hash, lines, callback]() { callback(); },
-                              is_default);
+        CompileToHkxSync(hash,
+                         filepath,
+                         std::move(content),
+                         state,
+                         platform,
+                         version,
+                         include_xml,
+                         &lines,
+                         std::move(callback),
+                         is_default);
     }
-
-    std::scoped_lock<std::mutex> lock(CompileFutureMutex);
-    CompileFuture.emplace_back(std::move(future));
 }
 
 void nemesis::HkxFile::ScheduleCompileFileAs(const std::filesystem::path& filepath,

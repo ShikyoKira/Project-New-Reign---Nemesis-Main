@@ -10,6 +10,7 @@ namespace nemesis
     {
     private:
         static void PopulateContentsFromFile(nemesis::HkxCharacter& character);
+        void PopulateAnimationOrder(nemesis::CompileState& state) const;
 
         HkxCharacter() = default;
 
