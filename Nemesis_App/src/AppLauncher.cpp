@@ -11,18 +11,121 @@
 #include <QTextStream>
 #include <QRegularExpression>
 
+#ifdef Q_OS_WIN
+#include <windows.h>
+#endif
+
 #include "AppLauncher.h"
 #include "Translator.h"
+
+class ProcessWorker : public QObject
+{
+    Q_OBJECT
+public:
+    explicit ProcessWorker(QObject* parent = nullptr)
+        : QObject(parent)
+    {
+    }
+
+public slots:
+    void startProcess(const QString& program_path, const QStringList& args)
+    {
+        ensureProcess();
+        current_program_path = program_path;
+        process->start(QDir::toNativeSeparators(program_path), args);
+    }
+
+    void writeInput(const QByteArray& data)
+    {
+        if (process && process->isWritable())
+        {
+            process->write(data);
+        }
+    }
+
+    void killProcess()
+    {
+        if (!process || process->state() == QProcess::NotRunning) return;
+
+        process->disconnect(this);
+
+#ifdef Q_OS_WIN
+        // QProcess::terminate() posts WM_CLOSE, which is ignored by console processes like Nemesis_Engine.
+        process->kill();
+        process->waitForFinished(500);
+#else
+        process->terminate();
+
+        if (!process->waitForFinished(1000))
+        {
+            process->kill();
+            process->waitForFinished(500);
+        }
+#endif
+    }
+
+signals:
+    void stdoutReady(const QString& output);
+    void stderrReady(const QString& error);
+    void processStarted();
+    void processFailedToStart(const QString& program_path);
+    void processFinished(int exit_code, QProcess::ExitStatus exit_status);
+
+private:
+    void ensureProcess()
+    {
+        if (process) return;
+
+        process = new QProcess(this);
+#ifdef Q_OS_WIN
+        process->setCreateProcessArgumentsModifier(
+            [](QProcess::CreateProcessArguments* args) { args->flags |= BELOW_NORMAL_PRIORITY_CLASS; });
+#endif
+        connect(process, &QProcess::readyReadStandardOutput, this, [this]() {
+            QString out = process->readAllStandardOutput();
+            if (!out.isEmpty()) emit stdoutReady(out);
+        });
+        connect(process, &QProcess::readyReadStandardError, this, [this]() {
+            QString err = process->readAllStandardError();
+            if (!err.isEmpty()) emit stderrReady(err);
+        });
+        connect(process, &QProcess::started, this, &ProcessWorker::processStarted);
+        connect(process, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
+            if (error == QProcess::FailedToStart)
+            {
+                emit processFailedToStart(current_program_path);
+            }
+        });
+        connect(process, &QProcess::finished, this, &ProcessWorker::processFinished);
+    }
+
+    QProcess* process = nullptr;
+    QString current_program_path;
+};
 
 AppLauncher::AppLauncher(Translator* translator, QObject* parent)
     : QObject{parent}
     , translator{translator}
+    , worker{new ProcessWorker()}
+    , is_started{false}
+    , is_read_ready{false}
+    , has_error{false}
+    , engine_ready{false}
 {
-    process = new QProcess(this);
+    worker->moveToThread(&process_thread);
 
-    connect(process, &QProcess::readyReadStandardOutput, this, &AppLauncher::readOutput);
-    connect(process, &QProcess::readyReadStandardError, this, &AppLauncher::readError);
-    connect(process, &QProcess::finished, this, &AppLauncher::runFinished);
+    connect(&process_thread, &QThread::finished, worker, &QObject::deleteLater);
+    connect(worker, &ProcessWorker::stdoutReady, this, &AppLauncher::onStdoutReady, Qt::QueuedConnection);
+    connect(worker, &ProcessWorker::stderrReady, this, &AppLauncher::onStderrReady, Qt::QueuedConnection);
+    connect(worker, &ProcessWorker::processStarted, this, &AppLauncher::onProcessStarted, Qt::QueuedConnection);
+    connect(worker,
+            &ProcessWorker::processFailedToStart,
+            this,
+            &AppLauncher::onProcessFailedToStart,
+            Qt::QueuedConnection);
+    connect(worker, &ProcessWorker::processFinished, this, &AppLauncher::runFinished, Qt::QueuedConnection);
+
+    process_thread.start();
 }
 
 AppLauncher::~AppLauncher()
@@ -35,6 +138,8 @@ void AppLauncher::launchProgram(const QString& program_path, const QStringList& 
     is_read_ready = !is_preload;
     has_error     = false;
     engine_ready  = false;
+    is_started    = false;
+    is_running.store(true, std::memory_order_release);
     output_buffer.clear();
     pending_line.clear();
     input_buffer.clear();
@@ -60,20 +165,31 @@ void AppLauncher::launchProgram(const QString& program_path, const QStringList& 
 
     qDebug() << "Starting program: \"" << program_path << "\" " << args_str;
 
-    process->start(QDir::toNativeSeparators(program_path), args);
-
-    if (process->waitForStarted()) return;
-
-    qWarning() << "Failed to start program: " << program_path;
+    current_program_path = program_path;
     QMetaObject::invokeMethod(
-        this,
-        [this]() { emit finishedReceived(); },
+        worker,
+        [w = worker, program_path, args]() { w->startProcess(program_path, args); },
         Qt::QueuedConnection);
 }
- 
+
+void AppLauncher::onProcessStarted()
+{
+    is_started = true;
+    flushInputBufferIfReady();
+}
+
+void AppLauncher::onProcessFailedToStart(const QString& program_path)
+{
+    is_started = false;
+    is_running.store(false, std::memory_order_release);
+    qWarning() << "Failed to start program: " << program_path;
+    input_buffer.clear();
+    emit finishedReceived();
+}
+
 Q_INVOKABLE void AppLauncher::writeToProgram(const QStringList& args)
 {
-    if (!process->isWritable()) return;
+    if (!is_running.load(std::memory_order_acquire)) return;
 
     auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(
         std::chrono::high_resolution_clock::now().time_since_epoch());
@@ -90,32 +206,37 @@ Q_INVOKABLE void AppLauncher::writeToProgram(const QStringList& args)
 
     std::scoped_lock<std::mutex> lock(read_mutex);
     is_read_ready = true;
-    QTextStream stream(&output_buffer, QIODevice::ReadOnly);
 
-    while (!stream.atEnd())
+    if (!output_buffer.isEmpty())
     {
-        readFormattedOutput(stream.readLine() + "\n");
+        QString buffered = std::move(output_buffer);
+        output_buffer.clear();
+        readFormattedOutput(buffered);
     }
 
-    output_buffer.clear();
     flushInputBufferIfReady();
 }
 
 Q_INVOKABLE bool AppLauncher::isRunning() const
 {
-    return process && process->state() != QProcess::NotRunning;
+    return is_running.load(std::memory_order_acquire);
 }
 
 void AppLauncher::flushInputBufferIfReady()
 {
-    if (!engine_ready || input_buffer.isEmpty() || !process->isWritable()) return;
+    if (!engine_ready || !is_started || input_buffer.isEmpty()) return;
 
-    process->write(input_buffer + "\n");
+    QByteArray payload = input_buffer + "\n";
     input_buffer.clear();
     engine_ready = false;
+
+    QMetaObject::invokeMethod(
+        worker,
+        [w = worker, payload]() { w->writeInput(payload); },
+        Qt::QueuedConnection);
 }
 
-bool AppLauncher::tryHandleJsonLine(const QString& line)
+bool AppLauncher::tryHandleJsonLine(const QString& line, QString& batched_output)
 {
     QString trimmed = line.trimmed();
 
@@ -180,6 +301,12 @@ bool AppLauncher::tryHandleJsonLine(const QString& line)
 
     if (type == "error")
     {
+        if (!batched_output.isEmpty())
+        {
+            emit outputReceived(batched_output);
+            batched_output.clear();
+        }
+
         has_error   = true;
         QString msg = resolveJsonMessage();
 
@@ -201,7 +328,7 @@ bool AppLauncher::tryHandleJsonLine(const QString& line)
             msg.append('\n');
         }
 
-        emit outputReceived(msg);
+        batched_output.append(msg);
         return true;
     }
 
@@ -213,6 +340,7 @@ void AppLauncher::readFormattedOutput(const QString& output)
     static const QRegularExpression progress_rgx("\\x1b\\[999P(\\d+) / (\\d+)\\x1b\\[999E\\r?\\n");
     QString combined = pending_line + output;
     pending_line.clear();
+    QString batched_output;
     int pos = 0;
 
     while (pos < combined.length())
@@ -226,7 +354,6 @@ void AppLauncher::readFormattedOutput(const QString& output)
                 // Extract and process the progress number
                 int step = match.captured(1).toInt();
                 int max  = match.captured(2).toInt();
-                qDebug() << step << " / " << max;
                 emit progressUp(step, max);
             }
 
@@ -257,7 +384,7 @@ void AppLauncher::readFormattedOutput(const QString& output)
             QString regularLine = combined.mid(pos, newlineIndex - pos + 1);
             regularLine.replace("\r\n", "\n");
 
-            if (tryHandleJsonLine(regularLine))
+            if (tryHandleJsonLine(regularLine, batched_output))
             {
                 pos = newlineIndex + 1;
                 continue;
@@ -270,28 +397,35 @@ void AppLauncher::readFormattedOutput(const QString& output)
             }
             else
             {
-                qDebug() << regularLine;
-
                 if (regularLine.startsWith("[ERROR]"))
                 {
+                    if (!batched_output.isEmpty())
+                    {
+                        emit outputReceived(batched_output);
+                        batched_output.clear();
+                    }
+
                     has_error = true;
                     emit errorReceived(regularLine);
                 }
                 else
                 {
-                    emit outputReceived(regularLine);
+                    batched_output.append(regularLine);
                 }
             }
 
             pos = newlineIndex + 1;
         }
     }
+
+    if (!batched_output.isEmpty())
+    {
+        emit outputReceived(batched_output);
+    }
 }
 
-void AppLauncher::readOutput()
+void AppLauncher::onStdoutReady(const QString& output)
 {
-    QString output = process->readAllStandardOutput();
-
     std::scoped_lock<std::mutex> lock(read_mutex);
 
     if (!is_read_ready)
@@ -300,18 +434,19 @@ void AppLauncher::readOutput()
         return;
     }
 
-    qDebug() << "Console: " << output;
     readFormattedOutput(output);
 }
 
-void AppLauncher::readError()
+void AppLauncher::onStderrReady(const QString& error)
 {
-    QString error = process->readAllStandardError();
     emit errorReceived(error);
 }
 
 void AppLauncher::runFinished(int exit_code, QProcess::ExitStatus exit_status)
 {
+    is_started = false;
+    is_running.store(false, std::memory_order_release);
+
     {
         std::scoped_lock<std::mutex> lock(read_mutex);
 
@@ -319,8 +454,9 @@ void AppLauncher::runFinished(int exit_code, QProcess::ExitStatus exit_status)
         {
             QString leftover = pending_line;
             pending_line.clear();
+            QString batched_output;
 
-            if (!tryHandleJsonLine(leftover))
+            if (!tryHandleJsonLine(leftover, batched_output))
             {
                 if (leftover.startsWith("[ERROR]"))
                 {
@@ -329,8 +465,13 @@ void AppLauncher::runFinished(int exit_code, QProcess::ExitStatus exit_status)
                 }
                 else
                 {
-                    emit outputReceived(leftover);
+                    batched_output.append(leftover);
                 }
+            }
+
+            if (!batched_output.isEmpty())
+            {
+                emit outputReceived(batched_output);
             }
         }
     }
@@ -352,21 +493,15 @@ void AppLauncher::runFinished(int exit_code, QProcess::ExitStatus exit_status)
 
 void AppLauncher::quitRunningProcess()
 {
-    if (process->state() == QProcess::NotRunning) return;
-
-    process->disconnect(this);
-
-#ifdef Q_OS_WIN
-    // QProcess::terminate() posts WM_CLOSE, which is ignored by console processes like Nemesis_Engine.
-    process->kill();
-    process->waitForFinished(500);
-#else
-    process->terminate();
-
-    if (!process->waitForFinished(1000))
+    if (process_thread.isRunning())
     {
-        process->kill();
-        process->waitForFinished(500);
+        QMetaObject::invokeMethod(worker, &ProcessWorker::killProcess, Qt::BlockingQueuedConnection);
+        process_thread.quit();
+        process_thread.wait();
     }
-#endif
+
+    is_started = false;
+    is_running.store(false, std::memory_order_release);
 }
+
+#include "AppLauncher.moc"

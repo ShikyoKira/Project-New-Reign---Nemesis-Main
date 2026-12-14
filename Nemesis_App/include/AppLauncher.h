@@ -1,10 +1,13 @@
 #pragma once
 
+#include <atomic>
 #include <mutex>
 #include <QObject>
 #include <QProcess>
+#include <QThread>
 
 class Translator;
+class ProcessWorker;
 
 class AppLauncher : public QObject
 {
@@ -20,7 +23,7 @@ public:
     void readFormattedOutput(const QString& output);
 
 private:
-    bool tryHandleJsonLine(const QString& line);
+    bool tryHandleJsonLine(const QString& line, QString& batched_output);
     void flushInputBufferIfReady();
 
 signals:
@@ -30,8 +33,10 @@ signals:
     void progressUp(int step, int max);
 
 private slots:
-    void readOutput();
-    void readError();
+    void onStdoutReady(const QString& output);
+    void onStderrReady(const QString& error);
+    void onProcessStarted();
+    void onProcessFailedToStart(const QString& program_path);
     void runFinished(int exit_code, QProcess::ExitStatus exit_status);
 
 public slots:
@@ -39,12 +44,16 @@ public slots:
 
 private:
     Translator* translator;
-    QProcess* process;
+    QThread process_thread;
+    ProcessWorker* worker;
+    QString current_program_path;
     QString output_buffer;
     QString pending_line;
     QByteArray input_buffer;
     std::chrono::high_resolution_clock::time_point start_time;
     std::mutex read_mutex;
+    std::atomic<bool> is_running{false};
+    bool is_started;
     bool is_read_ready;
     bool has_error;
     bool engine_ready;

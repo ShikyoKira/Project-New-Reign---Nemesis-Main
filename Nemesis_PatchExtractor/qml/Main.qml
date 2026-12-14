@@ -1305,7 +1305,6 @@ Window {
 
                                 SequentialAnimation {
                                     loops: 2
-                                    running: true
 
                                     PropertyAction {
                                         target: innerProgressBlock
@@ -1377,7 +1376,7 @@ Window {
                                 target: progressBarFill
                                 property: "width"
                                 duration: 600
-                                easing.type: Easing.InOutQuint
+                                easing.type: Easing.OutCubic
 
                                 onFinished: {
                                     if (progressBarFill.width >= progressBar.width && !extractor.extracting) {

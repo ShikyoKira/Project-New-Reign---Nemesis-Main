@@ -1169,7 +1169,6 @@ Window {
 
                             SequentialAnimation {
                                 loops: 2
-                                running: true
 
                                 PropertyAction {
                                     target: innerProgressBlock
@@ -1243,11 +1242,11 @@ Window {
                             id: progressBarAnimation
                             target: progressBarFill
                             property: "width"
-                            duration: 1000
-                            easing.type: Easing.InOutQuint
+                            duration: 600
+                            easing.type: Easing.OutCubic
                             
                             onFinished: {
-                                if (progressBarFill.width == progressBar.width) {
+                                if (progressBarFill.completed && progressBarFill.width >= scrollView.width - 0.5) {
                                     startZone.finish();
                                 }
                             }
@@ -1516,10 +1515,12 @@ Window {
                 }
 
                 onProgressUp: (step, max) => {
+                    if (max <= 0) return;
+
                     progressBarAnimation.stop();
-                    progressBarFill.completed = step / max == 1;
-                    progressBarAnimation.to = progressBar.width * step / max;
-                    progressBarAnimation.duration = Math.min((progressBarAnimation.to - progressBarFill.width) * 5, 1000);
+                    progressBarFill.completed = step / max >= 1;
+                    progressBarAnimation.to = scrollView.width * Math.min(1, step / max);
+                    progressBarAnimation.duration = Math.max(80, Math.min(Math.abs(progressBarAnimation.to - progressBarFill.width) * 4, 600));
                     progressBarAnimation.start();
                 }
             }
