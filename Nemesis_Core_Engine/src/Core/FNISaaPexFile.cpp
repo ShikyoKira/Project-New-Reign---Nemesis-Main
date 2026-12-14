@@ -1,6 +1,7 @@
 #include <fstream>
 
 #include "Core/FNISaaPexFile.h"
+#include "Utilities/File.h"
 
 #include "Logger.h"
 #include "NemesisInfo.h"
@@ -52,15 +53,6 @@ void nemesis::FNISaaPexFile::Patch(const nemesis::CompilationManager& manager)
 void nemesis::FNISaaPexFile::OutputPexFile(const std::filesystem::path& output_path)
 {
     std::filesystem::path path = NemesisInfo::PatchOutputPath(output_path);
-    std::filesystem::create_directories(path.parent_path());
-
-    std::ofstream file_out(path, std::ios::binary);
-
-    if (file_out.write(Buffer.data(), Buffer.size()))
-    {
-        Logger::Log(LITERAL_PATH("Exported FNISaaPexFile: ") + PATH_TO_STRING(path));
-        return;
-    }
-
-    throw std::runtime_error("Failed to write FNISaaPexFile (File: " + nemesis::to_utf8_string(path) + ")");
+    WriteFileIfChanged(path, Buffer.data(), Buffer.size());
+    Logger::Log(LITERAL_PATH("Exported FNISaaPexFile: ") + PATH_TO_STRING(path));
 }

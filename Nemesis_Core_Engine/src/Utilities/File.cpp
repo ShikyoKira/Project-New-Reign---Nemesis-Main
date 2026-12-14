@@ -1,3 +1,5 @@
+#include <algorithm>
+#include <cstring>
 #include <fstream>
 
 #include "Utilities/File.h"
@@ -354,4 +356,63 @@ void GetFileLines(const sf::path& filepath, VecStr& lines, bool emptylast)
 void GetFileLines(const sf::path& filepath, VecWstr& lines, bool emptylast)
 {
     GetFileSLines<std::wfstream>(filepath, lines, emptylast, wcondend);
+}
+
+bool WriteFileIfChanged(const std::filesystem::path& filepath, const char* data, size_t size)
+{
+    std::error_code ec;
+    auto existing_size = std::filesystem::file_size(filepath, ec);
+
+    if (!ec && existing_size == size)
+    {
+        std::ifstream existing(filepath, std::ios::binary);
+
+        if (existing.is_open())
+        {
+            char buf[65536];
+            size_t offset = 0;
+            bool identical = true;
+
+            while (offset < size)
+            {
+                size_t chunk = std::min(sizeof(buf), size - offset);
+                existing.read(buf, static_cast<std::streamsize>(chunk));
+
+                if (existing.gcount() != static_cast<std::streamsize>(chunk)
+                    || std::memcmp(buf, data + offset, chunk) != 0)
+                {
+                    identical = false;
+                    break;
+                }
+
+                offset += chunk;
+            }
+
+            if (identical) return false;
+        }
+    }
+
+    if (filepath.has_parent_path())
+    {
+        std::filesystem::create_directories(filepath.parent_path(), ec);
+    }
+
+    std::ofstream out(filepath, std::ios::binary);
+
+    if (!out.is_open())
+    {
+        std::error_code open_ec(errno, std::system_category());
+        throw std::runtime_error("Failed to open file: \"" + nemesis::to_utf8_string(filepath)
+                                 + "\"\nMessage: " + open_ec.message());
+    }
+
+    if (size > 0 && !out.write(data, static_cast<std::streamsize>(size)))
+    {
+        std::error_code write_ec(errno, std::system_category());
+        throw std::runtime_error("Failed to write file: \"" + nemesis::to_utf8_string(filepath)
+                                 + "\"\nMessage: " + write_ec.message());
+    }
+
+    out.close();
+    return true;
 }

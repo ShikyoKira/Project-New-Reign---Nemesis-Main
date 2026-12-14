@@ -6,6 +6,7 @@
 
 #include "Utilities/Algorithm.h"
 #include "Utilities/Crc32.h"
+#include "Utilities/File.h"
 #include "Utilities/LimitedConcurrency.h"
 #include "Utilities/OnScopeEnds.h"
 #include "Utilities/Sha256.h"
@@ -162,7 +163,6 @@ void nemesis::HkxFile::CompileToHkxSync(const std::string& hash,
     debug_xml_path.replace_extension(".debug.xml");
 
     std::error_code rm_ec;
-    std::filesystem::remove(hkx_path, rm_ec);
     std::filesystem::remove(debug_xml_path, rm_ec);
 
     bool output_xml = NemesisInfo::IsXmlOutput();
@@ -184,6 +184,7 @@ void nemesis::HkxFile::CompileToHkxSync(const std::string& hash,
     }
 
     nemesis::PackfileSerializer ser(platform, version);
+    std::string data;
 
     try
     {
@@ -199,10 +200,12 @@ void nemesis::HkxFile::CompileToHkxSync(const std::string& hash,
         }
 
         ser.Serialize(packfile);
-        ser.Save(hkx_path);
+        data = ser.RawData();
+        WriteFileIfChanged(hkx_path, data.data(), data.size());
     }
     catch (const std::exception& ex)
     {
+        std::filesystem::remove(hkx_path, rm_ec);
         std::regex rgx(R"(([,\s\(]Line\:)\s([0-9]+))");
         std::smatch match;
         std::string msg(ex.what());
@@ -221,8 +224,6 @@ void nemesis::HkxFile::CompileToHkxSync(const std::string& hash,
         throw nemesis::NObjectException(msg + "\nFailed to output hkx file (File: "
                                         + nemesis::to_utf8_string(hkx_path) + ")");
     }
-
-    std::string data = ser.RawData();
 
     if (!hash.empty())
     {
@@ -252,29 +253,19 @@ void nemesis::HkxFile::CopyFromCacheSync(const SPtr<const nemesis::CacheEntry>& 
 {
     if (StopProcessFlag) return;
 
-    if (output_path.has_parent_path())
-    {
-        std::error_code ec;
-        std::filesystem::create_directories(output_path.parent_path(), ec);
-    }
-
     std::filesystem::path debug_xml_path = output_path;
     debug_xml_path.replace_extension(".debug.xml");
     std::error_code rm_ec;
     std::filesystem::remove(debug_xml_path, rm_ec);
 
-    std::ofstream out(output_path, std::ios::binary);
-
-    if (!out)
+    try
     {
-        std::error_code ec(errno, std::system_category());
-        throw nemesis::NObjectException("Failed to open file: \""
-                                        + nemesis::to_utf8_string(output_path)
-                                        + "\"\nMessage: " + ec.message());
+        WriteFileIfChanged(output_path, entry->Data.data(), entry->Data.size());
     }
-
-    out.write(entry->Data.data(), entry->Data.size());
-    out.close();
+    catch (const std::exception& ex)
+    {
+        throw nemesis::NObjectException(ex.what());
+    }
 
     if (callback) callback();
 }

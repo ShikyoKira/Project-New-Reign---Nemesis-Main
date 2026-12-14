@@ -70,19 +70,9 @@ std::future<void> nemesis::AnimationDataSingleFile::CompileFileCore(const std::f
                                         ? nullptr
                                         : nemesis::CacheManager::GetEntry(hash);
 
-            std::ofstream file(filepath);
-
-            if (!file.is_open())
-            {
-                std::error_code ec(errno, std::system_category());
-                throw nemesis::NObjectException("Failed to open file: \"" + nemesis::to_utf8_string(filepath)
-                                                + "\"\nMessage: " + ec.message());
-            }
-
             if (entry)
             {
-                file.write(entry->Data.data(), static_cast<std::streamsize>(entry->Data.size()));
-                file.close();
+                WriteFileIfChanged(filepath, entry->Data.data(), entry->Data.size());
                 state.AddCheckSum(TargetPath, std::to_string(entry->Crc32));
                 callback();
                 return;
@@ -105,8 +95,7 @@ std::future<void> nemesis::AnimationDataSingleFile::CompileFileCore(const std::f
                 content.push_back('\n');
             }
 
-            file.write(content.data(), static_cast<std::streamsize>(content.size()));
-            file.close();
+            WriteFileIfChanged(filepath, content.data(), content.size());
 
             if (!skip_cache)
             {
