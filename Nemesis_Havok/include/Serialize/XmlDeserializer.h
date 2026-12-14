@@ -1,5 +1,6 @@
 #pragma once
 
+#include <charconv>
 #include <optional>
 #include <type_traits>
 
@@ -32,6 +33,17 @@ namespace nemesis
         nemesis::hkPackfile* PackfilePtr    = nullptr;
         nemesis::hkRootLevelContainer* Root = nullptr;
         std::string TopLevelObject;
+        std::string XmlBuffer;
+        size_t XmlPos = 0;
+        bool HasXml   = false;
+
+        bool IsEof() const noexcept { return XmlPos >= XmlBuffer.size(); }
+        char PeekChar() const noexcept { return XmlPos < XmlBuffer.size() ? XmlBuffer[XmlPos] : '\0'; }
+        char GetChar() noexcept { return XmlPos < XmlBuffer.size() ? XmlBuffer[XmlPos++] : '\0'; }
+        void UngetChar() noexcept
+        {
+            if (XmlPos > 0) --XmlPos;
+        }
 
     protected:
         struct StreamBlock
@@ -96,16 +108,49 @@ namespace nemesis
             {
                 return GetXmlInnerText(decode_xml);
             }
+            else if constexpr (std::is_same_v<bool, T>)
+            {
+                std::string text = GetXmlInnerText(decode_xml);
+                size_t start     = 0;
+                size_t end       = text.size();
+
+                while (start < end && static_cast<unsigned char>(text[start]) <= ' ') ++start;
+                while (end > start && static_cast<unsigned char>(text[end - 1]) <= ' ') --end;
+
+                std::string_view sv(text.data() + start, end - start);
+
+                if (sv == "true" || sv == "1") return true;
+                if (sv == "false" || sv == "0") return false;
+
+                throw std::runtime_error("Invalid input type (Value: " + text
+                                         + ", Line: " + std::to_string(CurrentLine) + ")");
+            }
+            else if constexpr (std::is_arithmetic_v<T>)
+            {
+                std::string text = GetXmlInnerText(decode_xml);
+                size_t start     = 0;
+                size_t end       = text.size();
+
+                while (start < end && static_cast<unsigned char>(text[start]) <= ' ') ++start;
+                while (end > start && static_cast<unsigned char>(text[end - 1]) <= ' ') --end;
+
+                if (start < end && text[start] == '+') ++start;
+
+                T val{};
+                auto [ptr, ec] = std::from_chars(text.data() + start, text.data() + end, val);
+
+                if (ec != std::errc{} || ptr == text.data() + start)
+                {
+                    throw std::runtime_error("Invalid input type (Value: " + text
+                                             + ", Line: " + std::to_string(CurrentLine) + ")");
+                }
+
+                return val;
+            }
             else
             {
                 T val;
                 std::istringstream iss(GetXmlInnerText(decode_xml));
-
-                if constexpr (std::is_same_v<bool, T>)
-                {
-                    iss >> std::boolalpha;
-                }
-
                 iss >> val;
 
                 if (iss.fail())
@@ -249,6 +294,7 @@ namespace nemesis
     public:
         void LoadFile(const std::filesystem::path& filepath);
         void LoadXml(const std::string& xml);
+        void LoadXml(std::string&& xml);
 
         nemesis::hkPackfile Deserialize() override;
         void Deserialize(nemesis::hkPackfileSection& section_data) override;

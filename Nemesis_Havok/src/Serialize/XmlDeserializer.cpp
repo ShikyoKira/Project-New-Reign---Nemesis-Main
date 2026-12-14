@@ -26,9 +26,9 @@ std::string nemesis::XmlDeserializer::GetXmlInnerText(bool decode_xml)
 {
     std::string content;
 
-    while (!Stream->eof())
+    while (!IsEof())
     {
-        char ch = Stream->get();
+        char ch = GetChar();
 
         if (ch == '\n')
         {
@@ -37,23 +37,25 @@ std::string nemesis::XmlDeserializer::GetXmlInnerText(bool decode_xml)
 
         if (ch == '<')
         {
-            char nx = Stream->peek();
+            char nx = PeekChar();
 
             if (nx == '!')
             {
-                Stream->get();
+                GetChar();
 
-                if (Stream->eof() || Stream->get() != '-' || Stream->eof() || Stream->get() != '-')
+                if (IsEof() || GetChar() != '-' || IsEof() || GetChar() != '-')
                 {
                     throw std::runtime_error("Malformed xml comment");
                 }
 
                 std::string comment = "<!--";
-                char prev, curr;
+                char prev = '\0', curr = '\0';
                 bool valid_comment = false;
 
-                while (Stream->get(curr))
+                while (!IsEof())
                 {
+                    curr = GetChar();
+
                     if (curr == '\n')
                     {
                         CurrentLine++;
@@ -61,10 +63,10 @@ std::string nemesis::XmlDeserializer::GetXmlInnerText(bool decode_xml)
 
                     comment.push_back(curr);
 
-                    if (prev == '-' && curr == '-' && !Stream->eof() && Stream->peek() == '>')
+                    if (prev == '-' && curr == '-' && !IsEof() && PeekChar() == '>')
                     {
                         valid_comment = true;
-                        comment.push_back(Stream->get());
+                        comment.push_back(GetChar());
                         break;
                     }
 
@@ -77,14 +79,16 @@ std::string nemesis::XmlDeserializer::GetXmlInnerText(bool decode_xml)
                 continue;
             }
 
-            Stream->putback(ch);
+            UngetChar();
             break;
         }
 
         content.push_back(ch);
     }
 
-    return decode_xml ? DecodeXmlValue(content) : content;
+    if (!decode_xml || content.find('&') == std::string::npos) return content;
+
+    return DecodeXmlValue(content);
 }
 
 nemesis::VectorizedMap<std::string, std::string>
@@ -213,10 +217,10 @@ UPtr<nemesis::XmlDeserializer::XmlElementData> nemesis::XmlDeserializer::CreateX
     std::string content;
     bool has_opening = false;
 
-    while (!Stream->eof())
+    while (!IsEof())
     {
-        char ch = Stream->get();
-        char nx = Stream->peek();
+        char ch = GetChar();
+        char nx = PeekChar();
 
         if (ch == '\n')
         {
@@ -225,27 +229,29 @@ UPtr<nemesis::XmlDeserializer::XmlElementData> nemesis::XmlDeserializer::CreateX
 
         if (ch == '<' && nx == '!')
         {
-            Stream->get();
+            GetChar();
 
-            if (Stream->eof() || Stream->get() != '-' || Stream->eof() || Stream->get() != '-')
+            if (IsEof() || GetChar() != '-' || IsEof() || GetChar() != '-')
             {
                 throw std::runtime_error("Malformed xml comment (Line: " + std::to_string(CurrentLine) + ")");
             }
 
-            char prev, curr;
+            char prev = '\0', curr = '\0';
             bool valid_comment = false;
 
-            while (Stream->get(curr))
+            while (!IsEof())
             {
+                curr = GetChar();
+
                 if (curr == '\n')
                 {
                     CurrentLine++;
                 }
 
-                if (prev == '-' && curr == '-' && !Stream->eof() && Stream->peek() == '>')
+                if (prev == '-' && curr == '-' && !IsEof() && PeekChar() == '>')
                 {
                     valid_comment = true;
-                    Stream->get();
+                    GetChar();
                     break;
                 }
 
@@ -421,10 +427,10 @@ void nemesis::XmlDeserializer::ReadXmlDeclaration()
     std::string content;
     bool has_opening = false;
 
-    while (!Stream->eof())
+    while (!IsEof())
     {
-        char ch = Stream->get();
-        char nx = Stream->peek();
+        char ch = GetChar();
+        char nx = PeekChar();
 
         if (ch == '\n')
         {
@@ -433,27 +439,29 @@ void nemesis::XmlDeserializer::ReadXmlDeclaration()
 
         if (ch == '<' && nx == '!')
         {
-            Stream->get();
+            GetChar();
 
-            if (Stream->eof() || Stream->get() != '-' || Stream->eof() || Stream->get() != '-')
+            if (IsEof() || GetChar() != '-' || IsEof() || GetChar() != '-')
             {
                 throw std::runtime_error("Malformed xml comment (Line: " + std::to_string(CurrentLine) + ")");
             }
 
-            char prev, curr;
+            char prev = '\0', curr = '\0';
             bool valid_comment = false;
 
-            while (!Stream->get(curr))
+            while (!IsEof())
             {
+                curr = GetChar();
+
                 if (curr == '\n')
                 {
                     CurrentLine++;
                 }
 
-                if (prev == '-' && curr == '-' && !Stream->eof() && Stream->peek() == '>')
+                if (prev == '-' && curr == '-' && !IsEof() && PeekChar() == '>')
                 {
                     valid_comment = true;
-                    Stream->get();
+                    GetChar();
                     break;
                 }
 
@@ -551,8 +559,10 @@ void nemesis::XmlDeserializer::ParseHkxObjectMap()
     ReferenceValidation.clear();
     ValidatedReference.clear();
 
-    auto ele_uptr = CreateXmlTag();
-    auto ele_ptr  = ele_uptr.get();
+    size_t saved_pos  = XmlPos;
+    size_t saved_line = CurrentLine;
+    auto ele_uptr     = CreateXmlTag();
+    auto ele_ptr      = ele_uptr.get();
     std::string node_name, cls_name, sig;
 
     while (ele_ptr->TagName == "hkobject")
@@ -639,21 +649,16 @@ void nemesis::XmlDeserializer::ParseHkxObjectMap()
         CloseXmlTag("hkobject");
         CurrentElement = nullptr;
 
-        ele_uptr = CreateXmlTag();
-        ele_ptr  = ele_uptr.get();
+        saved_pos  = XmlPos;
+        saved_line = CurrentLine;
+        ele_uptr   = CreateXmlTag();
+        ele_ptr    = ele_uptr.get();
     }
 
     if (ele_ptr->Closing)
     {
-        Stream->putback('>');
-
-        for (int i = ele_ptr->TagName.size() - 1; i >= 0; i--)
-        {
-            Stream->putback(ele_ptr->TagName[i]);
-        }
-
-        Stream->putback('/');
-        Stream->putback('<');
+        XmlPos      = saved_pos;
+        CurrentLine = saved_line;
     }
 }
 
@@ -672,23 +677,45 @@ bool nemesis::XmlDeserializer::CanAssert() const noexcept
 
 void nemesis::XmlDeserializer::LoadFile(const std::filesystem::path& filepath)
 {
-    Stream = std::make_unique<std::ifstream>(filepath);
+    std::ifstream file(filepath, std::ios::binary | std::ios::ate);
 
-    if (static_cast<std::ifstream*>(Stream.get())->is_open()) return;
+    if (!file.is_open())
+    {
+        std::error_code ec(errno, std::system_category());
+        throw std::runtime_error("Failed to open file: \"" + nemesis::to_utf8_string(filepath)
+                                 + "\"\nMessage: " + ec.message());
+    }
 
-    std::error_code ec(errno, std::system_category());
-    throw std::runtime_error("Failed to open file: \"" + nemesis::to_utf8_string(filepath)
-                             + "\"\nMessage: " + ec.message());
+    auto size = file.tellg();
+    XmlBuffer.resize(size > 0 ? static_cast<size_t>(size) : 0);
+
+    if (!XmlBuffer.empty())
+    {
+        file.seekg(0, std::ios::beg);
+        file.read(XmlBuffer.data(), static_cast<std::streamsize>(XmlBuffer.size()));
+    }
+
+    XmlPos = 0;
+    HasXml = true;
 }
 
 void nemesis::XmlDeserializer::LoadXml(const std::string& xml)
 {
-    Stream = std::make_unique<std::istringstream>(xml);
+    XmlBuffer = xml;
+    XmlPos    = 0;
+    HasXml    = true;
+}
+
+void nemesis::XmlDeserializer::LoadXml(std::string&& xml)
+{
+    XmlBuffer = std::move(xml);
+    XmlPos    = 0;
+    HasXml    = true;
 }
 
 nemesis::hkPackfile nemesis::XmlDeserializer::Deserialize()
 {
-    if (!Stream) throw std::runtime_error("Empty stream. No xml is loaded");
+    if (!HasXml) throw std::runtime_error("Empty stream. No xml is loaded");
 
     CurrentLine            = 1;
     ReadingVariableBinding = false;
@@ -701,7 +728,10 @@ nemesis::hkPackfile nemesis::XmlDeserializer::Deserialize()
     CurrentElement = nullptr;
     CloseXmlTag("hkpackfile");
     CurrentElement = nullptr;
-    Stream         = nullptr;
+    XmlBuffer.clear();
+    XmlBuffer.shrink_to_fit();
+    XmlPos = 0;
+    HasXml = false;
     return packfile;
 }
 
