@@ -188,7 +188,7 @@ namespace
 
         size_t lb = sv.find('[');
 
-        if (lb == std::string_view::npos || lb < 4) return false;
+        if (lb == NOT_FOUND || lb < 4) return false;
 
         std::string_view kind = sv.substr(2, lb - 2);
         return kind == "EventID" || kind == "VariableID" || kind == "AttributeID" || kind == "PropertyID"
