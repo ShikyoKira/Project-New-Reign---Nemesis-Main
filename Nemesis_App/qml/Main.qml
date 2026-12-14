@@ -532,6 +532,7 @@ Window {
                     }
 
                     onPressed: {
+                        DelegateModel.inPersistedItems = true;
                         held = true;
                         listView.dragItem = content;
                     }
@@ -539,6 +540,13 @@ Window {
                     onReleased: {
                         held = false;
                         listView.dragItem = null;
+                        DelegateModel.inPersistedItems = false;
+                    }
+
+                    onCanceled: {
+                        held = false;
+                        listView.dragItem = null;
+                        DelegateModel.inPersistedItems = false;
                     }
 
                     drag {
@@ -550,6 +558,8 @@ Window {
                     onDoubleClicked: {
                         Qt.openUrlExternally(dragArea.site);
                         held = false;
+                        listView.dragItem = null;
+                        DelegateModel.inPersistedItems = false;
                     }
 
                     ToolTip {
@@ -749,6 +759,33 @@ Window {
 
                         dragItem.Drag.hotSpot.y += 1;
                         dragItem.Drag.hotSpot.y -= 1;
+                    }
+
+                    Timer {
+                        id: dragAutoScrollTimer
+                        interval: 16
+                        repeat: true
+                        running: listView.dragItem !== null && listView.dragItem !== undefined
+
+                        onTriggered: {
+                            if (!listView.dragItem || listView.contentHeight <= listView.height) return;
+
+                            const edgeMargin = 45;
+                            const maxStep = 10;
+                            const localY = listView.dragItem.mapToItem(listView, 0, listView.dragItem.height / 2).y;
+                            const minY = listView.originY;
+                            const maxY = listView.originY + listView.contentHeight - listView.height;
+
+                            if (localY < edgeMargin) {
+                                const ratio = Math.min(1.0, (edgeMargin - localY) / edgeMargin);
+                                const step = Math.max(2, Math.round(ratio * maxStep));
+                                listView.contentY = Math.max(minY, listView.contentY - step);
+                            } else if (localY > listView.height - edgeMargin) {
+                                const ratio = Math.min(1.0, (localY - (listView.height - edgeMargin)) / edgeMargin);
+                                const step = Math.max(2, Math.round(ratio * maxStep));
+                                listView.contentY = Math.min(maxY, listView.contentY + step);
+                            }
+                        }
                     }
 
                     NemesisScrollBar {
