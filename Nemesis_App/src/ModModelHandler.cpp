@@ -59,6 +59,7 @@ void ModModelHandler::populateModel(const QString& mods_dir, bool is_devmode)
               });
 
     QVariantList data_list;
+    QDir data_dir(Config.getDataDirectory());
 
     for (auto& mod_info : mod_info_list)
     {
@@ -71,7 +72,17 @@ void ModModelHandler::populateModel(const QString& mods_dir, bool is_devmode)
         }
         else
         {
-            mod_info_map["checked"] = true;
+            QString auto_ref = QString::fromStdString(mod_info.GetAutoRefFile()).trimmed();
+
+            if (auto_ref.isEmpty() || auto_ref.compare("null", Qt::CaseInsensitive) == 0)
+            {
+                mod_info_map["checked"] = true;
+            }
+            else
+            {
+                auto_ref.replace('\\', '/');
+                mod_info_map["checked"] = QFileInfo::exists(data_dir.filePath(auto_ref));
+            }
         }
 
         mod_info_map["display_name"] = QString::fromStdString(mod_info.GetDisplayName());
