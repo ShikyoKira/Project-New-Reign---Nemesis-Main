@@ -17,6 +17,7 @@
 
 #include "Utilities/Algorithm.h"
 #include "Utilities/HistogramDiff.h"
+#include "Utilities/XmlObjectDiff.h"
 
 namespace
 {
@@ -1408,7 +1409,7 @@ bool nemesis::DeltaSerializer::IsNumElementsOnlyChange(const std::string& orig_l
 
 std::string nemesis::DeltaSerializer::BuildNodePatch(const VecStr& orig_lines, const VecStr& mod_lines) const
 {
-    auto hunks = nemesis::HistogramDiff::ComputeHunks(orig_lines, mod_lines);
+    auto hunks = nemesis::XmlObjectDiff::ComputeHunks(orig_lines, mod_lines);
 
     if (hunks.empty()) return "";
 
@@ -1439,39 +1440,6 @@ std::string nemesis::DeltaSerializer::BuildNodePatch(const VecStr& orig_lines, c
         }
 
         if (hunk.OrigCount == 0 && hunk.ModItems.empty()) continue;
-
-        if (hunk.OrigCount == 0 && !hunk.ModItems.empty())
-        {
-            auto is_object_open = [](const std::string& line) -> bool
-            {
-                size_t pos = line.find_first_not_of(" \t");
-                return pos != NOT_FOUND
-                       && (line.compare(pos, 10, "<hkobject>") == 0
-                           || line.compare(pos, 10, "<hkobject ") == 0);
-            };
-
-            auto is_object_close = [](const std::string& line) -> bool
-            {
-                size_t pos = line.find_first_not_of(" \t");
-                return pos != NOT_FOUND && line.compare(pos, 11, "</hkobject>") == 0;
-            };
-
-            if (!is_object_open(hunk.ModItems.front()) || !is_object_close(hunk.ModItems.back()))
-            {
-                size_t max_rotations = hunk.ModItems.size();
-
-                while (max_rotations-- > 0 && hunk.OrigStart < orig_lines.size()
-                       && hunk.ModItems.front() == orig_lines[hunk.OrigStart])
-                {
-                    std::string moved = std::move(hunk.ModItems.front());
-                    hunk.ModItems.erase(hunk.ModItems.begin());
-                    hunk.ModItems.push_back(std::move(moved));
-                    ++hunk.OrigStart;
-
-                    if (is_object_open(hunk.ModItems.front()) && is_object_close(hunk.ModItems.back())) break;
-                }
-            }
-        }
 
         has_emitted_hunk = true;
 

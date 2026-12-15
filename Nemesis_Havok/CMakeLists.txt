@@ -4,7 +4,7 @@ set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_FLAGS_RELEASE "-O3")
 
-project("Nemesis_Havok" VERSION 1.0.0)
+project("Nemesis_Havok" VERSION 2.0.0)
 
 include_directories(include)
 
@@ -713,6 +713,7 @@ set(Utilities_HeaderFiles
     "include/Utilities/Types.h"
     "include/Utilities/TypeTraits.h"
     "include/Utilities/VectorizedMap.h"
+    "include/Utilities/XmlObjectDiff.h"
     )
 source_group("Header Files\\Utilities" FILES ${Utilities_HeaderFiles})
 
@@ -1422,12 +1423,18 @@ set(Havok_SourceFiles
     )
 source_group("Source Files\\Havok" FILES ${Havok_SourceFiles})
 
+set(Utilities_SourceFiles
+    "src/Utilities/XmlObjectDiff.cpp"
+    )
+source_group("Source Files\\Utilities" FILES ${Utilities_SourceFiles})
+
 set(AllSourceFiles
     ${Enum_SourceFiles}
     ${Serialize_SourceFiles}
     ${HavokBase_SourceFiles}
     ${HavokTypes_SourceFiles}
     ${Havok_SourceFiles}
+    ${Utilities_SourceFiles}
     )
 
 
@@ -1443,7 +1450,7 @@ target_include_directories(${PROJECT_NAME}_Lib
     PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
     PUBLIC ${CMAKE_SOURCE_DIR}
 )
-set_source_files_properties(${Serialize_SourceFiles} PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON)
+set_source_files_properties(${Serialize_SourceFiles} ${Utilities_SourceFiles} PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON)
 set_target_properties(${PROJECT_NAME}_Lib PROPERTIES
     UNITY_BUILD ON
     UNITY_BUILD_BATCH_SIZE 32

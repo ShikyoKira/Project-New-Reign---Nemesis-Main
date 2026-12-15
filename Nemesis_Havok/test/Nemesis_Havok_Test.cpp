@@ -1290,6 +1290,200 @@ namespace
             CHECK(pf_from_bin.GetHeader().GetContentsVersionString() == nemesis::GetStringVersion(ver));
         }
     }
+    void TestDeltaSerializerObjectAlignedDiff()
+    {
+        auto make_behavior_xml = [](const std::string& var_names,
+                                    const std::string& var_vals,
+                                    const std::string& var_infos,
+                                    int count)
+        {
+            std::string xml = kBaseBehaviorXml;
+            auto replace_first = [&](const std::string& from, const std::string& to)
+            {
+                size_t p = xml.find(from);
+                CHECK(p != NOT_FOUND);
+                if (p != NOT_FOUND) xml.replace(p, from.size(), to);
+            };
+
+            replace_first("<hkparam name=\"variableNames\" numelements=\"1\">\n"
+                          "\t\t\t\t<hkcstring>iState</hkcstring>\n"
+                          "\t\t\t</hkparam>",
+                          "<hkparam name=\"variableNames\" numelements=\"" + std::to_string(count) + "\">\n"
+                              + var_names + "\t\t\t</hkparam>");
+
+            replace_first("<hkparam name=\"wordVariableValues\" numelements=\"1\">\n"
+                          "\t\t\t\t<hkobject>\n"
+                          "\t\t\t\t\t<hkparam name=\"value\">0</hkparam>\n"
+                          "\t\t\t\t</hkobject>\n"
+                          "\t\t\t</hkparam>",
+                          "<hkparam name=\"wordVariableValues\" numelements=\"" + std::to_string(count) + "\">\n"
+                              + var_vals + "\t\t\t</hkparam>");
+
+            replace_first("<hkparam name=\"variableInfos\" numelements=\"1\">\n"
+                          "\t\t\t\t<hkobject>\n"
+                          "\t\t\t\t\t<hkparam name=\"role\">\n"
+                          "\t\t\t\t\t\t<hkobject>\n"
+                          "\t\t\t\t\t\t\t<hkparam name=\"role\">ROLE_DEFAULT</hkparam>\n"
+                          "\t\t\t\t\t\t\t<hkparam name=\"flags\">0</hkparam>\n"
+                          "\t\t\t\t\t\t</hkobject>\n"
+                          "\t\t\t\t\t</hkparam>\n"
+                          "\t\t\t\t\t<hkparam name=\"type\">VARIABLE_TYPE_INT32</hkparam>\n"
+                          "\t\t\t\t</hkobject>\n"
+                          "\t\t\t</hkparam>",
+                          "<hkparam name=\"variableInfos\" numelements=\"" + std::to_string(count) + "\">\n"
+                              + var_infos + "\t\t\t</hkparam>");
+
+            return xml;
+        };
+
+        auto make_var_info = [](const std::string& flags, const std::string& type)
+        {
+            return "\t\t\t\t<hkobject>\n"
+                   "\t\t\t\t\t<hkparam name=\"role\">\n"
+                   "\t\t\t\t\t\t<hkobject>\n"
+                   "\t\t\t\t\t\t\t<hkparam name=\"role\">ROLE_DEFAULT</hkparam>\n"
+                   "\t\t\t\t\t\t\t<hkparam name=\"flags\">"
+                   + flags
+                   + "</hkparam>\n"
+                     "\t\t\t\t\t\t</hkobject>\n"
+                     "\t\t\t\t\t</hkparam>\n"
+                     "\t\t\t\t\t<hkparam name=\"type\">"
+                   + type
+                   + "</hkparam>\n"
+                     "\t\t\t\t</hkobject>\n";
+        };
+
+        auto make_val = []() -> std::string
+        {
+            return "\t\t\t\t<hkobject>\n\t\t\t\t\t<hkparam name=\"value\">0</hkparam>\n\t\t\t\t</hkobject>\n";
+        };
+
+        // Helper: verify every MOD_CODE block in a patch has balanced <hkobject> / </hkobject> tags
+        auto check_balanced_patch_hunks = [](const std::string& patch)
+        {
+            std::istringstream iss(patch);
+            std::string line;
+            bool in_section = false;
+            int obj_depth   = 0;
+
+            while (std::getline(iss, line))
+            {
+                if (line.find("<!-- MOD_CODE_OPEN ") != NOT_FOUND)
+                {
+                    in_section = true;
+                    obj_depth  = 0;
+                    continue;
+                }
+
+                if (line.find("<!-- MOD_CODE_ORIGINAL -->") != NOT_FOUND)
+                {
+                    CHECK(obj_depth == 0);
+                    obj_depth = 0;
+                    continue;
+                }
+
+                if (line.find("<!-- MOD_CODE_CLOSE -->") != NOT_FOUND)
+                {
+                    CHECK(obj_depth == 0);
+                    in_section = false;
+                    obj_depth  = 0;
+                    continue;
+                }
+
+                if (!in_section) continue;
+
+                size_t p = line.find_first_not_of(" \t");
+                if (p == NOT_FOUND) continue;
+
+                if (line.compare(p, 10, "<hkobject>") == 0 || line.compare(p, 10, "<hkobject ") == 0)
+                {
+                    if (line.find("</hkobject>") == NOT_FOUND) ++obj_depth;
+                }
+                else if (line.compare(p, 11, "</hkobject>") == 0)
+                {
+                    --obj_depth;
+                    CHECK(obj_depth >= 0);
+                }
+            }
+        };
+
+        auto orig_xml = make_behavior_xml(
+            "\t\t\t\t<hkcstring>v0</hkcstring>\n\t\t\t\t<hkcstring>v1</hkcstring>\n\t\t\t\t<hkcstring>v2</hkcstring>\n",
+            make_val() + make_val() + make_val(),
+            make_var_info("0", "VARIABLE_TYPE_INT32") + make_var_info("FLAG_OUTPUT", "VARIABLE_TYPE_BOOL")
+                + make_var_info("FLAG_HIDDEN", "VARIABLE_TYPE_REAL"),
+            3);
+
+        auto orig_pf = LoadFromXml(orig_xml);
+
+        // Case 1: Delete middle <hkobject> cleanly (must not straddle adjacent objects)
+        {
+            auto mod_xml = make_behavior_xml(
+                "\t\t\t\t<hkcstring>v0</hkcstring>\n\t\t\t\t<hkcstring>v2</hkcstring>\n",
+                make_val() + make_val(),
+                make_var_info("0", "VARIABLE_TYPE_INT32") + make_var_info("FLAG_HIDDEN", "VARIABLE_TYPE_REAL"),
+                2);
+            auto mod_pf = LoadFromXml(mod_xml);
+            nemesis::DeltaSerializer delta(nemesis::HavokVersion::HK_2010_2_0, "delmod");
+            delta.Serialize(orig_pf, mod_pf);
+
+            bool found_data_patch = false;
+            for (const auto& p : delta.GetPatches())
+            {
+                if (p.NodeId != "#0087") continue;
+                found_data_patch = true;
+                check_balanced_patch_hunks(p.Content);
+                CHECK(p.Content.find("//* delete this line *//") != NOT_FOUND);
+            }
+            CHECK(found_data_patch);
+        }
+
+        // Case 2: Modify object 0 + delete object 1 (exact tkuc #0079 pattern)
+        {
+            auto mod_xml = make_behavior_xml(
+                "\t\t\t\t<hkcstring>v0</hkcstring>\n\t\t\t\t<hkcstring>v2</hkcstring>\n",
+                make_val() + make_val(),
+                make_var_info("FLAG_RAGDOLL", "VARIABLE_TYPE_INT32")
+                    + make_var_info("FLAG_HIDDEN", "VARIABLE_TYPE_REAL"),
+                2);
+            auto mod_pf = LoadFromXml(mod_xml);
+            nemesis::DeltaSerializer delta(nemesis::HavokVersion::HK_2010_2_0, "tkuc");
+            delta.Serialize(orig_pf, mod_pf);
+
+            bool found_data_patch = false;
+            for (const auto& p : delta.GetPatches())
+            {
+                if (p.NodeId != "#0087") continue;
+                found_data_patch = true;
+                check_balanced_patch_hunks(p.Content);
+            }
+            CHECK(found_data_patch);
+        }
+
+        // Case 3: Modify object 1 + insert new object right after it (exact aaaaa #0079 pattern)
+        {
+            auto mod_xml = make_behavior_xml(
+                "\t\t\t\t<hkcstring>v0</hkcstring>\n\t\t\t\t<hkcstring>v1</hkcstring>\n"
+                "\t\t\t\t<hkcstring>v1b</hkcstring>\n\t\t\t\t<hkcstring>v2</hkcstring>\n",
+                make_val() + make_val() + make_val() + make_val(),
+                make_var_info("0", "VARIABLE_TYPE_INT32") + make_var_info("FLAG_OUTPUT", "VARIABLE_TYPE_INT32")
+                    + make_var_info("0", "VARIABLE_TYPE_INT32")
+                    + make_var_info("FLAG_HIDDEN", "VARIABLE_TYPE_REAL"),
+                4);
+            auto mod_pf = LoadFromXml(mod_xml);
+            nemesis::DeltaSerializer delta(nemesis::HavokVersion::HK_2010_2_0, "aaaaa");
+            delta.Serialize(orig_pf, mod_pf);
+
+            bool found_data_patch = false;
+            for (const auto& p : delta.GetPatches())
+            {
+                if (p.NodeId != "#0087") continue;
+                found_data_patch = true;
+                check_balanced_patch_hunks(p.Content);
+            }
+            CHECK(found_data_patch);
+        }
+    }
 }
 
 int main()
@@ -1306,6 +1500,7 @@ int main()
         TestBehaviorGraphCycleValidation();
         TestOmittedRootVariableIndexWithEmptyTable();
         TestHavokVersionHeaders();
+        TestDeltaSerializerObjectAlignedDiff();
     }
     catch (const std::exception& ex)
     {
