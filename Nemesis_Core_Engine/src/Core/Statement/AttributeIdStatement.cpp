@@ -32,7 +32,7 @@ std::string nemesis::AttributeIdStatement::GetValue(nemesis::CompileState& state
 
     if (state.ShouldDeferMissingIdErrors())
     {
-        state.AddDeferredIdError(err);
+        state.AddDeferredIdError("Attribute", component, FilePath, err);
         return "$@AttributeID[" + component + "]$";
     }
 

@@ -32,7 +32,7 @@ std::string nemesis::EventIdStatement::GetValue(nemesis::CompileState& state) co
 
     if (state.ShouldDeferMissingIdErrors())
     {
-        state.AddDeferredIdError(err);
+        state.AddDeferredIdError("Event", component, FilePath, err);
         return "$@EventID[" + component + "]$";
     }
 

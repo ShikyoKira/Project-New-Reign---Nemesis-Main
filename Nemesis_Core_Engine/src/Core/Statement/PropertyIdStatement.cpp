@@ -30,7 +30,7 @@ std::string nemesis::PropertyIdStatement::GetValue(nemesis::CompileState& state)
 
     if (state.ShouldDeferMissingIdErrors())
     {
-        state.AddDeferredIdError(err);
+        state.AddDeferredIdError("Property", component, FilePath, err);
         return "$@PropertyID[" + component + "]$";
     }
 

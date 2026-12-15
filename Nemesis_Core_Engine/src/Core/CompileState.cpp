@@ -1051,12 +1051,17 @@ const std::string& nemesis::CompileState::GetCurrentNodeId() const noexcept
     return CurrentNodeId;
 }
 
-void nemesis::CompileState::AddDeferredIdError(const std::string& error_message)
+void nemesis::CompileState::AddDeferredIdError(const std::string& symbol_kind,
+                                               const std::string& symbol_name,
+                                               const std::filesystem::path& source_file,
+                                               const std::string& error_message)
 {
-    DeferredIdErrors.emplace_back(CurrentNodeId, error_message);
+    DeferredIdErrors.push_back(
+        DeferredIdError{CurrentNodeId, symbol_kind, symbol_name, source_file, error_message});
 }
 
-const Vec<Pair<std::string, std::string>>& nemesis::CompileState::GetDeferredIdErrors() const noexcept
+const Vec<nemesis::CompileState::DeferredIdError>&
+nemesis::CompileState::GetDeferredIdErrors() const noexcept
 {
     return DeferredIdErrors;
 }

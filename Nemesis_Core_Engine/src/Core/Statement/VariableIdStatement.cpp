@@ -32,7 +32,7 @@ std::string nemesis::VariableIdStatement::GetValue(nemesis::CompileState& state)
 
     if (state.ShouldDeferMissingIdErrors())
     {
-        state.AddDeferredIdError(err);
+        state.AddDeferredIdError("Variable", component, FilePath, err);
         return "$@VariableID[" + component + "]$";
     }
 

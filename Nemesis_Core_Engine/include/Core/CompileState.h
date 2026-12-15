@@ -73,9 +73,20 @@ namespace nemesis
 
         int StateRunningID = -1852516352;
 
+    public:
+        struct DeferredIdError
+        {
+            std::string NodeId;
+            std::string SymbolKind;
+            std::string SymbolName;
+            std::filesystem::path SourceFile;
+            std::string ErrorMessage;
+        };
+
+    private:
         bool DeferMissingIdErrors = false;
         std::string CurrentNodeId;
-        Vec<Pair<std::string, std::string>> DeferredIdErrors;
+        Vec<DeferredIdError> DeferredIdErrors;
 
         mutable std::mutex AnimationOrderMapMutex;
         mutable std::mutex SubTemplateRequestsMutex;
@@ -242,8 +253,11 @@ namespace nemesis
         bool ShouldDeferMissingIdErrors() const noexcept;
         void SetCurrentNodeId(const std::string& node_id);
         const std::string& GetCurrentNodeId() const noexcept;
-        void AddDeferredIdError(const std::string& error_message);
-        const Vec<Pair<std::string, std::string>>& GetDeferredIdErrors() const noexcept;
+        void AddDeferredIdError(const std::string& symbol_kind,
+                                const std::string& symbol_name,
+                                const std::filesystem::path& source_file,
+                                const std::string& error_message);
+        const Vec<DeferredIdError>& GetDeferredIdErrors() const noexcept;
         void ClearDeferredIdErrors() noexcept;
 
         UPtr<nemesis::CompileState> Clone();
