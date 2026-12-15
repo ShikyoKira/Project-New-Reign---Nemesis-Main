@@ -208,14 +208,7 @@ int main(int argc, char* argv[])
         if (rst < 1) return rst;
 
         auto start = std::chrono::high_resolution_clock::now();
-        std::future<void> cache_future;
-
-        if (!NemesisInfo::IsNoCache() && !NemesisInfo::IsRebuildCache())
-        {
-            cache_future = std::async(
-                []() { nemesis::CacheManager::LoadFile(NemesisInfo::ExeDirectory() / "nemesis.cache"); });
-        }
-        std::future<void> preload_task;
+        std::future<void> cache_future, preload_task;
 
         if (NemesisInfo::IsPreload())
         {
@@ -311,6 +304,12 @@ int main(int argc, char* argv[])
 
         run_python_scripts(scripts_dir, scripts_dir / LITERAL_PATH("start"));
 
+        if (!NemesisInfo::IsNoCache() && !NemesisInfo::IsRebuildCache())
+        {
+            cache_future = std::async(
+                []() { nemesis::CacheManager::LoadFile(NemesisInfo::ExeDirectory() / "nemesis.cache"); });
+        }
+
         progress_meter.ProgressUp(10);
         emit_blank_line();
 
@@ -320,7 +319,10 @@ int main(int argc, char* argv[])
         context.PatchAllMods(progress_meter);
         emit_blank_line();
 
-        if (preload_task.valid()) preload_task.get();
+        if (preload_task.valid())
+        {
+            preload_task.get();
+        }
 
         mods = context.ApplySelectedMods(mods, progress_meter);
         context.FinalizePreCompile();
