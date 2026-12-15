@@ -135,22 +135,49 @@ if(DEFINED NEMESIS_SOURCE_DIR AND EXISTS "${NEMESIS_SOURCE_DIR}")
     endforeach()
 endif()
 
-# 7. Create MO2/Vortex-ready zip archive
-set(ARCHIVE_NAME "Nemesis_Unlimited_Behavior_Engine_${NEMESIS_RELEASE_VERSION}.zip")
-set(ARCHIVE_PATH "${NEMESIS_RELEASE_DIR}/${ARCHIVE_NAME}")
+# 7. Create separate MO2/Vortex-ready zip archives for Skyrim LE (win32) and Skyrim SE/AE (amd64)
+set(RELEASE_EDITIONS "LE:win32" "SE:amd64")
 
-if(EXISTS "${ARCHIVE_PATH}")
-    file(REMOVE "${ARCHIVE_PATH}")
-endif()
+foreach(edition_spec IN LISTS RELEASE_EDITIONS)
+    string(REPLACE ":" ";" edition_parts "${edition_spec}")
+    list(GET edition_parts 0 EDITION_TAG)
+    list(GET edition_parts 1 EDITION_PLATFORM)
 
-file(GLOB STAGE_TOP_ENTRIES "${STAGE_DIR}/*")
-file(ARCHIVE_CREATE
-    OUTPUT "${ARCHIVE_PATH}"
-    PATHS ${STAGE_TOP_ENTRIES}
-    FORMAT zip
-    WORKING_DIRECTORY "${STAGE_DIR}"
-)
+    file(WRITE "${STAGE_ENGINE_DIR}/nemesis.ini"
+        "[General]\n"
+        "DataDirectory=\n"
+        "StageDirectory=\n"
+        "Platform=${EDITION_PLATFORM}\n"
+        "Width=900\n"
+        "Height=750\n"
+        "ModNameWidth=550\n"
+        "AuthorWidth=150\n"
+        "PriorityWidth=50\n"
+        "FontSize=14\n"
+        "DevMode=false\n"
+        "Language=English\n"
+        "ListData=\n"
+    )
 
-file(SIZE "${ARCHIVE_PATH}" ARCHIVE_BYTES)
-math(EXPR ARCHIVE_MB "${ARCHIVE_BYTES} / 1048576")
-message(STATUS "Release archive created: ${ARCHIVE_PATH} (${ARCHIVE_MB} MB)")
+    set(ARCHIVE_NAME "Nemesis_Unlimited_Behavior_Engine_${NEMESIS_RELEASE_VERSION}_${EDITION_TAG}.zip")
+    set(ARCHIVE_PATH "${NEMESIS_RELEASE_DIR}/${ARCHIVE_NAME}")
+
+    if(EXISTS "${ARCHIVE_PATH}")
+        file(REMOVE "${ARCHIVE_PATH}")
+    endif()
+
+    file(GLOB STAGE_TOP_NAMES RELATIVE "${STAGE_DIR}" "${STAGE_DIR}/*")
+    execute_process(
+        COMMAND "${CMAKE_COMMAND}" -E tar cf "${ARCHIVE_PATH}" --format=zip -- ${STAGE_TOP_NAMES}
+        WORKING_DIRECTORY "${STAGE_DIR}"
+        RESULT_VARIABLE TAR_RESULT
+    )
+
+    if(NOT TAR_RESULT EQUAL 0)
+        message(FATAL_ERROR "Failed to create release archive: ${ARCHIVE_PATH} (exit ${TAR_RESULT})")
+    endif()
+
+    file(SIZE "${ARCHIVE_PATH}" ARCHIVE_BYTES)
+    math(EXPR ARCHIVE_MB "${ARCHIVE_BYTES} / 1048576")
+    message(STATUS "Release archive created [${EDITION_TAG} / ${EDITION_PLATFORM}]: ${ARCHIVE_PATH} (${ARCHIVE_MB} MB)")
+endforeach()

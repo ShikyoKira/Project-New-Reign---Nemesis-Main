@@ -1,6 +1,6 @@
 ﻿cmake_minimum_required (VERSION 3.20)
 
-project("Project_New_Reign_Nemesis" LANGUAGES CXX)
+project("Project_New_Reign_Nemesis" VERSION 2.0.0 LANGUAGES CXX)
 
 include(CTest)
 

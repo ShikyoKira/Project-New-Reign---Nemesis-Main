@@ -4,7 +4,7 @@ set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_FLAGS_RELEASE "-O3")
 
-project("Nemesis_Engine" VERSION 1.0.0)
+project("Nemesis_Engine" VERSION 2.0.0)
 
 include_directories(include)
 
