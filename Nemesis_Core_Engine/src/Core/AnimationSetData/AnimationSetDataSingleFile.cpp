@@ -67,7 +67,7 @@ std::future<void> nemesis::AnimationSetDataSingleFile::CompileFileCore(const std
             if (StopProcessFlag) return;
 
             const bool skip_cache = NemesisInfo::IsNoCache();
-            std::string hash      = skip_cache ? std::string() : ("ASDSF|" + GetHash(state));
+            std::string hash      = skip_cache ? std::string() : ("ASDSF_CRLF|" + GetHash(state));
             auto entry            = (skip_cache || NemesisInfo::IsRebuildCache())
                                         ? nullptr
                                         : nemesis::CacheManager::GetEntry(hash);
@@ -85,7 +85,7 @@ std::future<void> nemesis::AnimationSetDataSingleFile::CompileFileCore(const std
 
             for (auto& line : lines)
             {
-                total_size += line.length() + 1;
+                total_size += line.length() + 2;
             }
 
             std::string content;
@@ -94,7 +94,7 @@ std::future<void> nemesis::AnimationSetDataSingleFile::CompileFileCore(const std
             for (auto& line : lines)
             {
                 content.append(line.ToString());
-                content.push_back('\n');
+                content.append("\r\n");
             }
 
             uint64_t checksum = 0;
