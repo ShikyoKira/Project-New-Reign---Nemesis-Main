@@ -24,7 +24,7 @@ void nemesis::ModClass::ParseModFromMeshesDirectory(const std::filesystem::path&
                 continue;
             }
 
-            auto node = nemesis::HkxNode::DeserializeHkxNodeFromFile(path, threadpool);
+            auto node = nemesis::HkxNode::DeserializeFromFile(path, threadpool);
             NodeList.emplace_back(
                 std::make_unique<nemesis::ModPatch<nemesis::HkxNode>>(*this, std::move(node)));
             continue;
@@ -65,7 +65,7 @@ void nemesis::ModClass::ParseModHkxFromDirectory(const std::filesystem::path& di
             continue;
         }
 
-        auto node = nemesis::HkxNode::DeserializeHkxNodeFromFile(entry.path(), threadpool);
+        auto node = nemesis::HkxNode::DeserializeFromFile(entry.path(), threadpool);
         NodeList.emplace_back(std::make_unique<nemesis::ModPatch<nemesis::HkxNode>>(*this, std::move(node)));
     }
 }

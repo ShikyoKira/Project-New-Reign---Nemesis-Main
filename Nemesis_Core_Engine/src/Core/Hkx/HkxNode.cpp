@@ -797,23 +797,22 @@ void nemesis::HkxNode::Deserialize(nemesis::HkxNode& hkx_node,
     }
 }
 
-UPtr<nemesis::HkxNode> nemesis::HkxNode::DeserializeHkxNodeFromFile(const std::filesystem::path& filepath)
+UPtr<nemesis::HkxNode> nemesis::HkxNode::DeserializeFromFile(const std::filesystem::path& filepath)
 {
     nemesis::SemanticManager manager;
-    return DeserializeHkxNodeFromFile(filepath, manager);
+    return DeserializeFromFile(filepath, manager);
 }
 
-UPtr<nemesis::HkxNode>
-nemesis::HkxNode::DeserializeHkxNodeFromFile(const std::filesystem::path& filepath,
-                                             const nemesis::TemplateClass* template_class)
+UPtr<nemesis::HkxNode> nemesis::HkxNode::DeserializeFromFile(const std::filesystem::path& filepath,
+                                                             const nemesis::TemplateClass* template_class)
 {
     nemesis::SemanticManager manager;
     manager.SetCurrentTemplateClass(template_class);
-    return DeserializeHkxNodeFromFile(filepath, manager);
+    return DeserializeFromFile(filepath, manager);
 }
 
-UPtr<nemesis::HkxNode> nemesis::HkxNode::DeserializeHkxNodeFromFile(const std::filesystem::path& filepath,
-                                                                    nemesis::SemanticManager& manager)
+UPtr<nemesis::HkxNode> nemesis::HkxNode::DeserializeFromFile(const std::filesystem::path& filepath,
+                                                             nemesis::SemanticManager& manager)
 {
     auto hkx_node      = std::make_unique<nemesis::HkxNode>();
     hkx_node->FilePath = filepath;
@@ -825,8 +824,8 @@ UPtr<nemesis::HkxNode> nemesis::HkxNode::DeserializeHkxNodeFromFile(const std::f
     return hkx_node;
 }
 
-UPtr<nemesis::HkxNode> nemesis::HkxNode::DeserializeHkxNodeFromFile(const std::filesystem::path& filepath,
-                                                                    nemesis::ThreadPool& threadpool)
+UPtr<nemesis::HkxNode> nemesis::HkxNode::DeserializeFromFile(const std::filesystem::path& filepath,
+                                                             nemesis::ThreadPool& threadpool)
 {
     auto hkx_node      = std::make_unique<nemesis::HkxNode>();
     hkx_node->FilePath = filepath;
@@ -844,10 +843,9 @@ UPtr<nemesis::HkxNode> nemesis::HkxNode::DeserializeHkxNodeFromFile(const std::f
     return hkx_node;
 }
 
-UPtr<nemesis::HkxNode>
-nemesis::HkxNode::DeserializeHkxNodeFromFile(const std::filesystem::path& filepath,
-                                             const nemesis::TemplateClass* template_class,
-                                             nemesis::ThreadPool& threadpool)
+UPtr<nemesis::HkxNode> nemesis::HkxNode::DeserializeFromFile(const std::filesystem::path& filepath,
+                                                             const nemesis::TemplateClass* template_class,
+                                                             nemesis::ThreadPool& threadpool)
 {
     auto hkx_node      = std::make_unique<nemesis::HkxNode>();
     hkx_node->FilePath = filepath;
@@ -864,4 +862,48 @@ nemesis::HkxNode::DeserializeHkxNodeFromFile(const std::filesystem::path& filepa
             Deserialize(*node_ptr, stream, manager);
         });
     return hkx_node;
+}
+
+Vec<UPtr<nemesis::HkxNode>> nemesis::HkxNode::DeserializeListFromFile(const std::filesystem::path& filepath,
+                                                                          const USetStr* skip_nodes)
+{
+    Vec<UPtr<nemesis::HkxNode>> nodes;
+    VecNstr lines;
+    GetFileLines(filepath, lines);
+
+    if (lines.empty()) return nodes;
+
+    nemesis::LineStream stream(lines.begin(), lines.end());
+
+    while (!stream.IsEoF())
+    {
+        std::string_view node_id;
+        std::string_view class_name;
+
+        if (!TryParseNodeHeader(stream.GetToken().Value.ToString(), node_id, class_name))
+        {
+            ++stream;
+            continue;
+        }
+
+        if (skip_nodes && skip_nodes->find(nemesis::to_lower_copy(std::string(node_id))) != skip_nodes->end())
+        {
+            ++stream;
+
+            while (!stream.IsEoF() && !IsNodeHeader(stream.GetToken().Value.ToString()))
+            {
+                ++stream;
+            }
+
+            continue;
+        }
+
+        nemesis::SemanticManager manager;
+        auto hkx_node      = std::make_unique<nemesis::HkxNode>();
+        hkx_node->FilePath = filepath;
+        Deserialize(*hkx_node, stream, manager);
+        nodes.emplace_back(std::move(hkx_node));
+    }
+
+    return nodes;
 }

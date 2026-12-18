@@ -305,7 +305,8 @@ void PatchExtractorController::loadSettings()
 
     window_width     = std::max(660, settings.value(QStringLiteral("Width"), window_width).toInt());
     window_height    = std::max(620, settings.value(QStringLiteral("Height"), window_height).toInt());
-    clear_output_dir = settings.value(QStringLiteral("ClearOutputDir"), false).toBool();
+    clear_output_dir    = settings.value(QStringLiteral("ClearOutputDir"), false).toBool();
+    bundle_per_behavior = settings.value(QStringLiteral("BundlePerBehavior"), true).toBool();
 
     const QByteArray base64    = settings.value(QStringLiteral("ListData")).toByteArray();
     const QByteArray json_data = QByteArray::fromBase64(base64);
@@ -344,6 +345,7 @@ void PatchExtractorController::saveSettings()
     settings.setValue(QStringLiteral("ModifiedDirectory"), modified_dir);
     settings.setValue(QStringLiteral("OutputDirectory"), output_dir);
     settings.setValue(QStringLiteral("ClearOutputDir"), clear_output_dir ? QStringLiteral("true") : QStringLiteral("false"));
+    settings.setValue(QStringLiteral("BundlePerBehavior"), bundle_per_behavior ? QStringLiteral("true") : QStringLiteral("false"));
     settings.setValue(QStringLiteral("FontSize"), QString::number(font_size));
     settings.setValue(QStringLiteral("Width"), QString::number(window_width));
     settings.setValue(QStringLiteral("Height"), QString::number(window_height));
@@ -502,6 +504,19 @@ void PatchExtractorController::setClearOutputDir(bool value)
 
     clear_output_dir = value;
     emit clearOutputDirChanged();
+}
+
+bool PatchExtractorController::bundlePerBehavior() const
+{
+    return bundle_per_behavior;
+}
+
+void PatchExtractorController::setBundlePerBehavior(bool value)
+{
+    if (bundle_per_behavior == value) return;
+
+    bundle_per_behavior = value;
+    emit bundlePerBehaviorChanged();
 }
 
 QString PatchExtractorController::modName() const
@@ -1112,6 +1127,7 @@ void PatchExtractorController::extractPatches()
     const std::filesystem::path orig_root = toFsPath(original_dir);
     const std::filesystem::path mod_root  = toFsPath(modified_dir);
     const bool should_clear_output        = clear_output_dir;
+    const bool should_bundle_per_behavior = bundle_per_behavior;
     const std::string target_mod_code     = mod_code.toUtf8().toStdString();
     const std::string info_name           = mod_name.isEmpty() ? target_mod_code : mod_name.toUtf8().toStdString();
     const std::string info_author         = mod_author.toUtf8().toStdString();
@@ -1153,6 +1169,7 @@ void PatchExtractorController::extractPatches()
          selected = std::move(selected),
          out_root,
          should_clear_output,
+         should_bundle_per_behavior,
          target_mod_code,
          info_name,
          info_author,
@@ -1208,16 +1225,36 @@ void PatchExtractorController::extractPatches()
                         delta->Serialize(orig_pack, mod_pack);
                     }
 
-                    const std::filesystem::path target_subdir
-                        = out_root / entry.rel_fs_path.parent_path() / entry.rel_fs_path.stem();
-                    std::filesystem::create_directories(target_subdir, dir_ec);
-
-                    if (dir_ec)
+                    if (should_bundle_per_behavior)
                     {
-                        throw std::runtime_error("Failed to create patch directory: " + dir_ec.message());
-                    }
+                        std::filesystem::path target_file = out_root / entry.rel_fs_path;
+                        target_file.replace_extension(".nemx");
 
-                    delta->Save(target_subdir);
+                        if (target_file.has_parent_path())
+                        {
+                            std::filesystem::create_directories(target_file.parent_path(), dir_ec);
+
+                            if (dir_ec)
+                            {
+                                throw std::runtime_error("Failed to create patch directory: " + dir_ec.message());
+                            }
+                        }
+
+                        delta->SaveToFile(target_file);
+                    }
+                    else
+                    {
+                        std::filesystem::path target_dir = out_root / entry.rel_fs_path;
+                        target_dir.replace_extension("");
+                        std::filesystem::create_directories(target_dir, dir_ec);
+
+                        if (dir_ec)
+                        {
+                            throw std::runtime_error("Failed to create patch directory: " + dir_ec.message());
+                        }
+
+                        delta->Save(target_dir);
+                    }
                     written_patches += delta->GetPatches().size();
 
                     const double progress = static_cast<double>(i + 1) / static_cast<double>(total);

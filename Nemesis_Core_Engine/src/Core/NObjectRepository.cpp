@@ -72,18 +72,40 @@ void nemesis::NObjectRepository::PatchPendingHkxPaths(const std::string& mod_cod
 
     for (const auto& filepath : patch_paths)
     {
-        std::filesystem::path relative_path
-            = PATH_TO_STRING(filepath.parent_path()).substr(dir_length + 1) + LITERAL_PATH(".nemx");
+        auto filepath_str = PATH_TO_STRING(filepath);
+
+        if (filepath_str.length() > dir_length + 1)
+        {
+            std::filesystem::path bundled_rel = filepath_str.substr(dir_length + 1);
+
+            if (auto* behavior = GetBehavior(bundled_rel))
+            {
+                behavior->AddPendingModBehaviorPatch(mod_code, filepath);
+                continue;
+            }
+
+            if (auto* character = GetCharacter(bundled_rel))
+            {
+                character->AddPendingModBehaviorPatch(mod_code, filepath);
+                continue;
+            }
+        }
+
+        auto parent_str = PATH_TO_STRING(filepath.parent_path());
+
+        if (parent_str.length() <= dir_length + 1) continue;
+
+        std::filesystem::path relative_path = parent_str.substr(dir_length + 1) + LITERAL_PATH(".nemx");
 
         if (auto* behavior = GetBehavior(relative_path))
         {
-            behavior->AddPendingModPatch(mod_code, filepath);
+            behavior->AddPendingModNodePatch(mod_code, filepath);
             continue;
         }
 
         if (auto* character = GetCharacter(relative_path))
         {
-            character->AddPendingModPatch(mod_code, filepath);
+            character->AddPendingModNodePatch(mod_code, filepath);
         }
     }
 }

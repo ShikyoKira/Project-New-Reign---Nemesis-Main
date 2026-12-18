@@ -44,10 +44,11 @@ void print_help(const std::string& program_name)
               << "This program will compile or decompile hkx file to/from xml file\n"
               << "Usage:\n"
               << "     " << std::filesystem::path(program_name).filename()
-              << " -t:<output_type> -v:<version> <path_1> <path_2> [<path_3> <mod_code>]\n\n"
+              << " -t:<output_type> -v:<version> [-split] <path_1> <path_2> [<path_3> <mod_code>]\n\n"
               << "Arguments:\n"
               << "     <output_type>   Output format: win32, amd64, xml, nemx, ps3, ps4, xb360, xpatch\n"
               << "     <version>       One of the supported versions\n"
+              << "     -split          (xpatch only and optional) Output 1 .nemx file per node instead of 1 bundled file per behavior\n"
               << "     <path_1>        Path of the input file (or vanilla directory for batch xpatch)\n"
               << "     <path_2>        Path of the output file OR input file 2 (or mod directory for batch xpatch)\n"
               << "     <path_3>        Output directory for xpatch (required for xpatch)\n"
@@ -94,6 +95,7 @@ int main(int argc, char* argv[])
     }
 
     std::string output_type, version;
+    bool split_per_node = false;
     Vec<std::filesystem::path> positional_paths;
     VecStr positional_utf8;
 
@@ -110,6 +112,12 @@ int main(int argc, char* argv[])
         if (arg.find("-v:") == 0)
         {
             version = to_lower(arg.substr(3));
+            continue;
+        }
+
+        if (to_lower(arg) == "-split")
+        {
+            split_per_node = true;
             continue;
         }
 
@@ -182,7 +190,7 @@ int main(int argc, char* argv[])
             }
 
             benchmark(
-                [target_dir, path_a, path_b, hk_ver, mod_code, is_dir_a]()
+                [target_dir, path_a, path_b, hk_ver, mod_code, is_dir_a, split_per_node]()
                 {
                     if (!is_dir_a)
                     {
@@ -190,7 +198,22 @@ int main(int argc, char* argv[])
                         auto packfile_b = nemesis::hkPackfile::LoadFile(path_b);
                         nemesis::DeltaSerializer delta_ser(hk_ver, mod_code);
                         delta_ser.Serialize(packfile_a, packfile_b);
-                        delta_ser.Save(target_dir);
+
+                        if (split_per_node)
+                        {
+                            delta_ser.Save(target_dir);
+                            return;
+                        }
+
+                        if (to_lower(nemesis::to_utf8_string(target_dir.extension())) == ".nemx")
+                        {
+                            delta_ser.SaveToFile(target_dir);
+                            return;
+                        }
+
+                        std::filesystem::path out_file = target_dir / path_a.filename();
+                        out_file.replace_extension(".nemx");
+                        delta_ser.SaveToFile(out_file);
                         return;
                     }
 
@@ -249,7 +272,18 @@ int main(int argc, char* argv[])
                             continue;
                         }
 
-                        delta_ser.Save(target_dir / rel.parent_path() / rel.stem());
+                        if (split_per_node)
+                        {
+                            std::filesystem::path out_subdir = target_dir / rel;
+                            out_subdir.replace_extension("");
+                            delta_ser.Save(out_subdir);
+                        }
+                        else
+                        {
+                            std::filesystem::path out_file = target_dir / rel;
+                            out_file.replace_extension(".nemx");
+                            delta_ser.SaveToFile(out_file);
+                        }
                         ++patched_files;
                     }
 

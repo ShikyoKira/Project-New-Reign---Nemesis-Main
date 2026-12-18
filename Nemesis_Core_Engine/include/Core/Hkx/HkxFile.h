@@ -34,7 +34,8 @@ namespace nemesis
         mutable std::mutex ModInUsedListMutex;
 
         Vec<Pair<std::filesystem::path, const nemesis::TemplateClass*>> PendingTemplateNodes;
-        Vec<Pair<std::string, std::filesystem::path>> PendingModPatches;
+        Vec<Pair<std::string, std::filesystem::path>> PendingModNodePatches;
+        Vec<Pair<std::string, std::filesystem::path>> PendingModBehaviorPatches;
         UMap<std::string, Vec<std::filesystem::path>> PendingModPatchMap;
         mutable bool IsParsed = true;
         mutable std::mutex ParseMutex;
@@ -112,7 +113,8 @@ namespace nemesis
         void AddTemplate(const SPtr<nemesis::TemplateObject>& templt_obj);
         void AddPendingTemplateNode(const std::filesystem::path& templt_path,
                                     const nemesis::TemplateClass* templt_class);
-        void AddPendingModPatch(const std::string& modcode, const std::filesystem::path& patch_path);
+        void AddPendingModNodePatch(const std::string& modcode, const std::filesystem::path& patch_path);
+        void AddPendingModBehaviorPatch(const std::string& modcode, const std::filesystem::path& patch_path);
         bool IsFileParsed() const noexcept { return IsParsed; }
 
         void AddModNode(const std::string& modcode, const std::filesystem::path& patch_path = {});

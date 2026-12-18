@@ -123,7 +123,7 @@ void nemesis::TemplateClass::AddTemplateToHkxFile(const std::filesystem::path& t
                                  + nemesis::to_utf8_string(templt_path) + ", Node Id: " + filename + ")");
     }
 
-    auto m_node = nemesis::HkxNode::DeserializeHkxNodeFromFile(templt_path, &templt_class);
+    auto m_node = nemesis::HkxNode::DeserializeFromFile(templt_path, &templt_class);
     node->MatchAndUpdate(*m_node);
 }
 

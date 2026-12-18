@@ -266,6 +266,7 @@ namespace nemesis
 
         void Serialize(const nemesis::hkPackfile& original, const nemesis::hkPackfile& modified);
         void Save(const std::filesystem::path& output_dir) const;
+        void SaveToFile(const std::filesystem::path& output_file) const;
 
         const Vec<PatchFile>& GetPatches() const noexcept;
         nemesis::HavokVersion GetContentsVersion() const noexcept;

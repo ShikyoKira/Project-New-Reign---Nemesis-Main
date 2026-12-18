@@ -625,12 +625,25 @@ void nemesis::HkxFile::AddPendingTemplateNode(const std::filesystem::path& templ
     PendingTemplateNodes.emplace_back(templt_path, templt_class);
 }
 
-void nemesis::HkxFile::AddPendingModPatch(const std::string& modcode,
-                                          const std::filesystem::path& patch_path)
+void nemesis::HkxFile::AddPendingModNodePatch(const std::string& modcode,
+                                              const std::filesystem::path& patch_path)
 {
     {
         std::scoped_lock<std::mutex> lock(ParseMutex);
-        PendingModPatches.emplace_back(modcode, patch_path);
+        PendingModNodePatches.emplace_back(modcode, patch_path);
+        PendingModPatchMap[modcode].emplace_back(patch_path);
+    }
+
+    std::scoped_lock<std::mutex> lock(ModInUsedListMutex);
+    ModInUsedList.insert(modcode);
+}
+
+void nemesis::HkxFile::AddPendingModBehaviorPatch(const std::string& modcode,
+                                                  const std::filesystem::path& patch_path)
+{
+    {
+        std::scoped_lock<std::mutex> lock(ParseMutex);
+        PendingModBehaviorPatches.emplace_back(modcode, patch_path);
         PendingModPatchMap[modcode].emplace_back(patch_path);
     }
 
@@ -662,27 +675,49 @@ void nemesis::HkxFile::EnsureParsedAndPatched(const VecStr& selected_mods) const
                                      + nemesis::to_utf8_string(templt_path) + ", Node Id: " + filename + ")");
         }
 
-        auto m_node = nemesis::HkxNode::DeserializeHkxNodeFromFile(templt_path, templt_class);
+        auto m_node = nemesis::HkxNode::DeserializeFromFile(templt_path, templt_class);
         node->MatchAndUpdate(*m_node);
     }
 
     USetStr selected_set(selected_mods.begin(), selected_mods.end());
+    UMap<std::string, USetStr> seen_nodes_by_mod;
 
-    for (const auto& [mod_code, patch_path] : PendingModPatches)
+    auto apply_node = [self](const std::string& mod_code, UPtr<nemesis::HkxNode>&& m_node)
     {
-        if (selected_set.find(mod_code) == selected_set.end()) continue;
-
-        auto m_node  = nemesis::HkxNode::DeserializeHkxNodeFromFile(patch_path);
-        auto node_id = nemesis::to_utf8_string(patch_path.stem());
-        auto* o_node = self->GetNodeById(node_id);
+        auto* o_node = self->GetNodeById(m_node->GetNodeId());
 
         if (o_node)
         {
             o_node->MatchAndUpdate(mod_code, *m_node);
-            continue;
+            return;
         }
 
         self->AddModNode(mod_code, std::move(m_node));
+    };
+
+    for (const auto& [mod_code, patch_path] : PendingModNodePatches)
+    {
+        if (selected_set.find(mod_code) == selected_set.end()) continue;
+
+        seen_nodes_by_mod[mod_code].insert(nemesis::to_lower_copy(nemesis::to_utf8_string(patch_path.stem())));
+
+        for (auto& m_node : nemesis::HkxNode::DeserializeListFromFile(patch_path))
+        {
+            apply_node(mod_code, std::move(m_node));
+        }
+    }
+
+    for (const auto& [mod_code, patch_path] : PendingModBehaviorPatches)
+    {
+        if (selected_set.find(mod_code) == selected_set.end()) continue;
+
+        auto seen_itr       = seen_nodes_by_mod.find(mod_code);
+        const USetStr* seen = (seen_itr != seen_nodes_by_mod.end()) ? &seen_itr->second : nullptr;
+
+        for (auto& m_node : nemesis::HkxNode::DeserializeListFromFile(patch_path, seen))
+        {
+            apply_node(mod_code, std::move(m_node));
+        }
     }
 
     IsParsed = true;
@@ -812,27 +847,22 @@ std::string nemesis::HkxFile::GetHash(nemesis::CompileState& state) const
 
             oss << "Mod:" << mod << "\n";
 
+            SetStr fps;
             auto patch_itr = ModPatchFiles.find(mod);
 
             if (patch_itr != ModPatchFiles.end())
             {
-                for (const auto& fp : patch_itr->second)
-                {
-                    oss << "Patch:" << fp << "\n";
-                }
-
-                continue;
+                fps.insert(patch_itr->second.begin(), patch_itr->second.end());
             }
 
             auto pend_itr = PendingModPatchMap.find(mod);
 
-            if (pend_itr == PendingModPatchMap.end()) continue;
-
-            SetStr fps;
-
-            for (const auto& p : pend_itr->second)
+            if (pend_itr != PendingModPatchMap.end())
             {
-                fps.insert(GetFileFingerprint(p));
+                for (const auto& p : pend_itr->second)
+                {
+                    fps.insert(GetFileFingerprint(p));
+                }
             }
 
             for (const auto& fp : fps)

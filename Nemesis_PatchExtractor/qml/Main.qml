@@ -436,6 +436,57 @@ Window {
                             }
                             
                             Rectangle {
+                                id: bundleModeChip
+                                visible: modelData.prop === "outputDir"
+                                Layout.preferredHeight: Math.max(24, window.smallFontSize + 12)
+                                Layout.preferredWidth: bundleChipRow.implicitWidth + 16
+                                radius: height / 2
+                                opacity: extractor.extracting ? 0.5 : 1.0
+                                color: extractor.bundlePerBehavior
+                                       ? (bundleChipMouse.containsMouse ? "#3878C2FF" : "#2478C2FF")
+                                       : (bundleChipMouse.containsMouse ? "#1EFFFFFF" : "#0EFFFFFF")
+                                border.color: extractor.bundlePerBehavior
+                                              ? "#7378C2FF"
+                                              : (bundleChipMouse.containsMouse ? "#45FFFFFF" : "#26FFFFFF")
+                                border.width: 1
+
+                                Row {
+                                    id: bundleChipRow
+                                    anchors.centerIn: parent
+                                    spacing: 5
+
+                                    Rectangle {
+                                        width: 7
+                                        height: 7
+                                        radius: 3.5
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        color: extractor.bundlePerBehavior ? "#78C2FF" : "#55FFFFFF"
+                                    }
+
+                                    Text {
+                                        text: i18n.emptyString + i18n.t(extractor.bundlePerBehavior ? "nemesisx.bundle_behavior" : "nemesisx.split_node")
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        color: extractor.bundlePerBehavior ? "#A8D8FF" : "#9D9EA8"
+                                        font.pixelSize: window.smallFontSize
+                                        font.bold: true
+                                    }
+                                }
+
+                                MouseArea {
+                                    id: bundleChipMouse
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    enabled: !extractor.extracting
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: extractor.bundlePerBehavior = !extractor.bundlePerBehavior
+                                }
+
+                                ToolTip.visible: bundleChipMouse.containsMouse
+                                ToolTip.delay: 400
+                                ToolTip.text: i18n.emptyString + i18n.t("nemesisx.bundle_behavior_tooltip")
+                            }
+
+                            Rectangle {
                                 id: clearOutputChip
                                 visible: modelData.prop === "outputDir"
                                 Layout.preferredHeight: Math.max(24, window.smallFontSize + 12)

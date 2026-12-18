@@ -7,6 +7,7 @@
 
 #include "Core/CacheManager.h"
 #include "Core/EngineContext.h"
+#include "Core/Hkx/HkxFile.h"
 #include "Core/Hkx/HkxNode.h"
 #include "Logger.h"
 #include "NemesisInfo.h"
@@ -337,6 +338,133 @@ namespace
         nemesis::CacheManager::Clear();
         std::filesystem::remove_all(temp_dir, ec);
     }
+
+    struct TestBundledHkxFile : public nemesis::HkxFile
+    {
+        Vec<UPtr<nemesis::HkxNode>> OwnedNodes;
+
+        TestBundledHkxFile()
+        {
+            IsParsed = false;
+        }
+
+        void AddBaseNode(UPtr<nemesis::HkxNode> node)
+        {
+            NodeMap[node->GetNodeId()] = node.get();
+            OwnedNodes.emplace_back(std::move(node));
+        }
+
+        void RunPatch(const VecStr& selected_mods)
+        {
+            EnsureParsedAndPatched(selected_mods);
+        }
+
+        bool HasNewNode(const std::string& id) const
+        {
+            return NewNodes.find(id) != NewNodes.end();
+        }
+
+        void CompileTo(DeqNstr&, nemesis::CompileState&) const override {}
+        void SerializeTo(DeqNstr&) const override {}
+        UPtr<nemesis::NObject> CloneNObject() const override { return nullptr; }
+    };
+
+    void TestBundledPatchAndNodeOverrides()
+    {
+        std::filesystem::path temp_dir = std::filesystem::temp_directory_path() / "nemesis_engine_bundled_test";
+        std::error_code ec;
+        std::filesystem::remove_all(temp_dir, ec);
+        std::filesystem::create_directories(temp_dir / "0_master", ec);
+
+        const std::string bundled_path_str = (temp_dir / "0_master.nemx").string();
+        std::filesystem::path bundled_file = temp_dir / "0_master.nemx";
+        std::filesystem::path override_085 = temp_dir / "0_master" / "#0085.nemx";
+        std::filesystem::path suppress_086 = temp_dir / "0_master" / "#0086.nemx";
+
+        // Bundled file with two delta nodes (#0085, #0086) and one new node (#testmod~1)
+        {
+            std::ofstream ofs(bundled_file);
+            ofs << "\t\t<hkobject name=\"#0085\" class=\"hkbBehaviorGraphStringData\" signature=\"0xc713064e\">\n"
+                   "<!-- GOTO ^4^ -->\n"
+                   "<!-- MOD_CODE_OPEN ~testmod~ -->\n"
+                   "\t\t\t\t<hkcstring>BundledEvent085</hkcstring>\n"
+                   "<!-- MOD_CODE_CLOSE -->\n"
+                   "<!-- GOTOEND -->\n\n"
+                   "\t\t<hkobject name=\"#0086\" class=\"hkbBehaviorGraphStringData\" signature=\"0xc713064e\">\n"
+                   "<!-- GOTO ^4^ -->\n"
+                   "<!-- MOD_CODE_OPEN ~testmod~ -->\n"
+                   "\t\t\t\t<hkcstring>BundledEvent086</hkcstring>\n"
+                   "<!-- MOD_CODE_CLOSE -->\n"
+                   "<!-- GOTOEND -->\n\n"
+                   "\t\t<hkobject name=\"#testmod~1\" class=\"hkbManualSelectorGenerator\" signature=\"0xd932fab8\">\n"
+                   "\t\t\t<hkparam name=\"name\">BundledNewNode</hkparam>\n"
+                   "\t\t</hkobject>\n";
+        }
+
+        // Per-node MO2 override replacing #0085
+        {
+            std::ofstream ofs(override_085);
+            ofs << "\t\t<hkobject name=\"#0085\" class=\"hkbBehaviorGraphStringData\" signature=\"0xc713064e\">\n"
+                   "<!-- GOTO ^4^ -->\n"
+                   "<!-- MOD_CODE_OPEN ~testmod~ -->\n"
+                   "\t\t\t\t<hkcstring>OverrideEvent085</hkcstring>\n"
+                   "<!-- MOD_CODE_CLOSE -->\n"
+                   "<!-- GOTOEND -->\n";
+        }
+
+        // Empty per-node MO2 override suppressing #0086
+        {
+            std::ofstream ofs(suppress_086);
+        }
+
+        // 1. Verify DeserializeHkxNodesFromFile parses all 3 nodes from bundled file and 0 from empty file
+        auto bundled_nodes = nemesis::HkxNode::DeserializeHkxNodesFromFile(bundled_file);
+        CHECK(bundled_nodes.size() == 3);
+        CHECK(bundled_nodes[0]->GetNodeId() == "#0085");
+        CHECK(bundled_nodes[1]->GetNodeId() == "#0086");
+        CHECK(bundled_nodes[2]->GetNodeId() == "#testmod~1");
+
+        auto empty_nodes = nemesis::HkxNode::DeserializeHkxNodesFromFile(suppress_086);
+        CHECK(empty_nodes.empty());
+
+        // 2. Verify EnsureParsedAndPatched applies override for #0085, suppresses #0086, and keeps #testmod~1
+        auto make_base_node = [](const std::string& id)
+        {
+            return ParseNode(
+                "\t\t<hkobject name=\"" + id + "\" class=\"hkbBehaviorGraphStringData\" signature=\"0xc713064e\">\n"
+                "\t\t\t<hkparam name=\"eventNames\" numelements=\"2\">\n"
+                "\t\t\t\t<hkcstring>attackStart</hkcstring>\n"
+                "\t\t\t\t<hkcstring>attackStop</hkcstring>\n"
+                "\t\t\t</hkparam>\n"
+                "\t\t</hkobject>\n");
+        };
+
+        TestBundledHkxFile hkx;
+        hkx.AddBaseNode(make_base_node("#0085"));
+        hkx.AddBaseNode(make_base_node("#0086"));
+        hkx.AddPendingModBehaviorPatch("testmod", bundled_file);
+        hkx.AddPendingModNodePatch("testmod", override_085);
+        hkx.AddPendingModNodePatch("testmod", suppress_086);
+
+        hkx.RunPatch({"testmod"});
+
+        auto contains_text = [](const nemesis::HkxNode* node, const std::string& needle)
+        {
+            for (const auto& line : node->Serialize())
+            {
+                if (line.find(needle) != NOT_FOUND) return true;
+            }
+
+            return false;
+        };
+
+        CHECK(contains_text(hkx.GetNodeById("#0085"), "OverrideEvent085"));
+        CHECK(!contains_text(hkx.GetNodeById("#0085"), "BundledEvent085"));
+        CHECK(!contains_text(hkx.GetNodeById("#0086"), "BundledEvent086"));
+        CHECK(hkx.HasNewNode("#testmod~1"));
+
+        std::filesystem::remove_all(temp_dir, ec);
+    }
 }
 
 int main()
@@ -348,6 +476,7 @@ int main()
         TestHkxNodePatchAndMismatch();
         TestJsonIpcAndEngineContext();
         TestCacheManagerRoundTripAndSafety();
+        TestBundledPatchAndNodeOverrides();
     }
     catch (const std::exception& ex)
     {

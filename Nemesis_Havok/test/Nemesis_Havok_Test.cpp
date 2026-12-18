@@ -1484,6 +1484,36 @@ namespace
             CHECK(found_data_patch);
         }
     }
+
+    void TestDeltaSerializerSaveToFile()
+    {
+        auto base_pf = LoadFromXml(kBaseBehaviorXml);
+        auto mod_pf  = LoadFromXml(kModBehaviorXml);
+
+        nemesis::DeltaSerializer delta(nemesis::HavokVersion::HK_2010_2_0, "modx");
+        delta.Serialize(base_pf, mod_pf);
+        CHECK(delta.GetPatches().size() >= 2);
+
+        std::filesystem::path temp_dir = std::filesystem::temp_directory_path() / "nemesis_havok_bundled_test";
+        std::error_code ec;
+        std::filesystem::remove_all(temp_dir, ec);
+        std::filesystem::path bundled_file = temp_dir / "behaviors" / "test_behavior.nemx";
+
+        delta.SaveToFile(bundled_file);
+        CHECK(std::filesystem::exists(bundled_file));
+
+        std::ifstream ifs(bundled_file);
+        CHECK(ifs.is_open());
+        std::string content((std::istreambuf_iterator<char>(ifs)), std::istreambuf_iterator<char>());
+        ifs.close();
+
+        for (const auto& patch : delta.GetPatches())
+        {
+            CHECK(content.find("name=\"" + patch.NodeId + "\"") != NOT_FOUND);
+        }
+
+        std::filesystem::remove_all(temp_dir, ec);
+    }
 }
 
 int main()
@@ -1501,6 +1531,7 @@ int main()
         TestOmittedRootVariableIndexWithEmptyTable();
         TestHavokVersionHeaders();
         TestDeltaSerializerObjectAlignedDiff();
+        TestDeltaSerializerSaveToFile();
     }
     catch (const std::exception& ex)
     {

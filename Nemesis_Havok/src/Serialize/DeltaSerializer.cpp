@@ -1637,6 +1637,53 @@ void nemesis::DeltaSerializer::Save(const std::filesystem::path& output_dir) con
               << new_count << " new) in \"" << nemesis::to_utf8_string(output_dir) << "\"" << std::endl;
 }
 
+void nemesis::DeltaSerializer::SaveToFile(const std::filesystem::path& output_file) const
+{
+    if (output_file.has_parent_path())
+    {
+        std::filesystem::create_directories(output_file.parent_path());
+    }
+
+    std::ofstream out(output_file, std::ios::binary | std::ios::trunc);
+
+    if (!out)
+    {
+        std::error_code ec(errno, std::system_category());
+        throw std::runtime_error("Failed to open file: \"" + nemesis::to_utf8_string(output_file)
+                                 + "\"\nMessage: " + ec.message());
+    }
+
+    size_t modified_count = 0;
+    size_t new_count      = 0;
+
+    for (size_t i = 0; i < Patches.size(); ++i)
+    {
+        const auto& patch = Patches[i];
+
+        if (i > 0) out << "\n";
+
+        out << patch.Content;
+
+        if (!patch.Content.empty() && patch.Content.back() != '\n')
+        {
+            out << "\n";
+        }
+
+        if (patch.IsNewNode)
+        {
+            ++new_count;
+            continue;
+        }
+
+        ++modified_count;
+    }
+
+    out.close();
+
+    std::cout << "Generated " << Patches.size() << " node patch(es) (" << modified_count << " modified, "
+              << new_count << " new) in \"" << nemesis::to_utf8_string(output_file) << "\"" << std::endl;
+}
+
 const Vec<nemesis::DeltaSerializer::PatchFile>& nemesis::DeltaSerializer::GetPatches() const noexcept
 {
     return Patches;

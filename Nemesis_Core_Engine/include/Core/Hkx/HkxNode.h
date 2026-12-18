@@ -62,17 +62,18 @@ namespace nemesis
 
         static void
         Deserialize(nemesis::HkxNode& hkx_node, nemesis::LineStream& stream, nemesis::SemanticManager& manager);
-        static UPtr<nemesis::HkxNode> DeserializeHkxNodeFromFile(const std::filesystem::path& filepath);
-        static UPtr<nemesis::HkxNode>
-        DeserializeHkxNodeFromFile(const std::filesystem::path& filepath,
-                                   const nemesis::TemplateClass* template_class);
-        static UPtr<nemesis::HkxNode> DeserializeHkxNodeFromFile(const std::filesystem::path& filepath,
-                                                                 nemesis::SemanticManager& manager);
-        static UPtr<nemesis::HkxNode> DeserializeHkxNodeFromFile(const std::filesystem::path& filepath,
-                                                                 nemesis::ThreadPool& threadpool);
-        static UPtr<nemesis::HkxNode> DeserializeHkxNodeFromFile(const std::filesystem::path& filepath,
-                                                                 const nemesis::TemplateClass* template_class,
-                                                                 nemesis::ThreadPool& threadpool);
+        static UPtr<nemesis::HkxNode> DeserializeFromFile(const std::filesystem::path& filepath);
+        static UPtr<nemesis::HkxNode> DeserializeFromFile(const std::filesystem::path& filepath,
+                                                          const nemesis::TemplateClass* template_class);
+        static UPtr<nemesis::HkxNode> DeserializeFromFile(const std::filesystem::path& filepath,
+                                                          nemesis::SemanticManager& manager);
+        static UPtr<nemesis::HkxNode> DeserializeFromFile(const std::filesystem::path& filepath,
+                                                          nemesis::ThreadPool& threadpool);
+        static UPtr<nemesis::HkxNode> DeserializeFromFile(const std::filesystem::path& filepath,
+                                                          const nemesis::TemplateClass* template_class,
+                                                          nemesis::ThreadPool& threadpool);
+        static Vec<UPtr<nemesis::HkxNode>> DeserializeListFromFile(const std::filesystem::path& filepath,
+                                                                   const USetStr* skip_nodes = nullptr);
 
         static const std::regex NodeIdRgx;
 

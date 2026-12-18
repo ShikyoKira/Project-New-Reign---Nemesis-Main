@@ -19,6 +19,7 @@ class PatchExtractorController : public QObject
     Q_PROPERTY(QString modifiedDir READ modifiedDir WRITE setModifiedDir NOTIFY modifiedDirChanged)
     Q_PROPERTY(QString outputDir READ outputDir WRITE setOutputDir NOTIFY outputDirChanged)
     Q_PROPERTY(bool clearOutputDir READ clearOutputDir WRITE setClearOutputDir NOTIFY clearOutputDirChanged)
+    Q_PROPERTY(bool bundlePerBehavior READ bundlePerBehavior WRITE setBundlePerBehavior NOTIFY bundlePerBehaviorChanged)
 
     Q_PROPERTY(QString modName READ modName WRITE setModName NOTIFY modNameChanged)
     Q_PROPERTY(QString modCode READ modCode WRITE setModCode NOTIFY modCodeChanged)
@@ -52,6 +53,9 @@ public:
 
     bool clearOutputDir() const;
     void setClearOutputDir(bool value);
+
+    bool bundlePerBehavior() const;
+    void setBundlePerBehavior(bool value);
 
     QString modName() const;
     void setModName(const QString& value);
@@ -91,6 +95,7 @@ signals:
     void modifiedDirChanged();
     void outputDirChanged();
     void clearOutputDirChanged();
+    void bundlePerBehaviorChanged();
     void modNameChanged();
     void modCodeChanged();
     void authorChanged();
@@ -133,6 +138,7 @@ private:
     QString output_dir;
     bool output_dir_customized = false;
     bool clear_output_dir      = false;
+    bool bundle_per_behavior   = true;
 
     QString mod_name;
     QString mod_code;

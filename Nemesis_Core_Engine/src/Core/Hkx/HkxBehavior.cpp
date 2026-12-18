@@ -114,7 +114,10 @@ namespace
         return (selected_set.find(candidate) != selected_set.end()) ? candidate : "";
     }
 
-    bool PatchDeletesSymbol(const std::filesystem::path& patch_path, const std::string& symbol_name)
+    bool PatchDeletesSymbol(const std::filesystem::path& patch_path,
+                            const std::string& node_id,
+                            bool is_bundled,
+                            const std::string& symbol_name)
     {
         std::ifstream ifs(patch_path);
 
@@ -122,13 +125,34 @@ namespace
 
         std::string target = nemesis::to_lower_copy("<hkcstring>" + symbol_name + "</hkcstring>");
         std::string line;
-        bool in_mod_open = false;
-        bool in_original = false;
-        bool mod_has     = false;
-        bool orig_has    = false;
+        bool in_target_node = !is_bundled;
+        bool in_mod_open    = false;
+        bool in_original    = false;
+        bool mod_has        = false;
+        bool orig_has       = false;
 
         while (std::getline(ifs, line))
         {
+            if (is_bundled)
+            {
+                std::string_view cur_id;
+                std::string_view cur_cls;
+
+                if (nemesis::HkxNode::TryParseNodeHeader(line, cur_id, cur_cls))
+                {
+                    if (in_target_node) break;
+
+                    in_target_node = nemesis::iequals(std::string(cur_id), node_id);
+                    in_mod_open    = false;
+                    in_original    = false;
+                    mod_has        = false;
+                    orig_has       = false;
+                    continue;
+                }
+
+                if (!in_target_node) continue;
+            }
+
             if (line.find("<!-- MOD_CODE_OPEN ") != NOT_FOUND
                 || (line.find("<!-- MOD_CODE ~") != NOT_FOUND && line.find("OPEN -->") != NOT_FOUND))
             {
@@ -170,30 +194,74 @@ namespace
         return false;
     }
 
+    bool BundledPatchContainsNode(const std::filesystem::path& patch_path, const std::string& node_id)
+    {
+        std::ifstream ifs(patch_path);
+
+        if (!ifs.is_open()) return false;
+
+        std::string line;
+
+        while (std::getline(ifs, line))
+        {
+            std::string_view cur_id;
+            std::string_view cur_cls;
+
+            if (!nemesis::HkxNode::TryParseNodeHeader(line, cur_id, cur_cls)) continue;
+
+            if (nemesis::iequals(std::string(cur_id), node_id)) return true;
+        }
+
+        return false;
+    }
+
     void LogSymbolConflict(const nemesis::CompileState::DeferredIdError& err,
                            const UMap<std::string, std::string>& bfs_parent,
                            const std::string& string_data_node_id,
-                           const Vec<Pair<std::string, std::filesystem::path>>& pending_mod_patches,
+                           const Vec<Pair<std::string, std::filesystem::path>>& pending_node_patches,
+                           const Vec<Pair<std::string, std::filesystem::path>>& pending_behavior_patches,
                            const nemesis::CompileState& state)
     {
         const auto& selected_mods = state.GetSelectedMods();
         USetStr selected_set(selected_mods.begin(), selected_mods.end());
 
-        // 1. Find which active mod deleted the symbol from hkbBehaviorGraphStringData (if any)
+        // 1. Find which active mod deleted the symbol from hkbBehaviorGraphStringData (node patches first, then behavior patches)
         std::string deleter_mod;
 
         if (!string_data_node_id.empty())
         {
-            for (const auto& [mod_code, patch_path] : pending_mod_patches)
+            USetStr seen_mods;
+
+            for (const auto& [mod_code, patch_path] : pending_node_patches)
             {
                 if (selected_set.find(mod_code) == selected_set.end()) continue;
 
-                if (!nemesis::iequals(nemesis::to_utf8_string(patch_path.stem()), string_data_node_id)) continue;
+                if (!nemesis::iequals(nemesis::to_utf8_string(patch_path.stem()), string_data_node_id))
+                {
+                    continue;
+                }
 
-                if (!PatchDeletesSymbol(patch_path, err.SymbolName)) continue;
+                seen_mods.insert(mod_code);
+
+                if (!PatchDeletesSymbol(patch_path, string_data_node_id, false, err.SymbolName)) continue;
 
                 deleter_mod = mod_code;
                 break;
+            }
+
+            if (deleter_mod.empty())
+            {
+                for (const auto& [mod_code, patch_path] : pending_behavior_patches)
+                {
+                    if (selected_set.find(mod_code) == selected_set.end()) continue;
+
+                    if (seen_mods.find(mod_code) != seen_mods.end()) continue;
+
+                    if (!PatchDeletesSymbol(patch_path, string_data_node_id, true, err.SymbolName)) continue;
+
+                    deleter_mod = mod_code;
+                    break;
+                }
             }
         }
 
@@ -222,15 +290,40 @@ namespace
                     break;
                 }
 
-                for (const auto& [mod_code, patch_path] : pending_mod_patches)
+                USetStr seen_mods;
+
+                for (const auto& [mod_code, patch_path] : pending_node_patches)
                 {
-                    if (mod_code == deleter_mod || selected_set.find(mod_code) == selected_set.end()) continue;
+                    if (mod_code == deleter_mod || selected_set.find(mod_code) == selected_set.end())
+                    {
+                        continue;
+                    }
 
                     if (!nemesis::iequals(nemesis::to_utf8_string(patch_path.stem()), cur)) continue;
 
+                    seen_mods.insert(mod_code);
                     requirer_mod = mod_code;
                     via_node     = cur;
                     break;
+                }
+
+                if (requirer_mod.empty())
+                {
+                    for (const auto& [mod_code, patch_path] : pending_behavior_patches)
+                    {
+                        if (mod_code == deleter_mod || selected_set.find(mod_code) == selected_set.end())
+                        {
+                            continue;
+                        }
+
+                        if (seen_mods.find(mod_code) != seen_mods.end()) continue;
+
+                        if (!BundledPatchContainsNode(patch_path, cur)) continue;
+
+                        requirer_mod = mod_code;
+                        via_node     = cur;
+                        break;
+                    }
                 }
 
                 if (!requirer_mod.empty()) break;
@@ -272,11 +365,13 @@ namespace
         }
     }
 
-    void ValidateAndPruneDeferredIdErrors(DeqNstr& lines,
-                                          const std::string& root_id,
-                                          nemesis::CompileState& state,
-                                          const std::string& string_data_node_id,
-                                          const Vec<Pair<std::string, std::filesystem::path>>& pending_mod_patches)
+    void ValidateAndPruneDeferredIdErrors(
+        DeqNstr& lines,
+        const std::string& root_id,
+        nemesis::CompileState& state,
+        const std::string& string_data_node_id,
+        const Vec<Pair<std::string, std::filesystem::path>>& pending_node_patches,
+        const Vec<Pair<std::string, std::filesystem::path>>& pending_behavior_patches)
     {
         const auto& deferred = state.GetDeferredIdErrors();
 
@@ -363,7 +458,12 @@ namespace
         {
             if (reachable.find(err.NodeId) == reachable.end()) continue;
 
-            LogSymbolConflict(err, bfs_parent, string_data_node_id, pending_mod_patches, state);
+            LogSymbolConflict(err,
+                              bfs_parent,
+                              string_data_node_id,
+                              pending_node_patches,
+                              pending_behavior_patches,
+                              state);
             throw nemesis::StatementException(err.ErrorMessage);
         }
 
@@ -939,7 +1039,12 @@ void nemesis::HkxBehavior::CompileTo(DeqNstr& lines, nemesis::CompileState& stat
         }
     }
 
-    ValidateAndPruneDeferredIdErrors(lines, RootNode->GetNodeId(), state, string_data_node_id, PendingModPatches);
+    ValidateAndPruneDeferredIdErrors(lines,
+                                     RootNode->GetNodeId(),
+                                     state,
+                                     string_data_node_id,
+                                     PendingModNodePatches,
+                                     PendingModBehaviorPatches);
 
     lines.emplace_back("	</hksection>", lines.size() + 1);
     lines.emplace_back("", lines.size() + 1);
