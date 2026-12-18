@@ -39,6 +39,8 @@ Window {
     property bool isLoading: true
     property bool hasRun: false
     property bool canLaunch: true
+    property bool modsLoaded: false
+    property bool engineLoaded: false
     property int heightOffset: height
 
     Item {
@@ -54,7 +56,7 @@ Window {
         height: 100
         clip: true
         z: 10
-        opacity: 0.8
+        opacity: 1
 
         Image {
             id: logo
@@ -101,6 +103,14 @@ Window {
             }
         }
 
+        property bool logoIntroDone: false
+
+        function tryOpenWindow() {
+            if (loader.state === "LOGO_SHOWN" && loader.logoIntroDone && window.modsLoaded && window.engineLoaded) {
+                loader.state = "OPEN";
+            }
+        }
+
         state: "PENDING"
 
         states: [
@@ -108,7 +118,17 @@ Window {
                 name: "PENDING"
             },
             State {
-                name: "START"
+                name: "LOGO_SHOWN"
+
+                PropertyChanges {
+                    target: logo
+                    opacity: 1
+                    height: 100
+                    anchors.horizontalCenterOffset: -140
+                }
+            },
+            State {
+                name: "OPEN"
 
                 PropertyChanges {
                     target: logo
@@ -122,7 +142,7 @@ Window {
         transitions: [
             Transition {
                 from: "PENDING"
-                to: "START"
+                to: "LOGO_SHOWN"
 
                 SequentialAnimation {
                     NumberAnimation {
@@ -150,6 +170,19 @@ Window {
                         }
                     }
 
+                    ScriptAction {
+                        script: {
+                            loader.logoIntroDone = true;
+                            loader.tryOpenWindow();
+                        }
+                    }
+                }
+            },
+            Transition {
+                from: "LOGO_SHOWN"
+                to: "OPEN"
+
+                SequentialAnimation {
                     PropertyAnimation {
                         target: window
                         property: "heightOffset"
@@ -197,13 +230,19 @@ Window {
                 modNameWidth = Math.max(modNameWidth, item["name"].length * 14);
                 authorWidth = Math.max(authorWidth, item["author"].length * 14);
             }
+
+            window.modsLoaded = true;
+            loader.tryOpenWindow();
         });
 
         modHandler.populateModel(dataDirectory + "/nemesis_engine/mods", appConfig.isDevMode());
-        loader.state = "START";
+        loader.state = "LOGO_SHOWN";
 
         if (!appConfig.isDevMode()) {
             preloadEngine();
+        } else {
+            window.engineLoaded = true;
+            loader.tryOpenWindow();
         }
     }
 
@@ -555,7 +594,14 @@ Window {
                         smoothed: false
                     }
 
-                    onDoubleClicked: {
+                    onDoubleClicked: (mouse) => {
+                        var pos = mapToItem(checkbox, mouse.x, mouse.y);
+                        if (pos.x >= 0 && pos.x <= checkbox.width && pos.y >= 0 && pos.y <= checkbox.height) {
+                            held = false;
+                            listView.dragItem = null;
+                            DelegateModel.inPersistedItems = false;
+                            return;
+                        }
                         Qt.openUrlExternally(dragArea.site);
                         held = false;
                         listView.dragItem = null;
@@ -804,6 +850,8 @@ Window {
                 Layout.margins: 20
 
                 property int transitionTime: 250
+                property int recoveryPauseTime: 450
+                property bool recovering: false
 
                 width: button.width
                 height: button.height
@@ -812,8 +860,11 @@ Window {
                 state: "DONE"
 
                 function start() {
-                    if (!button.enabled) return;
+                    if (!button.effective) return;
 
+                    delayFinisher1.stop();
+                    delayFinisher2.stop();
+                    startZone.recovering = true;
                     startZone.state = "PROCESSING";
                     outputArea.text = "";
                     progressBarFill.width = 0;
@@ -878,6 +929,8 @@ Window {
                 }
 
                 function finish() {
+                    if (startZone.state !== "PROCESSING" || delayFinisher2.running) return;
+
                     delayFinisher1.start();
                     delayFinisher2.start();
                 }
@@ -912,12 +965,12 @@ Window {
                     textBold: true
                     textPixelSize: 20
                     hoverEnabled: true
-                    enabled: true
+                    enabled: startZone.state === "DONE" && !startZone.recovering
                     opacity: theme.blurOpacity
                     borderColor: buttonBorderColor
 
-                    property bool effective: startZone.state === "DONE" && window.canLaunch
-                    property color buttonBorderColor: (startZone.state === "DONE" && window.canLaunch) ? "white" : "transparent"
+                    property bool effective: startZone.state === "DONE" && !startZone.recovering && window.canLaunch
+                    property color buttonBorderColor: effective ? "white" : "transparent"
 
                     onEntered: {
                         opacity = 1;
@@ -944,7 +997,7 @@ Window {
                             margins: -1
                         }
 
-                        color: button.buttonBorderColor
+                        color: window.canLaunch ? "white" : "transparent"
                         opacity: 0
                     }
                 }
@@ -1006,11 +1059,6 @@ Window {
                             visible: true
                             radius: 30
                         }
-
-                        PropertyChanges {
-                            target: button
-                            enabled: false
-                        }
                         
                         PropertyChanges {
                             target: proxyBorder
@@ -1056,16 +1104,21 @@ Window {
                             }
 
                             PauseAnimation {
-                                duration: 150
+                                duration: startZone.recoveryPauseTime
                             }
 
                             PropertyAnimation {
                                 target: proxyBorder
                                 property: "opacity"
                                 to: 1
-                                duration: 100
+                                duration: 200
+                                easing.type: Easing.OutCubic
                             }
-                            
+
+                            ScriptAction {
+                                script: startZone.recovering = false
+                            }
+
                             PropertyAction {
                                 target: proxyBorder
                                 property: "opacity"
@@ -1533,13 +1586,28 @@ Window {
                     outputArea.text += output;
                 }
 
+                onReadyReceived: {
+                    if (!window.engineLoaded) {
+                        window.engineLoaded = true;
+                        loader.tryOpenWindow();
+                    }
+                }
+
                 onErrorReceived: (error) => {
+                    if (!window.engineLoaded) {
+                        window.engineLoaded = true;
+                        loader.tryOpenWindow();
+                    }
                     progressBarAnimation.stop();
                     outputArea.text += error;
                     startZone.finish();
                 }
 
                 onFinishedReceived: {
+                    if (!window.engineLoaded) {
+                        window.engineLoaded = true;
+                        loader.tryOpenWindow();
+                    }
                     if (!appConfig.isDevMode() && window.hasRun) {
                         window.hasRun = false;
                         Qt.callLater(function() {
@@ -1548,6 +1616,10 @@ Window {
                         });
                     } else {
                         window.canLaunch = true;
+                    }
+
+                    if (startZone.state === "PROCESSING" && !progressBarFill.completed) {
+                        startZone.finish();
                     }
                 }
 

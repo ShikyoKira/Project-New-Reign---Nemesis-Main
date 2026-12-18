@@ -54,7 +54,7 @@ Window {
         height: 100
         clip: true
         z: 10
-        opacity: 0.8
+        opacity: 1
 
         Image {
             id: logo
@@ -99,6 +99,15 @@ Window {
             }
         }
 
+        property bool logoIntroDone: false
+        property bool initialLoadDone: false
+
+        function tryOpenWindow() {
+            if (loader.state === "LOGO_SHOWN" && loader.logoIntroDone && loader.initialLoadDone) {
+                loader.state = "OPEN";
+            }
+        }
+
         state: "PENDING"
 
         states: [
@@ -106,7 +115,17 @@ Window {
                 name: "PENDING"
             },
             State {
-                name: "START"
+                name: "LOGO_SHOWN"
+
+                PropertyChanges {
+                    target: logo
+                    opacity: 1
+                    height: 100
+                    anchors.horizontalCenterOffset: -140
+                }
+            },
+            State {
+                name: "OPEN"
 
                 PropertyChanges {
                     target: logo
@@ -120,13 +139,18 @@ Window {
         transitions: [
             Transition {
                 from: "PENDING"
-                to: "START"
-                
+                to: "LOGO_SHOWN"
+
                 ParallelAnimation {
                     ScriptAction {
                         script: {
                             if (extractor.originalDir !== "" && extractor.modifiedDir !== "") {
                                 extractor.startScan();
+                                if (!extractor.scanning) {
+                                    loader.initialLoadDone = true;
+                                }
+                            } else {
+                                loader.initialLoadDone = true;
                             }
                         }
                     }
@@ -157,32 +181,56 @@ Window {
                             }
                         }
 
+                        ScriptAction {
+                            script: {
+                                loader.logoIntroDone = true;
+                                loader.tryOpenWindow();
+                            }
+                        }
+                    }
+                }
+            },
+            Transition {
+                from: "LOGO_SHOWN"
+                to: "OPEN"
+
+                SequentialAnimation {
+                    PropertyAnimation {
+                        target: window
+                        property: "heightOffset"
+                        to: 0
+                        duration: 300
+                    }
+
+                    ParallelAnimation {
                         PropertyAnimation {
-                            target: window
-                            property: "heightOffset"
-                            to: 0
-                            duration: 300
+                            target: topRightCorner
+                            property: "opacity"
+                            to: theme.blurOpacity
+                            duration: 250
                         }
 
-                        ParallelAnimation {
-                            PropertyAnimation {
-                                target: topRightCorner
-                                property: "opacity"
-                                to: theme.blurOpacity
-                                duration: 250
-                            }
-
-                            PropertyAnimation {
-                                target: contentZone
-                                property: "opacity"
-                                to: 1
-                                duration: 250
-                            }
+                        PropertyAnimation {
+                            target: contentZone
+                            property: "opacity"
+                            to: 1
+                            duration: 250
                         }
                     }
                 }
             }
         ]
+
+        Connections {
+            target: extractor
+
+            function onScanningChanged() {
+                if (!extractor.scanning && !loader.initialLoadDone) {
+                    loader.initialLoadDone = true;
+                    loader.tryOpenWindow();
+                }
+            }
+        }
     }
 
     Component.onCompleted: {
@@ -191,7 +239,7 @@ Window {
         windowInitialized = true;
         heightOffset = Math.max(minimumHeight, height);
         Qt.callLater(function() {
-            loader.state = "START";
+            loader.state = "LOGO_SHOWN";
         });
     }
 
@@ -1090,15 +1138,15 @@ Window {
                         textBold: true
                         textPixelSize: 20
                         hoverEnabled: true
-                        enabled: extractZone.state === "DONE" && !progressBar.visible && !extractor.scanning && !extractor.extracting && extractor.diffModel.count > 0
-                        opacity: enabled ? theme.blurOpacity : 0.4
+                        enabled: extractZone.readyForExtract && extractZone.state === "DONE" && !progressBar.visible && !extractor.scanning && !extractor.extracting && extractor.diffModel.count > 0
+                        opacity: theme.blurOpacity
                         borderColor: buttonBorderColor
 
-                        property bool effective: extractZone.readyForExtract && extractZone.state === "DONE" && !progressBar.visible && enabled
+                        property bool effective: enabled
                         property color buttonBorderColor: effective ? "white" : "transparent"
 
                         onEntered: opacity = 1.0
-                        onExited: opacity = enabled ? theme.blurOpacity : 0.4
+                        onExited: opacity = theme.blurOpacity
                         onClicked: {
                             if (!effective) return;
 
@@ -1115,7 +1163,7 @@ Window {
                                 margins: -1
                             }
 
-                            color: extractButton.buttonBorderColor
+                            color: (!extractor.scanning && !extractor.extracting && extractor.diffModel.count > 0) ? "white" : "transparent"
                             opacity: 0
                         }
                     }
@@ -1219,24 +1267,25 @@ Window {
                                 }
 
                                 PauseAnimation {
-                                    duration: 150
+                                    duration: 450
                                 }
 
                                 PropertyAnimation {
                                     target: proxyBorder
                                     property: "opacity"
                                     to: 1
-                                    duration: 100
+                                    duration: 200
+                                    easing.type: Easing.OutCubic
+                                }
+
+                                ScriptAction {
+                                    script: extractZone.readyForExtract = true
                                 }
 
                                 PropertyAction {
                                     target: proxyBorder
                                     property: "opacity"
                                     value: 0
-                                }
-
-                                ScriptAction {
-                                    script: cooldownTimer.restart()
                                 }
                             }
                         },

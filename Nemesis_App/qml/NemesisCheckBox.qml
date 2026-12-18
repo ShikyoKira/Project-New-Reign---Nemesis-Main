@@ -43,6 +43,11 @@ Item {
             onClicked: {
                 customCheckBox.toggled(!customCheckBox.checked);
             }
+
+            onDoubleClicked: (mouse) => {
+                mouse.accepted = true;
+                customCheckBox.toggled(!customCheckBox.checked);
+            }
         }
     }
 }

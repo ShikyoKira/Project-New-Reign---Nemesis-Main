@@ -269,6 +269,7 @@ bool AppLauncher::tryHandleJsonLine(const QString& line, QString& batched_output
     if (type == "ready")
     {
         engine_ready = true;
+        emit readyReceived();
         flushInputBufferIfReady();
         return true;
     }
@@ -431,6 +432,16 @@ void AppLauncher::onStdoutReady(const QString& output)
     if (!is_read_ready)
     {
         output_buffer += output;
+
+        if (!engine_ready
+            && (output_buffer.contains("\"type\":\"ready\"") || output_buffer.contains("\"type\": \"ready\"")
+                || output_buffer.contains("Mod Codes: ")))
+        {
+            engine_ready = true;
+            emit readyReceived();
+            flushInputBufferIfReady();
+        }
+
         return;
     }
 

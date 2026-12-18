@@ -30,6 +30,7 @@ signals:
     void outputReceived(const QString& output);
     void errorReceived(const QString& error);
     void finishedReceived();
+    void readyReceived();
     void progressUp(int step, int max);
 
 private slots:

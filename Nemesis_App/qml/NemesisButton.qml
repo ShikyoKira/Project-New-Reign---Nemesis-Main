@@ -98,17 +98,6 @@ Item {
         ]
     }
 
-    Rectangle {
-        id: mask
-
-        anchors.fill: parent
-
-        z: 2
-        color: parent.enabled ? "transparent" : "black"
-        radius: 10
-        opacity: 0.6
-    }
-
     MouseArea {
         id: buttonMouseArea
         anchors.fill: parent
