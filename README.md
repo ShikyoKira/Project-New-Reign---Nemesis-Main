@@ -88,16 +88,31 @@ The repository is organized into four CMake subprojects plus shared runtime asse
 ## Usage
 
 ### For Users (GUI)
-1. Launch **Nemesis Unlimited Behavior Engine** (`Nemesis` / `Nemesis.exe`).
-2. Check the behavior mods you want to enable and set their priority order.
-3. Click **START** to generate behavior files.
+
+![Nemesis Unlimited Behavior Engine UI](./docs/images/nemesis-ui.png)
+
+1. Launch **Nemesis Unlimited Behavior Engine** (`Nemesis` / `Nemesis.exe`) from your mod manager (MO2 / Vortex) or directly from `Data/nemesis_engine/`.
+2. Review the mod list:
+   - Mods with matching `auto=` references in `info.ini` are checked automatically (in dev mode you can toggle checkboxes manually, and **Shift+Click** to toggle a range).
+   - **Drag and drop** rows to set mod priority order (higher priority overrides lower priority).
+   - **Double-click** a mod row to open its mod page URL.
+   - Switch UI language anytime from the bottom-right selector (`English`, `日本語`, `简体中文`).
+3. Click **START** and wait for the progress bar and log output to finish.
 4. Launch Skyrim.
 
-- Video guide: [YouTube Tutorial](https://www.youtube.com/watch?v=mug-KFBwJTo)
+### For Mod Authors (Patch Extraction — `NemesisX`)
 
-### For Mod Authors (Patch Extraction)
-- **GUI:** Launch `NemesisX` (`NemesisX.exe`), select your **Original** and **Modified** behavior directories, enter your mod metadata (`Mod Code`, `Mod Name`, `Author`), choose an **Output Directory**, and click **EXTRACT**.
-- **CLI:** Use `Nemesis_Havok -t:xpatch` (see below).
+![NemesisX Patch Extractor UI](./docs/images/nemesisx-ui.png)
+
+1. Launch **NemesisX** (`NemesisX` / `NemesisX.exe`).
+2. Set **ORIGINAL DIR** (Skyrim `Data` folder containing base `.nemx` files) and **MODIFIED DIR** (folder containing your modified `.hkx`/`.xml`/`.nemx` files). NemesisX automatically scans and computes diffs in the background.
+3. Set **OUTPUT DIR** (defaults to `Data/nemesis_engine/mods/<mod_code>`):
+   - Toggle **`1 file / behavior`** (recommended, default) or **`1 file / node`** (legacy layout / per-node MO2 overrides).
+   - Optionally enable **`Clear first`** to clean the output directory before extracting.
+4. Open the **Patch Info (`info.ini`)** tab to fill in `Mod Code`, `Mod Name`, `Author`, `Site`, and optional `Auto` reference file.
+5. Check the behaviors you want to export under **Diff Results** and click **EXTRACT**.
+
+- **CLI:** You can also extract patches from the command line with `Nemesis_Havok -t:xpatch` (see below).
 
 ### Core Engine CLI (`Nemesis_Engine`)
 ```bash
@@ -139,14 +154,18 @@ Nemesis_Havok -t:nemx -v:hk_2010.2.0-r1 input.hkx output.nemx
 
 **Generate a Nemesis behavior patch (`-t:xpatch`):**
 ```bash
-# Single file pair
+# Single file pair (outputs 1 bundled <behavior>.nemx by default)
 Nemesis_Havok -t:xpatch -v:hk_2010.2.0-r1 original.hkx modified.hkx output_dir <mod_code>
 
 # Batch directory mode
 Nemesis_Havok -t:xpatch -v:hk_2010.2.0-r1 vanilla_meshes/ mod_meshes/ output_dir <mod_code>
+
+# Split mode (outputs 1 .nemx file per node for legacy compatibility / per-node MO2 overrides)
+Nemesis_Havok -t:xpatch -v:hk_2010.2.0-r1 -split vanilla_meshes/ mod_meshes/ output_dir <mod_code>
 ```
 - Accepts `.hkx`, `.xml`, or `.nemx` for either input (mixed formats supported).
 - Uses structural graph matching and Histogram diffing to emit `Nemesis_Core_Engine`-compatible `.nemx` patch files (with `#<mod_code>~<index>` new node IDs and symbolic `$@EventID[...]$` / `$@VariableID[...]$` / `$@AttributeID[...]$` / `$@PropertyID[...]$` macros) into `<output_dir>`.
+- Outputs **1 bundled `.nemx` file per behavior** by default, or **1 `.nemx` file per node** when `-split` is passed. Per-node files placed under `<behavior>/#<node_id>.nemx` override (or, if empty, suppress) the corresponding node in a bundled `<behavior>.nemx`.
 
 ---
 
