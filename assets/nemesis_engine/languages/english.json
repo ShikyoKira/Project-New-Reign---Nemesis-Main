@@ -101,6 +101,7 @@
     "nemesisx.log_extracting_files": "Extracting {1} Havok file(s) to {2}...",
     "nemesisx.log_cleared_output": "Cleared existing files in Output Directory.",
     "nemesisx.log_saved_file": "Saved {1} ({2} .nemx patch file(s))",
+    "nemesisx.log_saved_file_bundled": "Saved {1} ({2} node patch(es))",
     "nemesisx.log_extraction_error": "Extraction error: {1}"
   }
 }

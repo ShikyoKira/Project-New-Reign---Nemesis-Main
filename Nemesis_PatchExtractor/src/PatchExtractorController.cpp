@@ -1374,13 +1374,22 @@ void PatchExtractorController::extractPatches()
 
                     QMetaObject::invokeMethod(
                         this,
-                        [this, progress, rel, count]()
+                        [this, progress, rel, count, should_bundle_per_behavior]()
                         {
                             setExtractProgress(progress);
                             const QString c = QString::number(count);
-                            appendLog(trKey(QStringLiteral("nemesisx.log_saved_file"),
-                                            {rel, c},
-                                            QStringLiteral("Saved %1 (%2 .nemx patch file(s))").arg(rel, c)));
+                            if (should_bundle_per_behavior)
+                            {
+                                appendLog(trKey(QStringLiteral("nemesisx.log_saved_file_bundled"),
+                                                {rel, c},
+                                                QStringLiteral("Saved %1 (%2 node patch(es))").arg(rel, c)));
+                            }
+                            else
+                            {
+                                appendLog(trKey(QStringLiteral("nemesisx.log_saved_file"),
+                                                {rel, c},
+                                                QStringLiteral("Saved %1 (%2 .nemx patch file(s))").arg(rel, c)));
+                            }
                         },
                         Qt::QueuedConnection);
                 }
@@ -1399,9 +1408,15 @@ void PatchExtractorController::extractPatches()
                              << "auto=" << info_auto << "\n";
                 }
 
-                const QString summary = QStringLiteral("Done! Wrote info.ini and %1 .nemx patch file(s) across %2 Havok file(s).")
-                                            .arg(written_patches)
-                                            .arg(total);
+                const QString summary
+                    = should_bundle_per_behavior
+                          ? QStringLiteral("Done! Wrote info.ini and %1 .nemx file(s) (%2 node patch(es)).")
+                                .arg(total)
+                                .arg(written_patches)
+                          : QStringLiteral(
+                                "Done! Wrote info.ini and %1 .nemx patch file(s) across %2 Havok file(s).")
+                                .arg(written_patches)
+                                .arg(total);
 
                 QMetaObject::invokeMethod(
                     this,

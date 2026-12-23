@@ -101,6 +101,7 @@
     "nemesisx.log_extracting_files": "{1} 件の Havok ファイルを {2} へ抽出中...",
     "nemesisx.log_cleared_output": "出力ディレクトリの既存ファイルをクリアしました。",
     "nemesisx.log_saved_file": "保存完了: {1} ({2} 件の .nemx パッチファイル)",
+    "nemesisx.log_saved_file_bundled": "保存完了: {1} ({2} 件のノードパッチ)",
     "nemesisx.log_extraction_error": "抽出エラー: {1}"
   }
 }

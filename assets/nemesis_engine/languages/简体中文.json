@@ -101,6 +101,7 @@
     "nemesisx.log_extracting_files": "正在提取 {1} 个 Havok 文件到 {2}...",
     "nemesisx.log_cleared_output": "已清空输出目录中的现有文件。",
     "nemesisx.log_saved_file": "已保存 {1} ({2} 个 .nemx 补丁文件)",
+    "nemesisx.log_saved_file_bundled": "已保存 {1} ({2} 个节点补丁)",
     "nemesisx.log_extraction_error": "提取错误: {1}"
   }
 }
