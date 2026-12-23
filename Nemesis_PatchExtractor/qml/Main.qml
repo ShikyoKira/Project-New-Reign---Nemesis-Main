@@ -99,30 +99,11 @@ Window {
             }
         }
 
-        property bool logoIntroDone: false
-        property bool initialLoadDone: false
-
-        function tryOpenWindow() {
-            if (loader.state === "LOGO_SHOWN" && loader.logoIntroDone && loader.initialLoadDone) {
-                loader.state = "OPEN";
-            }
-        }
-
         state: "PENDING"
 
         states: [
             State {
                 name: "PENDING"
-            },
-            State {
-                name: "LOGO_SHOWN"
-
-                PropertyChanges {
-                    target: logo
-                    opacity: 1
-                    height: 100
-                    anchors.horizontalCenterOffset: -140
-                }
             },
             State {
                 name: "OPEN"
@@ -139,18 +120,13 @@ Window {
         transitions: [
             Transition {
                 from: "PENDING"
-                to: "LOGO_SHOWN"
+                to: "OPEN"
 
                 ParallelAnimation {
                     ScriptAction {
                         script: {
                             if (extractor.originalDir !== "" && extractor.modifiedDir !== "") {
                                 extractor.startScan();
-                                if (!extractor.scanning) {
-                                    loader.initialLoadDone = true;
-                                }
-                            } else {
-                                loader.initialLoadDone = true;
                             }
                         }
                     }
@@ -181,56 +157,32 @@ Window {
                             }
                         }
 
-                        ScriptAction {
-                            script: {
-                                loader.logoIntroDone = true;
-                                loader.tryOpenWindow();
+                        PropertyAnimation {
+                            target: window
+                            property: "heightOffset"
+                            to: 0
+                            duration: 300
+                        }
+
+                        ParallelAnimation {
+                            PropertyAnimation {
+                                target: topRightCorner
+                                property: "opacity"
+                                to: theme.blurOpacity
+                                duration: 250
                             }
-                        }
-                    }
-                }
-            },
-            Transition {
-                from: "LOGO_SHOWN"
-                to: "OPEN"
 
-                SequentialAnimation {
-                    PropertyAnimation {
-                        target: window
-                        property: "heightOffset"
-                        to: 0
-                        duration: 300
-                    }
-
-                    ParallelAnimation {
-                        PropertyAnimation {
-                            target: topRightCorner
-                            property: "opacity"
-                            to: theme.blurOpacity
-                            duration: 250
-                        }
-
-                        PropertyAnimation {
-                            target: contentZone
-                            property: "opacity"
-                            to: 1
-                            duration: 250
+                            PropertyAnimation {
+                                target: contentZone
+                                property: "opacity"
+                                to: 1
+                                duration: 250
+                            }
                         }
                     }
                 }
             }
         ]
-
-        Connections {
-            target: extractor
-
-            function onScanningChanged() {
-                if (!extractor.scanning && !loader.initialLoadDone) {
-                    loader.initialLoadDone = true;
-                    loader.tryOpenWindow();
-                }
-            }
-        }
     }
 
     Component.onCompleted: {
@@ -239,7 +191,7 @@ Window {
         windowInitialized = true;
         heightOffset = Math.max(minimumHeight, height);
         Qt.callLater(function() {
-            loader.state = "LOGO_SHOWN";
+            loader.state = "OPEN";
         });
     }
 
