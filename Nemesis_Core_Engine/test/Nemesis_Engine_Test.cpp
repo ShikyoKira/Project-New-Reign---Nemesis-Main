@@ -251,7 +251,7 @@ namespace
         CHECK(static_cast<bool>(std::getline(lines, line3)));
         auto j3 = nlohmann::json::parse(line3);
         CHECK(j3["type"] == "log");
-        CHECK(j3["message"] == std::string("Data Directory: E:\\test environment \xE3\x83\x86\xE3\x83\xBC\xE3\x82\xB9\xE3\x83\x88\\\xE4\xBB\xAE" "data"));
+        CHECK(j3["message"] == std::string("Data Directory: E:/test environment \xE3\x83\x86\xE3\x83\xBC\xE3\x82\xB9\xE3\x83\x88/\xE4\xBB\xAE" "data"));
 #endif
         // Verify Logger::LogKey emits structured key/args/message NDJSON
         const auto prev_log_path = Logger::LoggerPath;

@@ -10,12 +10,12 @@ void ModInfo::ReadFile(const std::filesystem::path& infopath)
 {
     std::vector<std::string> storelines;
 #if WIN32
-    auto u8_path = infopath.u8string();
+    auto u8_path = infopath.generic_u8string();
     std::string spath(u8_path.begin(), u8_path.end());
 #else
-    std::string spath = infopath.string();
+    std::string spath = infopath.generic_string();
 #endif
-    QFile info_file(QDir::toNativeSeparators(QString::fromStdString(spath)));
+    QFile info_file(QString::fromStdString(spath));
 
     if (!info_file.open(QIODevice::ReadOnly | QIODevice::Text))
     {

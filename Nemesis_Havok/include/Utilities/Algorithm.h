@@ -9,10 +9,10 @@ namespace nemesis
     inline std::string to_utf8_string(const std::filesystem::path& path)
     {
 #if _WIN32
-        auto path_u8 = path.u8string();
+        auto path_u8 = path.generic_u8string();
         return std::string(path_u8.begin(), path_u8.end());
 #else
-        return path.string();
+        return path.generic_string();
 #endif
     }
 
@@ -28,18 +28,18 @@ namespace nemesis
 
     inline std::wstring to_utf8_wstring(const std::filesystem::path& path)
     {
-        return path.wstring();
+        return path.generic_wstring();
     }
 }
 
 #if _WIN32
-#define PATH_TO_STRING(PATH) (PATH).wstring()
+#define PATH_TO_STRING(PATH) (PATH).generic_wstring()
 #define LITERAL_PATH(PATH) (L##PATH)
 
 using path_char   = wchar_t;
 using path_string = std::wstring;
 #else
-#define PATH_TO_STRING(PATH) (PATH).string()
+#define PATH_TO_STRING(PATH) (PATH).generic_string()
 #define LITERAL_PATH(PATH) (PATH)
 
 using path_char   = char;
