@@ -16,6 +16,16 @@ namespace nemesis
 #endif
     }
 
+    inline std::filesystem::path from_utf8_string(const std::string& utf8_str)
+    {
+#if _WIN32
+        return std::filesystem::path(
+            std::u8string_view(reinterpret_cast<const char8_t*>(utf8_str.data()), utf8_str.size()));
+#else
+        return std::filesystem::path(utf8_str);
+#endif
+    }
+
     inline std::wstring to_utf8_wstring(const std::filesystem::path& path)
     {
         return path.wstring();

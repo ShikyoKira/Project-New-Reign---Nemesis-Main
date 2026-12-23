@@ -1,4 +1,5 @@
 #include <cctype>
+#include <cwctype>
 #include <cstring>
 #include <iomanip>
 #include <iostream>
@@ -60,7 +61,7 @@ namespace nemesis
 
         while (i < size)
         {
-            temp[i] = std::tolower(temp[i]);
+            temp[i] = static_cast<char>(std::tolower(static_cast<unsigned char>(temp[i])));
             i++;
         }
 
@@ -82,7 +83,7 @@ namespace nemesis
 
         while (i < size)
         {
-            temp[i] = std::tolower(temp[i]);
+            temp[i] = static_cast<wchar_t>(std::towlower(temp[i]));
             i++;
         }
 
@@ -144,7 +145,7 @@ namespace nemesis
 
         while (i < size)
         {
-            temp[i] = std::toupper(temp[i]);
+            temp[i] = static_cast<char>(std::toupper(static_cast<unsigned char>(temp[i])));
             i++;
         }
 
@@ -166,7 +167,7 @@ namespace nemesis
 
         while (i < size)
         {
-            temp[i] = std::toupper(temp[i]);
+            temp[i] = static_cast<wchar_t>(std::towupper(temp[i]));
             i++;
         }
 
@@ -259,8 +260,14 @@ namespace nemesis
     {
         if (l.size() != r.size()) return false;
 
-        return std::equal(
-            l.begin(), l.end(), r.begin(), [](char a, char b) { return std::tolower(a) == std::tolower(b); });
+        return std::equal(l.begin(),
+                          l.end(),
+                          r.begin(),
+                          [](char a, char b)
+                          {
+                              return std::tolower(static_cast<unsigned char>(a))
+                                     == std::tolower(static_cast<unsigned char>(b));
+                          });
     }
 
     bool iequals(const std::wstring& l, const std::wstring& r)
@@ -270,7 +277,7 @@ namespace nemesis
         return std::equal(l.begin(),
                           l.end(),
                           r.begin(),
-                          [](wchar_t a, wchar_t b) { return std::tolower(a) == std::tolower(b); });
+                          [](wchar_t a, wchar_t b) { return std::towlower(a) == std::towlower(b); });
     }
 
     bool starts_with(const char* data, const char* start)

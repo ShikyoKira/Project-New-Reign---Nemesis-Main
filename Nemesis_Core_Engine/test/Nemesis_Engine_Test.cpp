@@ -417,14 +417,14 @@ namespace
             std::ofstream ofs(suppress_086);
         }
 
-        // 1. Verify DeserializeHkxNodesFromFile parses all 3 nodes from bundled file and 0 from empty file
-        auto bundled_nodes = nemesis::HkxNode::DeserializeHkxNodesFromFile(bundled_file);
+        // 1. Verify DeserializeListFromFile parses all 3 nodes from bundled file and 0 from empty file
+        auto bundled_nodes = nemesis::HkxNode::DeserializeListFromFile(bundled_file);
         CHECK(bundled_nodes.size() == 3);
         CHECK(bundled_nodes[0]->GetNodeId() == "#0085");
         CHECK(bundled_nodes[1]->GetNodeId() == "#0086");
         CHECK(bundled_nodes[2]->GetNodeId() == "#testmod~1");
 
-        auto empty_nodes = nemesis::HkxNode::DeserializeHkxNodesFromFile(suppress_086);
+        auto empty_nodes = nemesis::HkxNode::DeserializeListFromFile(suppress_086);
         CHECK(empty_nodes.empty());
 
         // 2. Verify EnsureParsedAndPatched applies override for #0085, suppresses #0086, and keeps #testmod~1

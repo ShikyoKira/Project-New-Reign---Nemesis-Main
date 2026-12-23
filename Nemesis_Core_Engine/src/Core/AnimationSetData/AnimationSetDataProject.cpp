@@ -510,7 +510,7 @@ void nemesis::AnimationSetDataProject::SerializeToDirectory(const std::filesyste
 
     for (auto& state : StateMap)
     {
-        std::filesystem::path filepath = state.second->GetName() + ".txt";
+        std::filesystem::path filepath = nemesis::from_utf8_string(state.second->GetName() + ".txt");
         state.second->SerializeToFile(directory_path / filepath);
     }
 }

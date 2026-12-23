@@ -38,12 +38,13 @@ void benchmark(Func&& func)
     std::cout << "Time taken: " << duration.count() << " milliseconds" << std::endl;
 }
 
-void print_help(const std::string& program_name)
+void print_help(const std::filesystem::path& program_path)
 {
+    const std::string exe_name = nemesis::to_utf8_string(program_path.filename());
     std::cout << "Nemesis Havok Compiler made by Shikyo Kira v" << version << "\n"
               << "This program will compile or decompile hkx file to/from xml file\n"
               << "Usage:\n"
-              << "     " << std::filesystem::path(program_name).filename()
+              << "     " << exe_name
               << " -t:<output_type> -v:<version> [-split] <path_1> <path_2> [<path_3> <mod_code>]\n\n"
               << "Arguments:\n"
               << "     <output_type>   Output format: win32, amd64, xml, nemx, ps3, ps4, xb360, xpatch\n"
@@ -54,13 +55,13 @@ void print_help(const std::string& program_name)
               << "     <path_3>        Output directory for xpatch (required for xpatch)\n"
               << "     <mod_code>      Mod code for xpatch (required for xpatch)\n\n"
               << "Example:\n"
-              << "     " << std::filesystem::path(program_name).filename()
+              << "     " << exe_name
               << " -t:win32 -v:hk_2010.2.0-r1 input.xml output.hkx\n\n"
-              << "     " << std::filesystem::path(program_name).filename()
+              << "     " << exe_name
               << " -t:nemx -v:hk_2010.2.0-r1 input.hkx output.nemx\n\n"
-              << "     " << std::filesystem::path(program_name).filename()
+              << "     " << exe_name
               << " -t:xpatch -v:hk_2010.2.0-r1 skeleton_A.hkx skeleton_B.xml output_dir abcde\n\n"
-              << "     " << std::filesystem::path(program_name).filename()
+              << "     " << exe_name
               << " -t:xpatch -v:hk_2010.2.0-r1 vanilla_behaviors/ mod_behaviors/ out_mod/ abcde\n\n"
               << "Use --help to show this message.\n"
               << std::endl;
@@ -82,6 +83,7 @@ std::string to_lower(std::string str)
 int wmain(int argc, wchar_t* argv[])
 {
     SetConsoleOutputCP(CP_UTF8);
+    SetConsoleCP(CP_UTF8);
     auto arg_to_utf8 = [](const wchar_t* arg) { return nemesis::to_utf8_string(std::filesystem::path(arg)); };
 #else
 int main(int argc, char* argv[])
@@ -90,7 +92,7 @@ int main(int argc, char* argv[])
 #endif
     if (argc < 5 || to_lower(arg_to_utf8(argv[1])) == "--help")
     {
-        print_help(arg_to_utf8(argv[0]));
+        print_help(std::filesystem::path(argv[0]));
         return 1;
     }
 
@@ -127,7 +129,7 @@ int main(int argc, char* argv[])
 
     if (positional_paths.size() < 2 || positional_paths.size() > 4)
     {
-        print_help(arg_to_utf8(argv[0]));
+        print_help(std::filesystem::path(argv[0]));
         return 1;
     }
 

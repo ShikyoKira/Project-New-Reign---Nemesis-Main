@@ -1,5 +1,6 @@
 #include <cstring>
 
+#include "Utilities/Algorithm.h"
 #include "Utilities/Crc32.h"
 
 nemesis::CRC32::CRC32(void)
@@ -100,7 +101,8 @@ bool nemesis::CRC32::FileCRC(const char* sFileName, unsigned int* iOutCRC, unsig
     unsigned int iBytesRead   = 0;
 
 #if _WIN32
-    if ((fopen_s(&fSource, sFileName, "rb")) != 0) return false;
+    auto wide_path = nemesis::from_utf8_string(sFileName ? sFileName : "").wstring();
+    if ((_wfopen_s(&fSource, wide_path.c_str(), L"rb")) != 0) return false;
 #else
     if ((fSource = fopen(sFileName, "rb")) == NULL) return false;
 #endif

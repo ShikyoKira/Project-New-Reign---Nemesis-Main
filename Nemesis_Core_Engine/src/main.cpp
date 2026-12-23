@@ -187,6 +187,7 @@ int wmain(int argc, wchar_t* argv[])
 {
     SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
     SetConsoleOutputCP(CP_UTF8);
+    SetConsoleCP(CP_UTF8);
     SetConsoleCtrlHandler(console_ctrl_handler, TRUE);
 #else
 void signal_handler(int)

@@ -89,9 +89,26 @@ std::future<void> nemesis::AnimationDataSingleFile::CompileFileCore(const std::f
             std::string content;
             content.reserve(total_size);
 
-            for (auto& line : lines)
+            for (size_t idx = 0; idx < lines.size(); ++idx)
             {
-                content.append(line.ToString());
+                const std::string& raw = lines[idx].ToString();
+                size_t start           = (raw.size() >= 3 && static_cast<unsigned char>(raw[0]) == 0xEF
+                                && static_cast<unsigned char>(raw[1]) == 0xBB
+                                && static_cast<unsigned char>(raw[2]) == 0xBF)
+                                             ? 3
+                                             : 0;
+
+                for (size_t i = start; i < raw.size(); ++i)
+                {
+                    if (static_cast<unsigned char>(raw[i]) > 0x7F)
+                    {
+                        throw nemesis::NObjectException(
+                            "Non-ASCII character detected in AnimationDataSingleFile output (Line: "
+                            + std::to_string(idx + 1) + ")");
+                    }
+                }
+
+                content.append(raw, start, std::string::npos);
                 content.append("\r\n");
             }
 

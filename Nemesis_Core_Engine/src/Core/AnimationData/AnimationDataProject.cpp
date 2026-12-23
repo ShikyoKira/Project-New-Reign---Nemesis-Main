@@ -489,13 +489,14 @@ void nemesis::AnimationDataProject::SerializeToDirectory(const std::filesystem::
 
     for (auto& clip_data : ClipDataList)
     {
-        std::filesystem::path filepath = clip_data->GetName() + "~" + clip_data->GetCode() + ".txt";
+        std::filesystem::path filepath
+            = nemesis::from_utf8_string(clip_data->GetName() + "~" + clip_data->GetCode() + ".txt");
         clip_data->SerializeToFile(directory_path / filepath);
     }
 
     for (auto& motion_data : MotionDataList)
     {
-        std::filesystem::path filepath = motion_data->GetCode() + ".txt";
+        std::filesystem::path filepath = nemesis::from_utf8_string(motion_data->GetCode() + ".txt");
         motion_data->SerializeToFile(directory_path / filepath);
     }
 }

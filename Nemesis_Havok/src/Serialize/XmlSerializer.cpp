@@ -353,7 +353,7 @@ std::string nemesis::XmlSerializer::EncodeXmlValue(const std::string& val)
         }
 
         out.append("&#");
-        out.append(std::to_string(static_cast<int>(ch)));
+        out.append(std::to_string(static_cast<unsigned int>(static_cast<unsigned char>(ch))));
         out.push_back(';');
     }
 
