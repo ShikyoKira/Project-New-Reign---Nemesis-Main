@@ -119,6 +119,8 @@ namespace nemesis
 
         T operator[](const std::string& val) const
         {
+            if (val.empty()) return static_cast<T>(0);
+
             if constexpr (Flags)
             {
                 if (val == "0")
@@ -136,6 +138,15 @@ namespace nemesis
 
                 while (std::getline(ss, token, '|'))
                 {
+                    size_t first = token.find_first_not_of(" \t\r\n");
+
+                    if (first == NOT_FOUND) continue;
+
+                    size_t last = token.find_last_not_of(" \t\r\n");
+                    token       = token.substr(first, last - first + 1);
+
+                    if (token == "0") continue;
+
                     T token_val;
 
                     if (TryMatchEnum(token, token_val))
@@ -160,16 +171,23 @@ namespace nemesis
             }
             else
             {
+                size_t first = val.find_first_not_of(" \t\r\n");
+
+                if (first == NOT_FOUND) return static_cast<T>(0);
+
+                size_t last             = val.find_last_not_of(" \t\r\n");
+                std::string trimmed_val = val.substr(first, last - first + 1);
+
                 for (const Pair<std::string, T>& each : EnumerableMap)
                 {
-                    if (val != each.first) continue;
+                    if (trimmed_val != each.first) continue;
 
                     return each.second;
                 }
 
                 try
                 {
-                    return std::stoi(val);
+                    return std::stoi(trimmed_val);
                 }
                 catch (const std::exception&)
                 {

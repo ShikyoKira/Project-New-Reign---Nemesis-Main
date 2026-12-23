@@ -32,6 +32,9 @@ namespace nemesis
 
         nemesis::hkPackfile* PackfilePtr    = nullptr;
         nemesis::hkRootLevelContainer* Root = nullptr;
+        std::filesystem::path CurrentFilePath;
+        std::string CurrentNodeId;
+        std::string CurrentNodeClass;
         std::string TopLevelObject;
         std::string XmlBuffer;
         size_t XmlPos = 0;
@@ -68,7 +71,7 @@ namespace nemesis
         UMap<std::string, nemesis::HavokObject*> HkxObjectMap;
         Vec<std::function<void()>> GlobalQueue;
 
-        UPtr<VecStr> LocalReferences;
+        SPtr<VecStr> LocalReferences;
         UMap<std::string, std::move_only_function<void(const nemesis::hkbBehaviorGraphStringData&)>>
             ReferenceValidation;
         USetStr ValidatedReference;
@@ -180,6 +183,7 @@ namespace nemesis
         nemesis::XmlDeserializer::XmlElementData& CloseXmlTag(const std::string& name);
 
         void ReadXmlDeclaration();
+        std::string FormatErrorContext(const std::string& msg) const;
 
     protected:
         template <typename T>
@@ -195,6 +199,21 @@ namespace nemesis
             std::string field;
 
             if (!CurrentElement->Attributes.try_at("name", field) || field != name) return false;
+
+            if (CurrentElement->SelfClosing)
+            {
+                CurrentElement = nullptr;
+
+                if constexpr (std::is_same_v<T, std::string>)
+                {
+                    val.clear();
+                    return true;
+                }
+                else
+                {
+                    return false;
+                }
+            }
 
             T rst = GetXmlValue<T>(decode_xml);
             nemesis::OnScopeEnds on_ends([this]() { CurrentElement = nullptr; });

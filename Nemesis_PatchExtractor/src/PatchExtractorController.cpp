@@ -41,6 +41,72 @@ namespace
         return ext == QLatin1String(".hkx");
     }
 
+    bool startsWithMeshes(const std::filesystem::path& rel)
+    {
+        auto it = rel.begin();
+        if (it == rel.end()) return false;
+
+        return QString::fromStdU16String(it->u16string()).compare(QLatin1String("meshes"), Qt::CaseInsensitive) == 0;
+    }
+
+    std::filesystem::path relativeFromMeshes(const std::filesystem::path& full_path)
+    {
+        Vec<std::filesystem::path> parts;
+
+        for (const auto& part : full_path)
+        {
+            parts.push_back(part);
+        }
+
+        for (size_t i = parts.size(); i-- > 0;)
+        {
+            if (QString::fromStdU16String(parts[i].u16string())
+                    .compare(QLatin1String("meshes"), Qt::CaseInsensitive)
+                == 0)
+            {
+                std::filesystem::path rel;
+
+                for (size_t j = i; j < parts.size(); ++j)
+                {
+                    rel /= parts[j];
+                }
+
+                return rel;
+            }
+        }
+
+        return {};
+    }
+
+    std::filesystem::path parentBeforeMeshes(const std::filesystem::path& dir_path)
+    {
+        Vec<std::filesystem::path> parts;
+
+        for (const auto& part : dir_path)
+        {
+            parts.push_back(part);
+        }
+
+        for (size_t i = parts.size(); i-- > 0;)
+        {
+            if (QString::fromStdU16String(parts[i].u16string())
+                    .compare(QLatin1String("meshes"), Qt::CaseInsensitive)
+                == 0)
+            {
+                std::filesystem::path parent;
+
+                for (size_t j = 0; j < i; ++j)
+                {
+                    parent /= parts[j];
+                }
+
+                return parent;
+            }
+        }
+
+        return {};
+    }
+
     nemesis::HavokVersion detectHavokVersion(const nemesis::hkPackfile& packfile)
     {
         const std::string& ver_str = packfile.GetHeader().GetContentsVersionString();
@@ -140,6 +206,7 @@ namespace
             if (!((drv >= 'A' && drv <= 'Z') || (drv >= 'a' && drv <= 'z')))
             {
                 if (error_out) *error_out = QStringLiteral("Invalid drive letter.");
+
                 return false;
             }
 
@@ -148,6 +215,7 @@ namespace
             if (!QDir(drive_root).exists())
             {
                 if (error_out) *error_out = QStringLiteral("Drive '%1' does not exist.").arg(rest.left(2));
+
                 return false;
             }
 
@@ -176,6 +244,7 @@ namespace
                     {
                         *error_out = QStringLiteral("Path contains invalid character '%1'.").arg(ch);
                     }
+
                     return false;
                 }
             }
@@ -187,6 +256,7 @@ namespace
                 {
                     *error_out = QStringLiteral("Path segment '%1' cannot end with a space or dot.").arg(seg);
                 }
+
                 return false;
             }
 
@@ -196,6 +266,7 @@ namespace
                 {
                     *error_out = QStringLiteral("Path segment '%1' is a reserved Windows name.").arg(seg);
                 }
+
                 return false;
             }
         }
@@ -205,6 +276,7 @@ namespace
             if (ch.unicode() < 0x20)
             {
                 if (error_out) *error_out = QStringLiteral("Path contains invalid control character.");
+
                 return false;
             }
         }
@@ -212,6 +284,7 @@ namespace
         if (!allow_mod_code_placeholder && rest.contains(QLatin1String("<mod_code>"), Qt::CaseInsensitive))
         {
             if (error_out) *error_out = QStringLiteral("Path still contains '<mod_code>' placeholder.");
+
             return false;
         }
 #endif
@@ -242,10 +315,9 @@ PatchExtractorController::PatchExtractorController(Translator* translator, QObje
                 this,
                 [this]()
                 {
-                    if (!status_key.isEmpty())
-                    {
-                        setStatusText(trKey(status_key, status_args, status_fallback));
-                    }
+                    if (status_key.isEmpty()) return;
+
+                    setStatusText(trKey(status_key, status_args, status_fallback));
                 });
     }
 
@@ -456,10 +528,9 @@ void PatchExtractorController::setModifiedDir(const QString& dir)
         }
     }
 
-    if (!original_dir.isEmpty() && !modified_dir.isEmpty())
-    {
-        startScan();
-    }
+    if (original_dir.isEmpty() || modified_dir.isEmpty()) return;
+
+    startScan();
 }
 
 QString PatchExtractorController::outputDir() const
@@ -676,7 +747,6 @@ QString PatchExtractorController::browseDirectory(const QString& title, const QS
                                   : (!original_dir.isEmpty() ? original_dir : QDir::homePath());
     const QString selected
         = QFileDialog::getExistingDirectory(nullptr, title, start_dir, QFileDialog::ShowDirsOnly);
-
     return selected.isEmpty() ? QString() : QDir::cleanPath(selected);
 }
 
@@ -731,11 +801,10 @@ void PatchExtractorController::syncOutputDir()
 
     const QString updated = resolvedOutputDir();
 
-    if (output_dir != updated)
-    {
-        output_dir = updated;
-        emit outputDirChanged();
-    }
+    if (output_dir == updated) return;
+
+    output_dir = updated;
+    emit outputDirChanged();
 }
 
 void PatchExtractorController::setScanning(bool value)
@@ -881,8 +950,9 @@ void PatchExtractorController::startScan()
                 return;
             }
 
-            std::vector<ScannedFile> scanned;
+            Vec<ScannedFile> scanned;
             int unmatched_hkx = 0;
+            const std::filesystem::path orig_meshes_parent = parentBeforeMeshes(orig_root);
 
             for (auto it = std::filesystem::recursive_directory_iterator(
                      mod_root, std::filesystem::directory_options::skip_permission_denied, ec);
@@ -901,21 +971,63 @@ void PatchExtractorController::startScan()
 
                 if (ec || rel.empty()) continue;
 
-                std::filesystem::path orig_file = orig_root / rel;
+                std::filesystem::path matched_rel = rel;
+                std::filesystem::path orig_file   = orig_root / rel;
                 orig_file.replace_extension(".nemx");
 
-                if (!std::filesystem::is_regular_file(orig_file, ec))
+                bool matched = std::filesystem::is_regular_file(orig_file, ec);
+
+                if (!matched)
+                {
+                    const std::filesystem::path meshes_rel = relativeFromMeshes(mod_file);
+
+                    if (!meshes_rel.empty())
+                    {
+                        std::filesystem::path candidate = orig_root / meshes_rel;
+                        candidate.replace_extension(".nemx");
+
+                        if (std::filesystem::is_regular_file(candidate, ec))
+                        {
+                            orig_file   = std::move(candidate);
+                            matched_rel = meshes_rel;
+                            matched     = true;
+                        }
+                        else if (!orig_meshes_parent.empty())
+                        {
+                            candidate = orig_meshes_parent / meshes_rel;
+                            candidate.replace_extension(".nemx");
+
+                            if (std::filesystem::is_regular_file(candidate, ec))
+                            {
+                                orig_file   = std::move(candidate);
+                                matched_rel = meshes_rel;
+                                matched     = true;
+                            }
+                        }
+                    }
+                }
+                else if (!startsWithMeshes(matched_rel))
+                {
+                    const std::filesystem::path meshes_rel = relativeFromMeshes(mod_file);
+
+                    if (!meshes_rel.empty())
+                    {
+                        matched_rel = meshes_rel;
+                    }
+                }
+
+                if (!matched)
                 {
                     ++unmatched_hkx;
                     continue;
                 }
 
-                scanned.push_back({toDisplayRelPath(rel), std::move(orig_file), mod_file, rel});
+                scanned.push_back({toDisplayRelPath(matched_rel), std::move(orig_file), mod_file, matched_rel});
             }
 
             if (shutting_down.load() || scan_generation.load() != gen) return;
 
-            auto shared_scanned = std::make_shared<std::vector<ScannedFile>>(std::move(scanned));
+            auto shared_scanned = std::make_shared<Vec<ScannedFile>>(std::move(scanned));
 
             QMetaObject::invokeMethod(
                 this,
@@ -931,7 +1043,7 @@ void PatchExtractorController::startScan()
                         std::filesystem::path mod_path;
                     };
 
-                    std::vector<PendingPair> pairs;
+                    Vec<PendingPair> pairs;
                     pairs.reserve(shared_scanned->size());
 
                     for (const auto& item : *shared_scanned)
@@ -1103,7 +1215,7 @@ void PatchExtractorController::extractPatches()
         return;
     }
 
-    std::vector<PatchFileEntry> selected = diff_model.checkedEntries();
+    Vec<PatchFileEntry> selected = diff_model.checkedEntries();
 
     if (selected.empty())
     {

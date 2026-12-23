@@ -146,14 +146,14 @@ IdType& nemesis::NemxDeserializer::ReadMacroOrId(
 
     int parsed = ParseStrictInt(token, line);
     LocalValidation->emplace_back(
-        [parsed, type_label, names_getter](const nemesis::hkbBehaviorGraphStringData& string_data)
+        [parsed, line, type_label, names_getter](const nemesis::hkbBehaviorGraphStringData& string_data)
         {
             int size = static_cast<int>((string_data.*names_getter)().GetSize());
 
             if (-1 <= parsed && parsed < size) return;
 
             throw std::runtime_error(std::string(type_label) + " id out of bounds (" + std::to_string(parsed)
-                                     + ")");
+                                     + ", Line: " + std::to_string(line) + ")");
         });
     return id_ref = parsed;
 }

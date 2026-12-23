@@ -297,12 +297,12 @@ UPtr<nemesis::XmlDeserializer::XmlElementData> nemesis::XmlDeserializer::CreateX
     }
 
     ele_data->SelfClosing = *(content.end() - 2) == '/';
-    auto tag_end          = ele_data->SelfClosing
-                                ? content.end() - 2
-                                : std::find_if(content.begin(),
-                                      content.end(),
-                                      [](unsigned char ch) { return std::isspace(ch) || ch == '>'; });
-    ele_data->TagName     = std::string(content.begin() + (content[1] == '/' ? 2 : 1), tag_end);
+    auto attr_end         = content.end() - (ele_data->SelfClosing ? 2 : 1);
+    auto tag_start        = content.begin() + (content[1] == '/' ? 2 : 1);
+    auto tag_end          = std::find_if(tag_start,
+                                         attr_end,
+                                         [](unsigned char ch) { return std::isspace(ch); });
+    ele_data->TagName     = std::string(tag_start, tag_end);
 
     if (ele_data->Closing)
     {
@@ -313,9 +313,9 @@ UPtr<nemesis::XmlDeserializer::XmlElementData> nemesis::XmlDeserializer::CreateX
     }
 
     ele_data->Attributes
-        = tag_end == content.end() - (ele_data->SelfClosing ? 2 : 1)
+        = tag_end == attr_end
               ? nemesis::VectorizedMap<std::string, std::string>()
-              : GetXmlAttributes(std::string(tag_end, content.end() - (ele_data->SelfClosing ? 2 : 1)));
+              : GetXmlAttributes(std::string(tag_end, attr_end));
     return ele_data;
 }
 
@@ -342,10 +342,26 @@ nemesis::XmlDeserializer::OpenXmlTag(const std::string& name, std::initializer_l
         CurrentElement = CreateXmlTag();
     }
 
+    auto format_tag = [](const XmlElementData& ele) -> std::string
+    {
+        std::string tag = ele.Closing ? ("</" + ele.TagName + ">") : ("<" + ele.TagName);
+        if (!ele.Closing)
+        {
+            std::string attr_name;
+            if (ele.Attributes.try_at("name", attr_name) && !attr_name.empty())
+            {
+                tag += " name=\"" + attr_name + "\"";
+            }
+            tag += ele.SelfClosing ? " />" : ">";
+        }
+        return tag;
+    };
+
     if (CurrentElement->TagName != name)
     {
         throw std::runtime_error("Xml tag validation failed (Expected tag: " + name + ", Detected tag: "
-                                 + CurrentElement->TagName + ", Line: " + std::to_string(CurrentLine) + ")");
+                                 + format_tag(*CurrentElement) + ", Line: " + std::to_string(CurrentLine)
+                                 + ")");
     }
 
     if (CurrentElement->Closing)
@@ -376,10 +392,26 @@ nemesis::XmlDeserializer::OpenXmlTag(const std::string& name,
         CurrentElement = CreateXmlTag();
     }
 
+    auto format_tag = [](const XmlElementData& ele) -> std::string
+    {
+        std::string tag = ele.Closing ? ("</" + ele.TagName + ">") : ("<" + ele.TagName);
+        if (!ele.Closing)
+        {
+            std::string attr_name;
+            if (ele.Attributes.try_at("name", attr_name) && !attr_name.empty())
+            {
+                tag += " name=\"" + attr_name + "\"";
+            }
+            tag += ele.SelfClosing ? " />" : ">";
+        }
+        return tag;
+    };
+
     if (CurrentElement->TagName != name)
     {
         throw std::runtime_error("Xml tag validation failed (Expected tag: " + name + ", Detected tag: "
-                                 + CurrentElement->TagName + ", Line: " + std::to_string(CurrentLine) + ")");
+                                 + format_tag(*CurrentElement) + ", Line: " + std::to_string(CurrentLine)
+                                 + ")");
     }
 
     if (CurrentElement->Closing)
@@ -410,10 +442,26 @@ nemesis::XmlDeserializer::XmlElementData& nemesis::XmlDeserializer::CloseXmlTag(
         CurrentElement = CreateXmlTag();
     }
 
+    auto format_tag = [](const XmlElementData& ele) -> std::string
+    {
+        std::string tag = ele.Closing ? ("</" + ele.TagName + ">") : ("<" + ele.TagName);
+        if (!ele.Closing)
+        {
+            std::string attr_name;
+            if (ele.Attributes.try_at("name", attr_name) && !attr_name.empty())
+            {
+                tag += " name=\"" + attr_name + "\"";
+            }
+            tag += ele.SelfClosing ? " />" : ">";
+        }
+        return tag;
+    };
+
     if (CurrentElement->TagName != name)
     {
         throw std::runtime_error("Xml tag validation failed (Expected tag: " + name + ", Detected tag: "
-                                 + CurrentElement->TagName + ", Line: " + std::to_string(CurrentLine) + ")");
+                                 + format_tag(*CurrentElement) + ", Line: " + std::to_string(CurrentLine)
+                                 + ")");
     }
 
     if (CurrentElement->Closing) return *CurrentElement;
@@ -512,9 +560,11 @@ void nemesis::XmlDeserializer::ReadXmlDeclaration()
         throw std::runtime_error("Unsupported xml version: only 1.0 is supported");
     }
 
-    if (attrs["encoding"] == "ascii") return;
+    const std::string& encoding = attrs["encoding"];
 
-    throw std::runtime_error("Unsupported xml encoding: only ascii is supported");
+    if (encoding.empty() || encoding == "ascii" || encoding == "utf-8" || encoding == "utf8") return;
+
+    throw std::runtime_error("Unsupported xml encoding: only ascii and utf-8 are supported");
 }
 
 bool nemesis::XmlDeserializer::HasReachableStringData() const
@@ -591,13 +641,27 @@ void nemesis::XmlDeserializer::ParseHkxObjectMap()
                                      + std::to_string(CurrentLine) + ")");
         }
 
-        LocalReferences = std::make_unique<VecStr>();
+        LocalReferences = std::make_shared<VecStr>();
         LocalValidation
             = std::make_unique<Vec<std::function<void(const nemesis::hkbBehaviorGraphStringData&)>>>();
 
+        const bool obj_self_closing = ele_ptr->SelfClosing;
+        CurrentNodeId               = node_name;
+        CurrentNodeClass            = cls_name;
+        nemesis::OnScopeEnds clear_node_ctx(
+            [this]()
+            {
+                CurrentNodeId.clear();
+                CurrentNodeClass.clear();
+            });
+
         if (TopLevelObject == node_name)
         {
-            Root->DeserializeFrom(*this);
+            if (!obj_self_closing)
+            {
+                Root->DeserializeFrom(*this);
+            }
+
             HkxObjectMap.insert({node_name, Root});
 
             if (PackfilePtr)
@@ -615,39 +679,59 @@ void nemesis::XmlDeserializer::ParseHkxObjectMap()
                 BehaviorGraphList.push_back({node_name, bhv_graph});
             }
 
-            hk_ptr->DeserializeFrom(*this);
+            if (!obj_self_closing)
+            {
+                hk_ptr->DeserializeFrom(*this);
+            }
+
             HkxObjectMap.insert({node_name, hk_ptr});
 
             if (PackfilePtr)
             {
                 PackfilePtr->SetXmlNodeId(hk_ptr, node_name);
             }
-
-            ReferenceValidation.insert({node_name,
-                                        [local_refs   = std::move(LocalReferences),
-                                         local_valids = std::move(LocalValidation),
-                                         this](const nemesis::hkbBehaviorGraphStringData& string_data)
-                                        {
-                                            for (auto& validation : *local_valids)
-                                            {
-                                                validation(string_data);
-                                            }
-
-                                            for (auto& ref : *local_refs)
-                                            {
-                                                auto itr = ReferenceValidation.find(ref);
-
-                                                if (itr == ReferenceValidation.end()) continue;
-
-                                                if (!ValidatedReference.insert(ref).second) continue;
-
-                                                itr->second(string_data);
-                                            }
-                                        }});
         }
 
-        CloseXmlTag("hkobject");
-        CurrentElement = nullptr;
+        ReferenceValidation.insert({node_name,
+                                    [local_refs   = std::move(LocalReferences),
+                                     local_valids = std::move(LocalValidation),
+                                     node_name,
+                                     cls_name,
+                                     this](const nemesis::hkbBehaviorGraphStringData& string_data)
+                                    {
+                                        std::string prev_id  = CurrentNodeId;
+                                        std::string prev_cls = CurrentNodeClass;
+                                        CurrentNodeId        = node_name;
+                                        CurrentNodeClass     = cls_name;
+                                        nemesis::OnScopeEnds restore_ctx(
+                                            [prev_id = std::move(prev_id), prev_cls = std::move(prev_cls), this]()
+                                            {
+                                                CurrentNodeId    = prev_id;
+                                                CurrentNodeClass = prev_cls;
+                                            });
+
+                                        for (auto& validation : *local_valids)
+                                        {
+                                            validation(string_data);
+                                        }
+
+                                        for (auto& ref : *local_refs)
+                                        {
+                                            auto itr = ReferenceValidation.find(ref);
+
+                                            if (itr == ReferenceValidation.end()) continue;
+
+                                            if (!ValidatedReference.insert(ref).second) continue;
+
+                                            itr->second(string_data);
+                                        }
+                                    }});
+
+        if (!obj_self_closing)
+        {
+            CloseXmlTag("hkobject");
+            CurrentElement = nullptr;
+        }
 
         saved_pos  = XmlPos;
         saved_line = CurrentLine;
@@ -677,6 +761,7 @@ bool nemesis::XmlDeserializer::CanAssert() const noexcept
 
 void nemesis::XmlDeserializer::LoadFile(const std::filesystem::path& filepath)
 {
+    CurrentFilePath = filepath;
     std::ifstream file(filepath, std::ios::binary | std::ios::ate);
 
     if (!file.is_open())
@@ -695,22 +780,76 @@ void nemesis::XmlDeserializer::LoadFile(const std::filesystem::path& filepath)
         file.read(XmlBuffer.data(), static_cast<std::streamsize>(XmlBuffer.size()));
     }
 
-    XmlPos = 0;
+    XmlPos = (XmlBuffer.size() >= 3 && static_cast<unsigned char>(XmlBuffer[0]) == 0xEF
+              && static_cast<unsigned char>(XmlBuffer[1]) == 0xBB
+              && static_cast<unsigned char>(XmlBuffer[2]) == 0xBF)
+                 ? 3
+                 : 0;
     HasXml = true;
 }
 
 void nemesis::XmlDeserializer::LoadXml(const std::string& xml)
 {
+    CurrentFilePath.clear();
     XmlBuffer = xml;
-    XmlPos    = 0;
+    XmlPos    = (XmlBuffer.size() >= 3 && static_cast<unsigned char>(XmlBuffer[0]) == 0xEF
+              && static_cast<unsigned char>(XmlBuffer[1]) == 0xBB
+              && static_cast<unsigned char>(XmlBuffer[2]) == 0xBF)
+                    ? 3
+                    : 0;
     HasXml    = true;
 }
 
 void nemesis::XmlDeserializer::LoadXml(std::string&& xml)
 {
+    CurrentFilePath.clear();
     XmlBuffer = std::move(xml);
-    XmlPos    = 0;
+    XmlPos    = (XmlBuffer.size() >= 3 && static_cast<unsigned char>(XmlBuffer[0]) == 0xEF
+              && static_cast<unsigned char>(XmlBuffer[1]) == 0xBB
+              && static_cast<unsigned char>(XmlBuffer[2]) == 0xBF)
+                    ? 3
+                    : 0;
     HasXml    = true;
+}
+
+std::string nemesis::XmlDeserializer::FormatErrorContext(const std::string& msg) const
+{
+    VecStr parts;
+
+    if (!CurrentNodeId.empty() && msg.find("Node: ") == NOT_FOUND)
+    {
+        std::string node_info = "Node: " + CurrentNodeId;
+
+        if (!CurrentNodeClass.empty())
+        {
+            node_info += " (" + CurrentNodeClass + ")";
+        }
+
+        parts.push_back(std::move(node_info));
+    }
+
+    if (msg.find("Line: ") == NOT_FOUND)
+    {
+        parts.push_back("Line: " + std::to_string(CurrentLine));
+    }
+
+    if (!CurrentFilePath.empty() && msg.find("File: ") == NOT_FOUND)
+    {
+        parts.push_back("File: " + nemesis::to_utf8_string(CurrentFilePath));
+    }
+
+    if (parts.empty()) return msg;
+
+    std::string out = msg + " [";
+
+    for (size_t i = 0; i < parts.size(); ++i)
+    {
+        if (i > 0) out += ", ";
+        out += parts[i];
+    }
+
+    out += "]";
+    return out;
 }
 
 nemesis::hkPackfile nemesis::XmlDeserializer::Deserialize()
@@ -719,20 +858,29 @@ nemesis::hkPackfile nemesis::XmlDeserializer::Deserialize()
 
     CurrentLine            = 1;
     ReadingVariableBinding = false;
+    CurrentNodeId.clear();
+    CurrentNodeClass.clear();
     nemesis::hkPackfile packfile;
     PackfilePtr = &packfile;
 
-    ReadXmlDeclaration();
-    OpenXmlTag("hkpackfile", {"classversion", "contentsversion", "toplevelobject"});
-    packfile.DeserializeFrom(*this);
-    CurrentElement = nullptr;
-    CloseXmlTag("hkpackfile");
-    CurrentElement = nullptr;
-    XmlBuffer.clear();
-    XmlBuffer.shrink_to_fit();
-    XmlPos = 0;
-    HasXml = false;
-    return packfile;
+    try
+    {
+        ReadXmlDeclaration();
+        OpenXmlTag("hkpackfile", {"classversion", "contentsversion", "toplevelobject"});
+        packfile.DeserializeFrom(*this);
+        CurrentElement = nullptr;
+        CloseXmlTag("hkpackfile");
+        CurrentElement = nullptr;
+        XmlBuffer.clear();
+        XmlBuffer.shrink_to_fit();
+        XmlPos = 0;
+        HasXml = false;
+        return packfile;
+    }
+    catch (const std::exception& ex)
+    {
+        throw std::runtime_error(FormatErrorContext(ex.what()));
+    }
 }
 
 void nemesis::XmlDeserializer::ReadFileHeader(nemesis::hkPackfileHeader& header)
@@ -1097,33 +1245,38 @@ nemesis::hkCString& nemesis::XmlDeserializer::ReadValue(const std::string& name,
             return cstring;
         }
 
-        val = DecodeXmlValue(val);
+        cstring.SetValue(DecodeXmlValue(val));
+        return cstring;
     }
-    else
+
+    if (!CurrentElement)
     {
-        if (!CurrentElement)
-        {
-            CurrentElement = CreateXmlTag();
-        }
-
-        if (CurrentElement->TagName != "hkcstring")
-        {
-            throw std::runtime_error("Xml tag validation failed (Expected tag: " + name
-                                     + ", Detected tag: " + CurrentElement->TagName
-                                     + ", Line: " + std::to_string(CurrentLine) + ")");
-        }
-
-        val = GetXmlInnerText();
-
-        if (!CurrentElement->Closing)
-        {
-            CurrentElement = nullptr;
-            CloseXmlTag("hkcstring");
-        }
-
-        CurrentElement = nullptr;
+        CurrentElement = CreateXmlTag();
     }
 
+    if (CurrentElement->TagName != "hkcstring")
+    {
+        throw std::runtime_error("Xml tag validation failed (Expected tag: " + name + ", Detected tag: "
+                                 + CurrentElement->TagName + ", Line: " + std::to_string(CurrentLine) + ")");
+    }
+
+    if (CurrentElement->SelfClosing)
+    {
+        val.clear();
+        CurrentElement = nullptr;
+        cstring.SetValue(val);
+        return cstring;
+    }
+
+    val = GetXmlInnerText();
+
+    if (!CurrentElement->Closing)
+    {
+        CurrentElement = nullptr;
+        CloseXmlTag("hkcstring");
+    }
+
+    CurrentElement = nullptr;
     cstring.SetValue(val);
     return cstring;
 }
@@ -1150,13 +1303,22 @@ nemesis::hkEnumBase& nemesis::XmlDeserializer::ReadValue(const std::string& name
 {
     std::string str;
 
-    if (!TryReadHkxParam(name, str))
+    if (!TryReadHkxParam(name, str) || TrimXmlString(str).empty())
     {
         val.reset_to_zero();
         return val;
     }
 
-    val = str;
+    try
+    {
+        val = str;
+    }
+    catch (const std::exception& ex)
+    {
+        throw std::runtime_error(std::string(ex.what()) + " (Param: " + name
+                                 + ", Line: " + std::to_string(CurrentLine) + ")");
+    }
+
     return val;
 }
 
@@ -1571,11 +1733,23 @@ nemesis::hkSmallArrayBase& nemesis::XmlDeserializer::ReadArrayObject(const std::
                                  + CurrentElement->TagName + ", Line: " + std::to_string(CurrentLine) + ")");
     }
 
-    if (!CurrentElement->Attributes.try_at("numelements", val)) return array;
+    if (!CurrentElement->Attributes.try_at("numelements", val))
+    {
+        if (CurrentElement->SelfClosing)
+        {
+            CurrentElement = nullptr;
+            array.SetSize(0);
+        }
 
-    CurrentElement      = nullptr;
-    unsigned short size = std::stoul(val);
+        return array;
+    }
+
+    const bool self_closing = CurrentElement->SelfClosing;
+    CurrentElement          = nullptr;
+    unsigned short size     = std::stoul(val);
     array.SetSize(size);
+
+    if (self_closing) return array;
 
     if (array.IsVariant() && !array.IsCString())
     {
@@ -1631,11 +1805,23 @@ nemesis::hkArrayBase& nemesis::XmlDeserializer::ReadArrayObject(const std::strin
                                  + CurrentElement->TagName + ", Line: " + std::to_string(CurrentLine) + ")");
     }
 
-    if (!CurrentElement->Attributes.try_at("numelements", val)) return array;
+    if (!CurrentElement->Attributes.try_at("numelements", val))
+    {
+        if (CurrentElement->SelfClosing)
+        {
+            CurrentElement = nullptr;
+            array.SetSize(0);
+        }
 
-    CurrentElement    = nullptr;
-    unsigned int size = std::stoul(val);
+        return array;
+    }
+
+    const bool self_closing = CurrentElement->SelfClosing;
+    CurrentElement          = nullptr;
+    unsigned int size       = std::stoul(val);
     array.SetSize(size);
+
+    if (self_closing) return array;
 
     if (array.IsVariant() && !array.IsCString())
     {
@@ -1683,7 +1869,7 @@ nemesis::XmlDeserializer::ReadRefObject(nemesis::XmlDeserializer::StreamBlock& s
         if (str == "null") return ref_obj;
 
         GlobalQueue.emplace_back(
-            [&ref_obj, str, local_refs = LocalReferences.get(), this]()
+            [&ref_obj, str, local_refs = LocalReferences, this]()
             {
                 auto itr = HkxObjectMap.find(str);
 
@@ -1709,7 +1895,7 @@ nemesis::hkRefVariant& nemesis::XmlDeserializer::ReadRefObject(const std::string
     if (str == "null") return ref_obj;
 
     GlobalQueue.emplace_back(
-        [&ref_obj, str, local_refs = LocalReferences.get(), this]()
+        [&ref_obj, str, local_refs = LocalReferences, this]()
         {
             auto itr = HkxObjectMap.find(str);
 
@@ -1733,7 +1919,7 @@ nemesis::XmlDeserializer::ReadRefObject(nemesis::XmlDeserializer::StreamBlock& s
         if (str == "null") return ptr_ptr_obj;
 
         GlobalQueue.emplace_back(
-            [ptr_ptr_obj, str, local_refs = LocalReferences.get(), this]()
+            [ptr_ptr_obj, str, local_refs = LocalReferences, this]()
             {
                 auto itr = HkxObjectMap.find(str);
 
@@ -1759,7 +1945,7 @@ nemesis::HavokObject** nemesis::XmlDeserializer::ReadRefObject(const std::string
     if (str == "null") return ptr_ptr_obj;
 
     GlobalQueue.emplace_back(
-        [ptr_ptr_obj, str, local_refs = LocalReferences.get(), this]()
+        [ptr_ptr_obj, str, local_refs = LocalReferences, this]()
         {
             auto itr = HkxObjectMap.find(str);
 
@@ -1791,11 +1977,34 @@ nemesis::HavokObject& nemesis::XmlDeserializer::ReadObject(const std::string& na
 
         if (CurrentElement->Attributes["name"] != name) return hk_obj;
 
-        CurrentElement = nullptr;
+        const bool param_self_closing = CurrentElement->SelfClosing;
+        CurrentElement                = nullptr;
+
+        if (param_self_closing) return hk_obj;
+
+        CurrentElement = CreateXmlTag();
+
+        if (CurrentElement->Closing && CurrentElement->TagName == "hkparam")
+        {
+            CurrentElement = nullptr;
+            return hk_obj;
+        }
     }
 
     OpenXmlTag("hkobject");
-    CurrentElement = nullptr;
+    const bool obj_self_closing = CurrentElement->SelfClosing;
+    CurrentElement              = nullptr;
+
+    if (obj_self_closing)
+    {
+        if (!name.empty())
+        {
+            CloseXmlTag("hkparam");
+            CurrentElement = nullptr;
+        }
+
+        return hk_obj;
+    }
 
     auto* var_bsb = dynamic_cast<nemesis::hkbVariableBindingSetBinding*>(&hk_obj);
 
