@@ -1,4 +1,5 @@
 #include "PatchExtractorController.h"
+#include "IniFileHelper.h"
 #include "Translator.h"
 
 #include <algorithm>
@@ -410,23 +411,6 @@ void PatchExtractorController::saveSettings()
 {
     if (ini_file_path.isEmpty()) return;
 
-    QSettings settings(ini_file_path, QSettings::IniFormat);
-    settings.beginGroup(QStringLiteral("PatchExtractor"));
-
-    settings.setValue(QStringLiteral("OriginalDirectory"), original_dir);
-    settings.setValue(QStringLiteral("ModifiedDirectory"), modified_dir);
-    settings.setValue(QStringLiteral("OutputDirectory"), output_dir);
-    settings.setValue(QStringLiteral("ClearOutputDir"), clear_output_dir ? QStringLiteral("true") : QStringLiteral("false"));
-    settings.setValue(QStringLiteral("BundlePerBehavior"), bundle_per_behavior ? QStringLiteral("true") : QStringLiteral("false"));
-    settings.setValue(QStringLiteral("FontSize"), QString::number(font_size));
-    settings.setValue(QStringLiteral("Width"), QString::number(window_width));
-    settings.setValue(QStringLiteral("Height"), QString::number(window_height));
-    settings.setValue(QStringLiteral("ModName"), mod_name);
-    settings.setValue(QStringLiteral("ModCode"), mod_code);
-    settings.setValue(QStringLiteral("Author"), mod_author);
-    settings.setValue(QStringLiteral("Site"), mod_site);
-    settings.setValue(QStringLiteral("AutoRef"), mod_auto_ref);
-
     QJsonArray list_data;
     const auto& current_entries = diff_model.allEntries();
 
@@ -453,18 +437,28 @@ void PatchExtractorController::saveSettings()
         }
     }
 
-    if (list_data.isEmpty())
-    {
-        settings.setValue(QStringLiteral("ListData"), QString());
-    }
-    else
-    {
-        const QByteArray json_bytes = QJsonDocument(list_data).toJson();
-        settings.setValue(QStringLiteral("ListData"), QString::fromUtf8(json_bytes.toBase64()));
-    }
+    const QString list_data_str
+        = list_data.isEmpty() ? QString() : QString::fromUtf8(QJsonDocument(list_data).toJson().toBase64());
 
-    settings.endGroup();
-    settings.sync();
+    const QList<QPair<QString, QString>> entries = {
+        {QStringLiteral("OriginalDirectory"), original_dir},
+        {QStringLiteral("ModifiedDirectory"), modified_dir},
+        {QStringLiteral("OutputDirectory"), output_dir},
+        {QStringLiteral("ClearOutputDir"), clear_output_dir ? QStringLiteral("true") : QStringLiteral("false")},
+        {QStringLiteral("BundlePerBehavior"),
+         bundle_per_behavior ? QStringLiteral("true") : QStringLiteral("false")},
+        {QStringLiteral("FontSize"), QString::number(font_size)},
+        {QStringLiteral("Width"), QString::number(window_width)},
+        {QStringLiteral("Height"), QString::number(window_height)},
+        {QStringLiteral("ModName"), mod_name},
+        {QStringLiteral("ModCode"), mod_code},
+        {QStringLiteral("Author"), mod_author},
+        {QStringLiteral("Site"), mod_site},
+        {QStringLiteral("AutoRef"), mod_auto_ref},
+        {QStringLiteral("ListData"), list_data_str},
+    };
+
+    IniFileHelper::writeSection(ini_file_path, QStringLiteral("PatchExtractor"), entries);
 }
 
 QString PatchExtractorController::originalDir() const
@@ -481,6 +475,7 @@ void PatchExtractorController::setOriginalDir(const QString& dir)
     original_dir = cleaned;
     emit originalDirChanged();
     syncOutputDir();
+    saveSettings();
 
     if (!original_dir.isEmpty())
     {
@@ -514,6 +509,7 @@ void PatchExtractorController::setModifiedDir(const QString& dir)
 
     modified_dir = cleaned;
     emit modifiedDirChanged();
+    saveSettings();
 
     if (!modified_dir.isEmpty())
     {
@@ -553,6 +549,7 @@ void PatchExtractorController::setOutputDir(const QString& dir)
     output_base_dir       = stripModCodeSuffix(trimmed);
     output_dir_customized = !output_base_dir.isEmpty();
     syncOutputDir();
+    saveSettings();
 
     QString err;
 
@@ -575,6 +572,7 @@ void PatchExtractorController::setClearOutputDir(bool value)
 
     clear_output_dir = value;
     emit clearOutputDirChanged();
+    saveSettings();
 }
 
 bool PatchExtractorController::bundlePerBehavior() const
@@ -588,6 +586,7 @@ void PatchExtractorController::setBundlePerBehavior(bool value)
 
     bundle_per_behavior = value;
     emit bundlePerBehaviorChanged();
+    saveSettings();
 }
 
 QString PatchExtractorController::modName() const

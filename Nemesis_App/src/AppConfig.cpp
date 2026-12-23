@@ -13,6 +13,7 @@
 #include <unordered_map>
 
 #include "AppConfig.h"
+#include "IniFileHelper.h"
 
 QString AppConfig::formatPlatform(const QString& platform) const
 {
@@ -35,7 +36,8 @@ QString AppConfig::formatPlatform(const QString& platform) const
 AppConfig::AppConfig(const std::filesystem::path& filepath, QObject* parent)
     : QObject{parent}
 {
-    IniSettings   = std::make_unique<QSettings>(QDir(filepath).path(), QSettings::IniFormat);
+    IniFilePath   = QDir(filepath).path();
+    IniSettings   = std::make_unique<QSettings>(IniFilePath, QSettings::IniFormat);
     Platform      = formatPlatform(IniSettings->value("Platform", "win32").toString());
     Width         = IniSettings->value("Width", "900").toInt();
     Height        = IniSettings->value("Height", "750").toInt();
@@ -50,9 +52,11 @@ AppConfig::AppConfig(const std::filesystem::path& filepath, QObject* parent)
 
     auto dir      = IniSettings->value("DataDirectory");
     DataDirectory = dir.typeId() == QMetaType::QByteArray ? QString::fromUtf8(dir.toByteArray()) : dir.toString();
+    DataDirectory = DataDirectory.trimmed().isEmpty() ? QString() : QDir::cleanPath(DataDirectory.trimmed());
     dir           = IniSettings->value("StageDirectory");
     StageDirectory
         = dir.typeId() == QMetaType::QByteArray ? QString::fromUtf8(dir.toByteArray()) : dir.toString();
+    StageDirectory = StageDirectory.trimmed().isEmpty() ? QString() : QDir::cleanPath(StageDirectory.trimmed());
 
     QByteArray base64    = IniSettings->value("ListData").toByteArray();
     QByteArray json_data = QByteArray::fromBase64(base64);
@@ -69,19 +73,9 @@ AppConfig::AppConfig(const std::filesystem::path& filepath, QObject* parent)
 
 AppConfig::~AppConfig()
 {
-    if (!IniSettings) return;
+    IniSettings.reset();
 
-    IniSettings->setValue("DataDirectory", getDataDirectory());
-    IniSettings->setValue("StageDirectory", StageDirectory);
-    IniSettings->setValue("Platform", Platform);
-    IniSettings->setValue("Width", QString::number(Width));
-    IniSettings->setValue("Height", QString::number(Height));
-    IniSettings->setValue("ModNameWidth", QString::number(ModNameWidth));
-    IniSettings->setValue("AuthorWidth", QString::number(AuthorWidth));
-    IniSettings->setValue("PriorityWidth", QString::number(PriorityWidth));
-    IniSettings->setValue("FontSize", QString::number(FontSize));
-    IniSettings->setValue("DevMode", DevMode ? "true" : "false");
-    IniSettings->setValue("Language", Language);
+    if (IniFilePath.isEmpty()) return;
 
     QJsonArray mod_order_list;
 
@@ -93,7 +87,23 @@ AppConfig::~AppConfig()
     QJsonDocument doc(mod_order_list);
     QByteArray json_data = doc.toJson();
     QByteArray base64    = json_data.toBase64();
-    IniSettings->setValue("ListData", QString::fromUtf8(base64));
+
+    const QList<QPair<QString, QString>> entries = {
+        {QStringLiteral("DataDirectory"), getDataDirectory()},
+        {QStringLiteral("StageDirectory"), StageDirectory},
+        {QStringLiteral("Platform"), Platform},
+        {QStringLiteral("Width"), QString::number(Width)},
+        {QStringLiteral("Height"), QString::number(Height)},
+        {QStringLiteral("ModNameWidth"), QString::number(ModNameWidth)},
+        {QStringLiteral("AuthorWidth"), QString::number(AuthorWidth)},
+        {QStringLiteral("PriorityWidth"), QString::number(PriorityWidth)},
+        {QStringLiteral("FontSize"), QString::number(FontSize)},
+        {QStringLiteral("DevMode"), DevMode ? QStringLiteral("true") : QStringLiteral("false")},
+        {QStringLiteral("Language"), Language},
+        {QStringLiteral("ListData"), QString::fromUtf8(base64)},
+    };
+
+    IniFileHelper::writeSection(IniFilePath, QStringLiteral("General"), entries);
 }
 
 QString AppConfig::getDataDirectory() const
@@ -101,9 +111,9 @@ QString AppConfig::getDataDirectory() const
     if (!DataDirectory.isEmpty()) return DataDirectory;
 
 #if _WIN32
-    return QString::fromStdWString(std::filesystem::current_path().parent_path());
+    return QDir::cleanPath(QString::fromStdWString(std::filesystem::current_path().parent_path().generic_wstring()));
 #else
-    return QString::fromStdString(std::filesystem::current_path().parent_path());
+    return QDir::cleanPath(QString::fromStdString(std::filesystem::current_path().parent_path().generic_string()));
 #endif
 }
 

@@ -6,6 +6,7 @@
 #include <QQmlContext>
 #include <QSettings>
 
+#include "IniFileHelper.h"
 #include "PatchExtractorController.h"
 #include "Translator.h"
 #include "WindowBlurHelper.h"
@@ -57,8 +58,10 @@ int main(int argc, char* argv[])
                          &app,
                          [ini_path, &translator]()
                          {
-                             QSettings s(ini_path, QSettings::IniFormat);
-                             s.setValue("Language", translator.currentLanguage());
+                             IniFileHelper::writeSection(
+                                 ini_path,
+                                 QStringLiteral("General"),
+                                 {{QStringLiteral("Language"), translator.currentLanguage()}});
                          });
 
         QObject::connect(

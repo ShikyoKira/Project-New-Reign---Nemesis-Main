@@ -51,5 +51,6 @@ private:
     QString Language = "English";
     QVariantList ModListData;
 
+    QString IniFilePath;
     std::unique_ptr<QSettings> IniSettings;
 };
