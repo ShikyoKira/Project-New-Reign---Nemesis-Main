@@ -648,12 +648,6 @@ void nemesis::XmlDeserializer::ParseHkxObjectMap()
         const bool obj_self_closing = ele_ptr->SelfClosing;
         CurrentNodeId               = node_name;
         CurrentNodeClass            = cls_name;
-        nemesis::OnScopeEnds clear_node_ctx(
-            [this]()
-            {
-                CurrentNodeId.clear();
-                CurrentNodeClass.clear();
-            });
 
         if (TopLevelObject == node_name)
         {
@@ -732,6 +726,9 @@ void nemesis::XmlDeserializer::ParseHkxObjectMap()
             CloseXmlTag("hkobject");
             CurrentElement = nullptr;
         }
+
+        CurrentNodeId.clear();
+        CurrentNodeClass.clear();
 
         saved_pos  = XmlPos;
         saved_line = CurrentLine;
