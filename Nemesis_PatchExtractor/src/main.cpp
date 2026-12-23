@@ -13,7 +13,7 @@
 int main(int argc, char* argv[])
 {
     QApplication app(argc, argv);
-    app.setWindowIcon(QIcon(":/resources/icon.png"));
+    app.setWindowIcon(QIcon(":/resources/icon-x.png"));
 
     try
     {

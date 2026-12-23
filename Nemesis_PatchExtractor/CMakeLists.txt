@@ -43,8 +43,8 @@ set_source_files_properties(
     PROPERTIES QT_RESOURCE_ALIAS "resources/logo.png"
 )
 set_source_files_properties(
-    "${NEMESIS_APP_DIR}/resources/icon.png"
-    PROPERTIES QT_RESOURCE_ALIAS "resources/icon.png"
+    "${NEMESIS_APP_DIR}/resources/icon-x.png"
+    PROPERTIES QT_RESOURCE_ALIAS "resources/icon-x.png"
 )
 
 qt_standard_project_setup()
@@ -70,7 +70,7 @@ qt_add_resources(${PROJECT_NAME} "PatchExtractorResources"
         "${NEMESIS_APP_DIR}/resources/exit-button.png"
         "${NEMESIS_APP_DIR}/resources/logo-x-text.png"
         "${NEMESIS_APP_DIR}/resources/logo.png"
-        "${NEMESIS_APP_DIR}/resources/icon.png"
+        "${NEMESIS_APP_DIR}/resources/icon-x.png"
 )
 
 qt_add_qml_module(${PROJECT_NAME}
@@ -126,7 +126,7 @@ install(TARGETS ${PROJECT_NAME}
 )
 
 if(WIN32)
-    target_sources(${PROJECT_NAME} PRIVATE "${NEMESIS_APP_DIR}/resources/app.rc")
+    target_sources(${PROJECT_NAME} PRIVATE "${NEMESIS_APP_DIR}/resources/app-x.rc")
     target_link_libraries(${PROJECT_NAME} PRIVATE dwmapi runtimeobject ole32 dxguid)
 
     if(MSVC)
@@ -155,7 +155,7 @@ if(WIN32)
 elseif(UNIX AND NOT APPLE)
     target_link_libraries(${PROJECT_NAME} PRIVATE ${CMAKE_DL_LIBS})
 
-    install(FILES "${NEMESIS_APP_DIR}/resources/icon.png"
+    install(FILES "${NEMESIS_APP_DIR}/resources/icon-x.png"
         DESTINATION "${CMAKE_INSTALL_DATADIR}/resources/"
         RENAME "icon.png"
     )
